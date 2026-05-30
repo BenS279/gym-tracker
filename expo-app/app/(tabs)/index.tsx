@@ -82,10 +82,7 @@ export default function HomeScreen() {
 
   return (
     <Screen centered>
-      <AppHeader
-        subtitle="Stay consistent. See progress. Get stronger."
-        dashboard
-      />
+      <AppHeader dashboard />
 
       <StreakCard
         streak={streak}
