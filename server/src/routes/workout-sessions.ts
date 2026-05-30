@@ -1,0 +1,445 @@
+import { Hono } from "hono";
+import { dbErrorMessage } from "../config.js";
+import { getAuthUserId } from "../middleware/auth.js";
+import { query, getPool } from "../db.js";
+import { jsonError, parseJsonBody } from "../lib/http.js";
+import {
+  displayToKg,
+  getWeightUnit,
+  kgToDisplay,
+  type WeightUnit,
+} from "../lib/workout.js";
+
+interface SetLogRow {
+  id: number;
+  setNumber: number;
+  weightKg: string | null;
+  reps: number | null;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+interface SessionExerciseRow {
+  id: number;
+  exerciseId: number;
+  exerciseName: string;
+  muscleGroup: string;
+  sortOrder: number;
+  notes: string | null;
+  restSeconds: number;
+  repMin: number | null;
+  repMax: number | null;
+}
+
+async function fetchPreviousSets(userId: string, programDayId: number) {
+  const sessionRes = await query<{ id: number }>(
+    `SELECT id FROM workout_sessions
+     WHERE user_id = $1 AND program_day_id = $2 AND status = 'completed'
+     ORDER BY completed_at DESC NULLS LAST LIMIT 1`,
+    [userId, programDayId]
+  );
+  const sessionId = sessionRes.rows[0]?.id;
+  if (!sessionId) return {};
+
+  const res = await query<{
+    exerciseId: number;
+    setNumber: number;
+    weightKg: string | null;
+    reps: number | null;
+  }>(
+    `SELECT se.exercise_id AS "exerciseId", sl.set_number AS "setNumber",
+            sl.weight_kg AS "weightKg", sl.reps
+     FROM session_exercises se
+     JOIN set_logs sl ON sl.session_exercise_id = se.id
+     WHERE se.session_id = $1 AND sl.completed = TRUE
+     ORDER BY se.sort_order, sl.set_number`,
+    [sessionId]
+  );
+
+  const map: Record<number, Array<{ setNumber: number; weightKg: number | null; reps: number | null }>> =
+    {};
+  for (const row of res.rows) {
+    if (!map[row.exerciseId]) map[row.exerciseId] = [];
+    map[row.exerciseId].push({
+      setNumber: row.setNumber,
+      weightKg: row.weightKg != null ? Number(row.weightKg) : null,
+      reps: row.reps,
+    });
+  }
+  return map;
+}
+
+async function loadSessionPayload(sessionId: number, userId: string, unit: WeightUnit) {
+  const sessRes = await query<{
+    id: number;
+    programId: number;
+    programDayId: number;
+    programName: string;
+    dayName: string;
+    status: string;
+    startedAt: string;
+    elapsedSeconds: number;
+    sessionNotes: string | null;
+  }>(
+    `SELECT ws.id, ws.program_id AS "programId", ws.program_day_id AS "programDayId",
+            wp.name AS "programName", pd.name AS "dayName", ws.status,
+            ws.started_at AS "startedAt", ws.elapsed_seconds AS "elapsedSeconds",
+            ws.session_notes AS "sessionNotes"
+     FROM workout_sessions ws
+     JOIN workout_programs wp ON wp.id = ws.program_id
+     JOIN program_days pd ON pd.id = ws.program_day_id
+     WHERE ws.id = $1 AND ws.user_id = $2`,
+    [sessionId, userId]
+  );
+  const session = sessRes.rows[0];
+  if (!session) return null;
+
+  const exRes = await query<SessionExerciseRow>(
+    `SELECT se.id, se.exercise_id AS "exerciseId", e.name AS "exerciseName",
+            e.muscle_group AS "muscleGroup", se.sort_order AS "sortOrder",
+            se.notes,
+            COALESCE(pde.rest_seconds, 90) AS "restSeconds",
+            (SELECT MIN(ps.rep_min) FROM prescribed_sets ps WHERE ps.program_day_exercise_id = se.program_day_exercise_id) AS "repMin",
+            (SELECT MAX(ps.rep_max) FROM prescribed_sets ps WHERE ps.program_day_exercise_id = se.program_day_exercise_id) AS "repMax"
+     FROM session_exercises se
+     JOIN exercise_catalog e ON e.id = se.exercise_id
+     LEFT JOIN program_day_exercises pde ON pde.id = se.program_day_exercise_id
+     WHERE se.session_id = $1
+     ORDER BY se.sort_order, se.id`,
+    [sessionId]
+  );
+
+  const previous = await fetchPreviousSets(userId, session.programDayId);
+
+  const exercises = [];
+  for (const ex of exRes.rows) {
+    const setsRes = await query<SetLogRow>(
+      `SELECT id, set_number AS "setNumber", weight_kg AS "weightKg", reps,
+              completed, completed_at AS "completedAt"
+       FROM set_logs WHERE session_exercise_id = $1 ORDER BY set_number`,
+      [ex.id]
+    );
+    exercises.push({
+      ...ex,
+      lastTime: previous[ex.exerciseId] ?? [],
+      sets: setsRes.rows.map((s) => ({
+        id: s.id,
+        setNumber: s.setNumber,
+        weightKg: s.weightKg != null ? Number(s.weightKg) : null,
+        weightDisplay: kgToDisplay(s.weightKg != null ? Number(s.weightKg) : null, unit),
+        reps: s.reps,
+        completed: s.completed,
+        completedAt: s.completedAt,
+      })),
+    });
+  }
+
+  return { session, exercises, weightUnit: unit };
+}
+
+async function startSession(userId: string, programDayId: number) {
+  const active = await query<{ id: number; programDayId: number }>(
+    `SELECT id, program_day_id AS "programDayId"
+     FROM workout_sessions
+     WHERE user_id = $1 AND status = 'in_progress'
+     LIMIT 1`,
+    [userId]
+  );
+  if (active.rows[0]) {
+    if (active.rows[0].programDayId === programDayId) {
+      const unit = await getWeightUnit(userId);
+      return loadSessionPayload(active.rows[0].id, userId, unit);
+    }
+    jsonError(409, "You already have a workout in progress.", {
+      sessionId: active.rows[0].id,
+    });
+  }
+
+  const dayRes = await query<{
+    id: number;
+    programId: number;
+    dayType: string;
+    name: string;
+  }>(
+    `SELECT pd.id, pd.program_id AS "programId", pd.day_type AS "dayType", pd.name
+     FROM program_days pd
+     JOIN workout_programs wp ON wp.id = pd.program_id
+     WHERE pd.id = $1 AND wp.user_id = $2`,
+    [programDayId, userId]
+  );
+  const day = dayRes.rows[0];
+  if (!day) jsonError(404, "Workout day not found.");
+  if (day.dayType === "rest") jsonError(400, "Cannot start a session on a rest day.");
+
+  const templateEx = await query<{
+    id: number;
+    exerciseId: number;
+    restSeconds: number;
+    notesTemplate: string | null;
+    sortOrder: number;
+  }>(
+    `SELECT pde.id, pde.exercise_id AS "exerciseId", pde.rest_seconds AS "restSeconds",
+            pde.notes_template AS "notesTemplate", pde.sort_order AS "sortOrder"
+     FROM program_day_exercises pde
+     WHERE pde.program_day_id = $1
+     ORDER BY pde.sort_order, pde.id`,
+    [programDayId]
+  );
+  if (templateEx.rows.length === 0) jsonError(400, "This workout day has no exercises.");
+
+  const pool = getPool();
+  const client = await pool.connect();
+  let sessionId = 0;
+  try {
+    await client.query("BEGIN");
+    const sessIns = await client.query<{ id: number }>(
+      `INSERT INTO workout_sessions (user_id, program_id, program_day_id, status, session_date)
+       VALUES ($1, $2, $3, 'in_progress', CURRENT_DATE) RETURNING id`,
+      [userId, day.programId, programDayId]
+    );
+    sessionId = sessIns.rows[0]!.id;
+
+    for (const tex of templateEx.rows) {
+      const notes = tex.notesTemplate ?? null;
+      const seIns = await client.query<{ id: number }>(
+        `INSERT INTO session_exercises
+           (session_id, exercise_id, program_day_exercise_id, sort_order, notes)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+        [sessionId, tex.exerciseId, tex.id, tex.sortOrder, notes]
+      );
+      const seId = seIns.rows[0]!.id;
+
+      const prescribed = await client.query<{ setNumber: number }>(
+        `SELECT set_number AS "setNumber" FROM prescribed_sets
+         WHERE program_day_exercise_id = $1 ORDER BY set_number`,
+        [tex.id]
+      );
+      const setNumbers =
+        prescribed.rows.length > 0
+          ? prescribed.rows.map((r) => r.setNumber)
+          : [1, 2, 3];
+
+      for (const setNumber of setNumbers) {
+        await client.query(
+          `INSERT INTO set_logs (session_exercise_id, set_number, weight_kg, reps, completed)
+           VALUES ($1, $2, NULL, NULL, FALSE)`,
+          [seId, setNumber]
+        );
+      }
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const unit = await getWeightUnit(userId);
+  return loadSessionPayload(sessionId, userId, unit);
+}
+
+export const workoutSessionsRoutes = new Hono();
+
+workoutSessionsRoutes.get("/", async (c) => {
+  const userId = getAuthUserId(c);
+  try {
+    const unit = await getWeightUnit(userId);
+
+    if (c.req.query("active") === "1") {
+      const active = await query<{ id: number }>(
+        `SELECT id FROM workout_sessions WHERE user_id = $1 AND status = 'in_progress' LIMIT 1`,
+        [userId]
+      );
+      const id = active.rows[0]?.id;
+      if (!id) return c.json({ session: null });
+      const payload = await loadSessionPayload(id, userId, unit);
+      return c.json(payload);
+    }
+
+    const sessionId = Math.trunc(Number(c.req.query("id") || 0));
+    if (sessionId > 0) {
+      const payload = await loadSessionPayload(sessionId, userId, unit);
+      if (!payload) jsonError(404, "Session not found.");
+      return c.json(payload);
+    }
+
+    const programDayId = Math.trunc(Number(c.req.query("previousForDay") || 0));
+    if (programDayId > 0) {
+      const previous = await fetchPreviousSets(userId, programDayId);
+      return c.json({ previous });
+    }
+
+    const limit = Math.min(50, Math.trunc(Number(c.req.query("limit") || 20)));
+    const res = await query<{
+      id: number;
+      dayName: string;
+      programName: string;
+      completedAt: string;
+      elapsedSeconds: number;
+    }>(
+      `SELECT ws.id, pd.name AS "dayName", wp.name AS "programName",
+              ws.completed_at AS "completedAt", ws.elapsed_seconds AS "elapsedSeconds"
+       FROM workout_sessions ws
+       JOIN program_days pd ON pd.id = ws.program_day_id
+       JOIN workout_programs wp ON wp.id = ws.program_id
+       WHERE ws.user_id = $1 AND ws.status = 'completed'
+       ORDER BY ws.completed_at DESC LIMIT $2`,
+      [userId, limit]
+    );
+    return c.json({ sessions: res.rows });
+  } catch (err) {
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+workoutSessionsRoutes.post("/", async (c) => {
+  const userId = getAuthUserId(c);
+  try {
+    const body = await parseJsonBody(c);
+    const action = String(c.req.query("action") || body.action || "start");
+
+    if (action === "complete" || action === "abandon") {
+      const sessionId = Math.trunc(Number(body.sessionId ?? c.req.query("id")));
+      if (!Number.isFinite(sessionId) || sessionId <= 0) jsonError(400, "sessionId is required.");
+      const status = action === "complete" ? "completed" : "abandoned";
+      const markCompleted = action === "complete";
+      const elapsedSeconds =
+        body.elapsedSeconds != null && !Number.isNaN(Number(body.elapsedSeconds))
+          ? Math.max(0, Math.trunc(Number(body.elapsedSeconds)))
+          : undefined;
+      const sessionNotes =
+        body.sessionNotes != null ? String(body.sessionNotes).slice(0, 2000) : undefined;
+
+      const res = await query(
+        `UPDATE workout_sessions SET
+           status = $3,
+           completed_at = CASE WHEN $4 THEN NOW() ELSE completed_at END,
+           elapsed_seconds = COALESCE($5, elapsed_seconds),
+           session_notes = COALESCE($6, session_notes),
+           last_saved_at = NOW()
+         WHERE id = $1 AND user_id = $2 AND status = 'in_progress'`,
+        [
+          sessionId,
+          userId,
+          status,
+          markCompleted,
+          elapsedSeconds ?? null,
+          sessionNotes ?? null,
+        ]
+      );
+      if (res.rowCount === 0) jsonError(404, "Active session not found.");
+      return c.json({ ok: true, status });
+    }
+
+    const programDayId = Math.trunc(Number(body.programDayId));
+    if (!Number.isFinite(programDayId) || programDayId <= 0) {
+      jsonError(400, "programDayId is required.");
+    }
+    const payload = await startSession(userId, programDayId);
+    return c.json(payload, 201);
+  } catch (err) {
+    if (err instanceof Error && err.name === "HTTPException") throw err;
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+workoutSessionsRoutes.patch("/", async (c) => {
+  const userId = getAuthUserId(c);
+  try {
+    const body = await parseJsonBody(c);
+    const unit = await getWeightUnit(userId);
+    const sessionId = Math.trunc(Number(body.sessionId));
+    if (!Number.isFinite(sessionId) || sessionId <= 0) jsonError(400, "sessionId is required.");
+
+    const owns = await query(
+      `SELECT id FROM workout_sessions WHERE id = $1 AND user_id = $2 AND status = 'in_progress'`,
+      [sessionId, userId]
+    );
+    if (!owns.rows[0]) jsonError(404, "Active session not found.");
+
+    if (body.setLogId != null) {
+      const setLogId = Math.trunc(Number(body.setLogId));
+      const completed = body.completed === true;
+      const reps =
+        body.reps != null && body.reps !== "" && !Number.isNaN(Number(body.reps))
+          ? Math.trunc(Number(body.reps))
+          : null;
+      let weightKg: number | null = null;
+      if (body.weight != null && body.weight !== "") {
+        weightKg = displayToKg(Number(body.weight), unit);
+      } else if (body.weightKg != null && body.weightKg !== "") {
+        weightKg = Number(body.weightKg);
+      }
+
+      const upd = await query<{ id: number }>(
+        `UPDATE set_logs sl SET
+           weight_kg = COALESCE($4, weight_kg),
+           reps = COALESCE($5, reps),
+           completed = $6,
+           completed_at = CASE WHEN $6 THEN NOW() ELSE NULL END
+         FROM session_exercises se
+         JOIN workout_sessions ws ON ws.id = se.session_id
+         WHERE sl.id = $1 AND sl.session_exercise_id = se.id
+           AND ws.id = $2 AND ws.user_id = $3
+         RETURNING sl.id`,
+        [setLogId, sessionId, userId, weightKg, reps, completed]
+      );
+      if (!upd.rows[0]) jsonError(404, "Set not found.");
+    }
+
+    if (body.sessionExerciseId != null && body.notes !== undefined) {
+      const seId = Math.trunc(Number(body.sessionExerciseId));
+      await query(
+        `UPDATE session_exercises se SET notes = $4
+         FROM workout_sessions ws
+         WHERE se.id = $1 AND se.session_id = ws.id AND ws.id = $2 AND ws.user_id = $3`,
+        [seId, sessionId, userId, String(body.notes ?? "").slice(0, 2000)]
+      );
+    }
+
+    const elapsedSeconds =
+      body.elapsedSeconds != null && !Number.isNaN(Number(body.elapsedSeconds))
+        ? Math.max(0, Math.trunc(Number(body.elapsedSeconds)))
+        : undefined;
+
+    await query(
+      `UPDATE workout_sessions SET
+         last_saved_at = NOW(),
+         elapsed_seconds = COALESCE($3, elapsed_seconds)
+       WHERE id = $1 AND user_id = $2`,
+      [sessionId, userId, elapsedSeconds ?? null]
+    );
+
+    const setLogId = body.setLogId != null ? Math.trunc(Number(body.setLogId)) : null;
+    if (setLogId && body.completed === true) {
+      const setRes = await query<SetLogRow>(
+        `SELECT sl.id, sl.set_number AS "setNumber", sl.weight_kg AS "weightKg", sl.reps,
+                sl.completed, sl.completed_at AS "completedAt"
+         FROM set_logs sl WHERE sl.id = $1`,
+        [setLogId]
+      );
+      const row = setRes.rows[0];
+      return c.json({
+        ok: true,
+        setLog: row
+          ? {
+              ...row,
+              weightKg: row.weightKg != null ? Number(row.weightKg) : null,
+              weightDisplay: kgToDisplay(
+                row.weightKg != null ? Number(row.weightKg) : null,
+                unit
+              ),
+            }
+          : null,
+        elapsedSeconds,
+      });
+    }
+
+    return c.json({ ok: true, elapsedSeconds });
+  } catch (err) {
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+workoutSessionsRoutes.all("/", (c) => c.json({ error: "Method not allowed." }, 405));

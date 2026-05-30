@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Training Day Meals</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=5" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Training Day Meals</p>
+    </header>
+    <main class="app-main">
+      <section class="card" aria-label="Training day summary">
+        <h2 class="section-title" style="margin-bottom: 8px;">Daily training day totals</h2>
+        <div id="summaryGrid" class="summary-grid"></div>
+        <p id="pageHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="mealsContainer" class="meals-grid" aria-label="Five meals"></section>
+    </main>
+
+    <script src="./js/ingredient-servings.js"></script>
+    <script>
+      (function () {
+        const DEFAULT_MEALS = [
+          { name: "Meal 1", rows: [] },
+          { name: "Meal 2", rows: [] },
+          { name: "Meal 3", rows: [] },
+          { name: "Meal 4", rows: [] },
+          { name: "Meal 5", rows: [] },
+        ];
+
+        const summaryGrid = document.getElementById("summaryGrid");
+        const mealsContainer = document.getElementById("mealsContainer");
+        const pageHint = document.getElementById("pageHint");
+
+        let meals = DEFAULT_MEALS.map((m) => ({ ...m }));
+        let ingredientCatalog = [];
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        function setHint(msg, isError) {
+          pageHint.textContent = msg || "";
+          pageHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function toNumber(v) {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : 0;
+        }
+
+        function ingredientById(id) {
+          return ingredientCatalog.find((x) => Number(x.id) === Number(id)) || null;
+        }
+
+        function ingredientName(id) {
+          const ing = ingredientById(id);
+          return ing ? ing.name : "Unknown ingredient";
+        }
+
+        function rowMacros(row) {
+          const ingredient = ingredientById(row.ingredientId);
+          if (!ingredient) return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+          const ratio = Math.max(0, toNumber(row.weightGrams)) / 100;
+          return {
+            calories: ratio * toNumber(ingredient.kcalPer100g),
+            protein: ratio * toNumber(ingredient.proteinPer100g),
+            carbs: ratio * toNumber(ingredient.carbsPer100g),
+            fat: ratio * toNumber(ingredient.fatPer100g),
+          };
+        }
+
+        function mealTotals(meal) {
+          return (meal.rows || []).reduce(
+            (acc, row) => {
+              const m = rowMacros(row);
+              acc.calories += m.calories;
+              acc.protein += m.protein;
+              acc.carbs += m.carbs;
+              acc.fat += m.fat;
+              return acc;
+            },
+            { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          );
+        }
+
+        function totals() {
+          return meals.reduce(
+            (acc, m) => {
+              const t = mealTotals(m);
+              acc.calories += t.calories;
+              acc.protein += t.protein;
+              acc.carbs += t.carbs;
+              acc.fat += t.fat;
+              return acc;
+            },
+            { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          );
+        }
+
+        async function apiFetch(url, options) {
+          const res = await fetch(url, {
+            ...options,
+            headers: {
+              "content-type": "application/json",
+              ...(options && options.headers ? options.headers : {}),
+            },
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Request failed.");
+          return data;
+        }
+
+        async function loadIngredientCatalog() {
+          const res = await fetch("./api/ingredients.php");
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Could not load ingredients database.");
+          ingredientCatalog = Array.isArray(data.ingredients) ? data.ingredients : [];
+          ingredientCatalog = ingredientCatalog.map((ing) => ({
+            ...ing,
+            ...IngredientServings.normalizeIngredient(ing),
+          }));
+        }
+
+        function ingredientIdByName(name) {
+          const found = ingredientCatalog.find((x) => String(x.name).toLowerCase() === String(name).toLowerCase());
+          return found ? Number(found.id) : 0;
+        }
+
+        function defaultMealsFromCatalog() {
+          return [
+            {
+              name: "Meal 1",
+              rows: [
+                { ingredientId: ingredientIdByName("Quaker Rolled Oats"), weightGrams: 70 },
+                { ingredientId: ingredientIdByName("Per4m Protein Powder"), weightGrams: 50 },
+                { ingredientId: ingredientIdByName("Tesco Clear Honey"), weightGrams: 10 },
+                { ingredientId: ingredientIdByName("Almond Milk"), weightGrams: 180 },
+                { ingredientId: ingredientIdByName("Lindt 70% Dark Chocolate"), weightGrams: 20 },
+              ].filter((r) => r.ingredientId > 0),
+            },
+            { name: "Meal 2", rows: [] },
+            { name: "Meal 3", rows: [] },
+            { name: "Meal 4", rows: [] },
+            { name: "Meal 5", rows: [] },
+          ];
+        }
+
+        function normalizeMeals(rawMeals) {
+          if (!Array.isArray(rawMeals) || rawMeals.length !== 5) {
+            return defaultMealsFromCatalog();
+          }
+
+          return rawMeals.map((meal, idx) => ({
+            name: String((meal && meal.name) || `Meal ${idx + 1}`),
+            rows: Array.isArray(meal && meal.rows)
+              ? meal.rows
+                  .map((row) => ({
+                    ingredientId: Number(row.ingredientId) || 0,
+                    weightGrams: Math.max(0, toNumber(row.weightGrams)),
+                  }))
+                  .filter((row) => row.ingredientId > 0 && row.weightGrams > 0)
+              : [],
+          }));
+        }
+
+        async function loadMealsFromApi() {
+          const data = await apiFetch("./api/training-day-meals.php", { method: "GET" });
+          meals = normalizeMeals(data.meals);
+        }
+
+        function formatMacroGrams(n) {
+          return Math.round(toNumber(n)) + "g";
+        }
+
+        function renderIngredientTable(meal) {
+          const rows = meal.rows || [];
+          if (rows.length === 0) return "";
+
+          return `
+            <div class="table-wrap" style="margin-top: 10px;">
+              <table class="ingredient-table">
+                <thead>
+                  <tr>
+                    <th class="col-ingredient">Ingredient</th>
+                    <th class="col-metric">${IngredientServings.amountColumnLabel()}</th>
+                    <th class="col-metric">Calories</th>
+                    <th class="col-metric">Protein</th>
+                    <th class="col-metric">Carbs</th>
+                    <th class="col-metric">Fat</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows
+                    .map((row) => {
+                      const ing = ingredientById(row.ingredientId);
+                      const rm = rowMacros(row);
+                      return `
+                        <tr>
+                          <td class="col-ingredient">${ingredientName(row.ingredientId)}</td>
+                          <td class="col-metric">${IngredientServings.formatQuantityDisplay(row, ing)}</td>
+                          <td class="col-metric">${Math.round(rm.calories)}kcal</td>
+                          <td class="col-metric">${formatMacroGrams(rm.protein)}</td>
+                          <td class="col-metric">${formatMacroGrams(rm.carbs)}</td>
+                          <td class="col-metric">${formatMacroGrams(rm.fat)}</td>
+                        </tr>
+                      `;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        function renderSummary() {
+          const t = totals();
+          summaryGrid.innerHTML = `
+            <div class="summary-box"><div class="summary-label">Calories</div><div class="summary-value">${t.calories.toFixed(0)}</div></div>
+            <div class="summary-box"><div class="summary-label">Protein (g)</div><div class="summary-value">${t.protein.toFixed(0)}</div></div>
+            <div class="summary-box"><div class="summary-label">Carbs (g)</div><div class="summary-value">${t.carbs.toFixed(0)}</div></div>
+            <div class="summary-box"><div class="summary-label">Fat (g)</div><div class="summary-value">${t.fat.toFixed(0)}</div></div>
+          `;
+        }
+
+        function renderMeals() {
+          mealsContainer.innerHTML = "";
+          meals.forEach((meal) => {
+            const t = mealTotals(meal);
+            const card = document.createElement("section");
+            card.className = "card meal-card";
+            card.innerHTML = `
+              <h3 class="meal-title">${escapeHtml(meal.name)}</h3>
+              <div class="pills" style="margin-top: 8px;">
+                <span class="pill"><strong>Calories:</strong>&nbsp;${t.calories.toFixed(0)}</span>
+                <span class="pill"><strong>Protein:</strong>&nbsp;${t.protein.toFixed(1)}g</span>
+                <span class="pill"><strong>Carbs:</strong>&nbsp;${t.carbs.toFixed(1)}g</span>
+                <span class="pill"><strong>Fat:</strong>&nbsp;${t.fat.toFixed(1)}g</span>
+              </div>
+              ${(meal.rows || []).length === 0 ? `<p class="muted-text" style="margin-top: 10px;">No ingredients yet.</p>` : renderIngredientTable(meal)}
+            `;
+            mealsContainer.appendChild(card);
+          });
+        }
+
+        loadIngredientCatalog()
+          .then(() =>
+            loadMealsFromApi()
+              .then(() => {
+                renderSummary();
+                renderMeals();
+              })
+              .catch(() => {
+                renderSummary();
+                renderMeals();
+              })
+          )
+          .catch((err) => setHint(err.message || "Could not load meals.", true));
+      })();
+    </script>
+  </body>
+</html>

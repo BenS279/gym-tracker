@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Edit Training Day Meals</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=5" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Edit Training Day Meals</p>
+    </header>
+    <main class="app-main">
+      <div id="devDatePanel" style="margin-bottom: 12px;"></div>
+      <section class="card" aria-label="Training day summary">
+        <h2 class="section-title" style="margin-bottom: 8px;">Daily training day totals</h2>
+
+        <div id="summaryGrid" class="summary-grid"></div>
+        <p id="pageHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="mealsContainer" class="meals-grid" aria-label="Five meals"></section>
+    </main>
+
+    <script src="./js/dev-date.js"></script>
+    <script src="./js/ingredient-servings.js"></script>
+    <script src="./js/meal-macros.js"></script>
+    <script src="./js/roadmap-meal-sync.js"></script>
+    <script>
+      (function () {
+        const DEFAULT_MEALS = [
+          { name: "Meal 1", rows: [] },
+          { name: "Meal 2", rows: [] },
+          { name: "Meal 3", rows: [] },
+          { name: "Meal 4", rows: [] },
+          { name: "Meal 5", rows: [] },
+        ];
+
+        const summaryGrid = document.getElementById("summaryGrid");
+        const mealsContainer = document.getElementById("mealsContainer");
+        const pageHint = document.getElementById("pageHint");
+
+        let meals = DEFAULT_MEALS.map((m) => ({ ...m }));
+        let ingredientCatalog = [];
+        let editingIndex = null;
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        function setHint(msg, isError) {
+          pageHint.textContent = msg || "";
+          pageHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function toNumber(v) {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : 0;
+        }
+
+        function ingredientById(id) {
+          return ingredientCatalog.find((x) => Number(x.id) === Number(id)) || null;
+        }
+
+        function ingredientName(id) {
+          const ing = ingredientById(id);
+          return ing ? ing.name : "Unknown ingredient";
+        }
+
+        function rowMacros(row) {
+          const ingredient = ingredientById(row.ingredientId);
+          if (!ingredient) return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+          const ratio = Math.max(0, toNumber(row.weightGrams)) / 100;
+          return {
+            calories: ratio * toNumber(ingredient.kcalPer100g),
+            protein: ratio * toNumber(ingredient.proteinPer100g),
+            carbs: ratio * toNumber(ingredient.carbsPer100g),
+            fat: ratio * toNumber(ingredient.fatPer100g),
+          };
+        }
+
+        function mealTotals(meal) {
+          return (meal.rows || []).reduce(
+            (acc, row) => {
+              const m = rowMacros(row);
+              acc.calories += m.calories;
+              acc.protein += m.protein;
+              acc.carbs += m.carbs;
+              acc.fat += m.fat;
+              return acc;
+            },
+            { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          );
+        }
+
+        function totals() {
+          return meals.reduce(
+            (acc, m) => {
+              const t = mealTotals(m);
+              acc.calories += t.calories;
+              acc.protein += t.protein;
+              acc.carbs += t.carbs;
+              acc.fat += t.fat;
+              return acc;
+            },
+            { calories: 0, protein: 0, carbs: 0, fat: 0 }
+          );
+        }
+
+        async function apiFetch(url, options) {
+          const res = await fetch(
+            url,
+            DevDate.withFetchOptions({
+              ...options,
+              headers: {
+                "content-type": "application/json",
+                ...(options && options.headers ? options.headers : {}),
+              },
+            })
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Request failed.");
+          return data;
+        }
+
+        async function loadIngredientCatalog() {
+          let res;
+          try {
+            res = await fetch("./api/ingredients.php");
+          } catch {
+            throw new Error(
+              "Cannot reach API. Open http://localhost/gym-tracker-app/training-day-meals.html (not a file:// path) and start Apache in XAMPP."
+            );
+          }
+
+          const rawText = await res.text();
+          let data = {};
+          try {
+            data = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            data = {};
+          }
+
+          if (!res.ok) {
+            const parts = [data?.error || "Could not load ingredients database."];
+            if (data?.hint) parts.push(data.hint);
+            if (data?.detail) parts.push(data.detail);
+            throw new Error(parts.join(" "));
+          }
+
+          ingredientCatalog = Array.isArray(data.ingredients) ? data.ingredients : [];
+          ingredientCatalog = ingredientCatalog.map((ing) => ({
+            ...ing,
+            ...IngredientServings.normalizeIngredient(ing),
+          }));
+          if (ingredientCatalog.length === 0) {
+            throw new Error("Ingredient database is empty. Import api/schema.sql into gym_tracker.");
+          }
+        }
+
+        function ingredientIdByName(name) {
+          const found = ingredientCatalog.find((x) => String(x.name).toLowerCase() === String(name).toLowerCase());
+          return found ? Number(found.id) : 0;
+        }
+
+        function defaultMealsFromCatalog() {
+          return [
+            {
+              name: "Meal 1",
+              rows: [
+                { ingredientId: ingredientIdByName("Quaker Rolled Oats"), weightGrams: 70 },
+                { ingredientId: ingredientIdByName("Per4m Protein Powder"), weightGrams: 50 },
+                { ingredientId: ingredientIdByName("Tesco Clear Honey"), weightGrams: 10 },
+                { ingredientId: ingredientIdByName("Almond Milk"), weightGrams: 180 },
+                { ingredientId: ingredientIdByName("Lindt 70% Dark Chocolate"), weightGrams: 20 },
+              ].filter((r) => r.ingredientId > 0),
+            },
+            { name: "Meal 2", rows: [] },
+            { name: "Meal 3", rows: [] },
+            { name: "Meal 4", rows: [] },
+            { name: "Meal 5", rows: [] },
+          ];
+        }
+
+        function normalizeMeals(rawMeals) {
+          if (!Array.isArray(rawMeals) || rawMeals.length !== 5) {
+            return defaultMealsFromCatalog();
+          }
+
+          return rawMeals.map((meal, idx) => ({
+            name: String((meal && meal.name) || `Meal ${idx + 1}`),
+            rows: Array.isArray(meal && meal.rows)
+              ? meal.rows
+                  .map((row) => ({
+                    ingredientId: Number(row.ingredientId) || 0,
+                    weightGrams: Math.max(0, toNumber(row.weightGrams)),
+                  }))
+                  .filter((row) => row.ingredientId > 0 && row.weightGrams > 0)
+              : [],
+          }));
+        }
+
+        async function loadMealsFromApi() {
+          const data = await apiFetch("./api/training-day-meals.php", { method: "GET" });
+          meals = normalizeMeals(data.meals);
+        }
+
+        async function saveMealsToApi() {
+          await apiFetch("./api/training-day-meals.php", {
+            method: "POST",
+            body: JSON.stringify({ meals }),
+          });
+          try {
+            const result = await RoadmapMealSync.syncTrainingMealsToRoadmap(
+              apiFetch,
+              meals,
+              ingredientCatalog
+            );
+            return { roadmapSynced: !!result.ok };
+          } catch (_) {
+            return { roadmapSynced: false };
+          }
+        }
+
+        function formatMacroGrams(n) {
+          return Math.round(toNumber(n)) + "g";
+        }
+
+        function renderAmountEditCell(row, ing, mealIndex, rowIndex) {
+          const qty = IngredientServings.quantityFromRow(row, ing);
+          const step = IngredientServings.inputStep(ing);
+          if (IngredientServings.isItemMode(ing)) {
+            const label = IngredientServings.normalizeIngredient(ing).itemLabel;
+            return `
+              <span class="ingredient-weight-cell">
+                <input class="input ingredient-weight-input" type="number" min="0" step="${step}" data-field="quantity" data-meal-index="${mealIndex}" data-row-index="${rowIndex}" value="${IngredientServings.formatQuantity(qty)}" />
+                <span class="muted-text" style="font-size: 12px;">${escapeHtml(label)}</span>
+              </span>
+            `;
+          }
+          return `
+            <span class="ingredient-weight-cell">
+              <input class="input ingredient-weight-input" type="number" min="0" step="${step}" data-field="quantity" data-meal-index="${mealIndex}" data-row-index="${rowIndex}" value="${IngredientServings.formatQuantity(qty)}" />
+              g
+            </span>
+          `;
+        }
+
+        function renderIngredientTable(meal, mealIndex, isEditing) {
+          const rows = meal.rows || [];
+          if (rows.length === 0) return "";
+
+          const actionHeader = isEditing
+            ? '<th class="col-action" aria-label="Actions"></th>'
+            : "";
+
+          return `
+            <div class="table-wrap" style="margin-top: 10px;">
+              <table class="ingredient-table">
+                <thead>
+                  <tr>
+                    <th class="col-ingredient">Ingredient</th>
+                    <th class="col-metric">${IngredientServings.amountColumnLabel()}</th>
+                    <th class="col-metric">Calories</th>
+                    <th class="col-metric">Protein</th>
+                    <th class="col-metric">Carbs</th>
+                    <th class="col-metric">Fat</th>
+                    ${actionHeader}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows
+                    .map((row, rowIndex) => {
+                      const ing = ingredientById(row.ingredientId);
+                      const rm = rowMacros(row);
+                      if (isEditing) {
+                        return `
+                          <tr>
+                            <td class="col-ingredient">
+                              <select class="input" data-field="ingredientId" data-meal-index="${mealIndex}" data-row-index="${rowIndex}">
+                                ${ingredientOptions(row.ingredientId)}
+                              </select>
+                            </td>
+                            <td class="col-metric">${renderAmountEditCell(row, ing, mealIndex, rowIndex)}</td>
+                            <td class="col-metric">${Math.round(rm.calories)}kcal</td>
+                            <td class="col-metric">${formatMacroGrams(rm.protein)}</td>
+                            <td class="col-metric">${formatMacroGrams(rm.carbs)}</td>
+                            <td class="col-metric">${formatMacroGrams(rm.fat)}</td>
+                            <td class="col-action">
+                              <button class="ghost-button ingredient-remove-btn" type="button" data-action="remove-row" data-index="${mealIndex}" data-row-index="${rowIndex}">Remove</button>
+                            </td>
+                          </tr>
+                        `;
+                      }
+
+                      return `
+                        <tr>
+                          <td class="col-ingredient">${ingredientName(row.ingredientId)}</td>
+                          <td class="col-metric">${IngredientServings.formatQuantityDisplay(row, ing)}</td>
+                          <td class="col-metric">${Math.round(rm.calories)}kcal</td>
+                          <td class="col-metric">${formatMacroGrams(rm.protein)}</td>
+                          <td class="col-metric">${formatMacroGrams(rm.carbs)}</td>
+                          <td class="col-metric">${formatMacroGrams(rm.fat)}</td>
+                        </tr>
+                      `;
+                    })
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          `;
+        }
+
+        function renderSummary() {
+          const t = totals();
+          summaryGrid.innerHTML = `
+            <div class="summary-box"><div class="summary-label">Calories</div><div class="summary-value">${t.calories.toFixed(
+              0
+            )}</div></div>
+            <div class="summary-box"><div class="summary-label">Protein (g)</div><div class="summary-value">${t.protein.toFixed(
+              0
+            )}</div></div>
+            <div class="summary-box"><div class="summary-label">Carbs (g)</div><div class="summary-value">${t.carbs.toFixed(
+              0
+            )}</div></div>
+            <div class="summary-box"><div class="summary-label">Fat (g)</div><div class="summary-value">${t.fat.toFixed(
+              0
+            )}</div></div>
+          `;
+        }
+
+        function ingredientOptions(selectedId) {
+          return ingredientCatalog
+            .map(
+              (ing) =>
+                `<option value="${ing.id}" ${Number(selectedId) === Number(ing.id) ? "selected" : ""}>${ing.name}</option>`
+            )
+            .join("");
+        }
+
+        function renderMeals() {
+          mealsContainer.innerHTML = "";
+          meals.forEach((meal, idx) => {
+            const isEditing = editingIndex === idx;
+            const t = mealTotals(meal);
+            const card = document.createElement("section");
+            card.className = "card meal-card";
+            card.innerHTML = `
+              <div class="list-top">
+                <h3 class="meal-title">${escapeHtml(meal.name)}</h3>
+                <div class="row-actions">
+                  ${
+                    isEditing
+                      ? `<button class="primary-button" type="button" data-action="save" data-index="${idx}">Save meal</button>
+                         <button class="ghost-button" type="button" data-action="add-row" data-index="${idx}">Add ingredient</button>
+                         <button class="ghost-button" type="button" data-action="cancel" data-index="${idx}">Cancel</button>`
+                      : `<button class="ghost-button" type="button" data-action="edit" data-index="${idx}">Edit meal</button>`
+                  }
+                </div>
+              </div>
+
+              <div class="form" style="margin-top: 8px;">
+                ${
+                  isEditing
+                    ? `<div class="field">
+                         <label class="label">Meal name</label>
+                         <input class="input" data-field="name" data-index="${idx}" value="${meal.name.replace(
+                        /"/g,
+                        "&quot;"
+                      )}" />
+                       </div>`
+                    : ""
+                }
+                <div class="pills" style="margin-top: 0;">
+                  <span class="pill"><strong>Calories:</strong>&nbsp;${t.calories.toFixed(0)}</span>
+                  <span class="pill"><strong>Protein:</strong>&nbsp;${t.protein.toFixed(1)}g</span>
+                  <span class="pill"><strong>Carbs:</strong>&nbsp;${t.carbs.toFixed(1)}g</span>
+                  <span class="pill"><strong>Fat:</strong>&nbsp;${t.fat.toFixed(1)}g</span>
+                </div>
+
+                ${(meal.rows || []).length === 0 && !isEditing ? `<p class="muted-text" style="margin: 0;">No ingredients yet.</p>` : renderIngredientTable(meal, idx, isEditing)}
+              </div>
+            `;
+            mealsContainer.appendChild(card);
+          });
+        }
+
+        function updateMealFromInputs(index) {
+          const nameInput = mealsContainer.querySelector(`[data-field="name"][data-index="${index}"]`);
+          meals[index].name = String((nameInput && nameInput.value) || `Meal ${index + 1}`).trim() || `Meal ${index + 1}`;
+        }
+
+        mealsContainer.addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          const action = btn.getAttribute("data-action");
+          const idx = Number(btn.getAttribute("data-index"));
+          if (!Number.isFinite(idx)) return;
+
+          if (action === "edit") {
+            editingIndex = idx;
+            renderMeals();
+            return;
+          }
+
+          if (action === "cancel") {
+            editingIndex = null;
+            loadMealsFromApi()
+              .then(() => {
+                renderSummary();
+                renderMeals();
+                setHint("");
+              })
+              .catch((err) => {
+                setHint(err.message || "Could not reload meal.", true);
+                renderMeals();
+              });
+            return;
+          }
+
+          if (action === "add-row") {
+            if (ingredientCatalog.length === 0) return;
+            const ing = ingredientCatalog[0];
+            meals[idx].rows.push({
+              ingredientId: Number(ing.id),
+              weightGrams: IngredientServings.defaultWeightGramsForNewRow(ing),
+            });
+            updateMealFromInputs(idx);
+            renderMeals();
+            renderSummary();
+            return;
+          }
+
+          if (action === "remove-row") {
+            const rowIndex = Number(btn.getAttribute("data-row-index"));
+            if (!Number.isFinite(rowIndex)) return;
+            meals[idx].rows.splice(rowIndex, 1);
+            updateMealFromInputs(idx);
+            renderMeals();
+            renderSummary();
+            return;
+          }
+
+          if (action === "save") {
+            updateMealFromInputs(idx);
+            saveMealsToApi()
+              .then((syncResult) => {
+                editingIndex = null;
+                renderSummary();
+                renderMeals();
+                const hint = syncResult?.roadmapSynced
+                  ? `${meals[idx].name} saved. Coaching roadmap updated for this week.`
+                  : `${meals[idx].name} saved.`;
+                setHint(hint);
+              })
+              .catch((err) => {
+                setHint(err.message || "Could not save meal.", true);
+                renderMeals();
+              });
+          }
+        });
+
+        mealsContainer.addEventListener("input", (e) => {
+          const target = e.target;
+          const mealIndex = Number(target.getAttribute("data-meal-index"));
+          const rowIndex = Number(target.getAttribute("data-row-index"));
+          const field = target.getAttribute("data-field");
+          if (!Number.isFinite(mealIndex) || !Number.isFinite(rowIndex) || !field) return;
+
+          const row = meals[mealIndex] && meals[mealIndex].rows && meals[mealIndex].rows[rowIndex];
+          if (!row) return;
+
+          if (field === "ingredientId") row.ingredientId = Number(target.value) || 0;
+          if (field === "quantity") {
+            const ing = ingredientById(row.ingredientId);
+            row.weightGrams = IngredientServings.gramsFromQuantity(target.value, ing);
+          }
+          renderSummary();
+        });
+
+        mealsContainer.addEventListener("change", (e) => {
+          const target = e.target;
+          if (target.getAttribute("data-field") === "name") {
+            const idx = Number(target.getAttribute("data-index"));
+            if (Number.isFinite(idx)) {
+              meals[idx].name = String(target.value || `Meal ${idx + 1}`).trim() || `Meal ${idx + 1}`;
+            }
+          } else if (
+            target.getAttribute("data-field") === "ingredientId" ||
+            target.getAttribute("data-field") === "quantity"
+          ) {
+            renderMeals();
+          }
+        });
+
+        // Init
+        loadIngredientCatalog()
+          .then(() =>
+            loadMealsFromApi()
+              .then(() => {
+                renderSummary();
+                renderMeals();
+              })
+              .catch(() => {
+                renderSummary();
+                renderMeals();
+              })
+          )
+          .catch((err) => setHint(err.message || "Could not load ingredient database.", true));
+
+        DevDate.mountPanel(document.getElementById("devDatePanel"), {
+          onChange: () => location.reload(),
+        });
+      })();
+    </script>
+  </body>
+</html>

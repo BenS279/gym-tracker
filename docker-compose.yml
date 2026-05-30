@@ -1,0 +1,44 @@
+# Local PostgreSQL for Gym Tracker development.
+# Start:  docker compose up -d
+# Stop:   docker compose down
+# Reset:  docker compose down -v   (deletes all local DB data)
+# Logs:   docker compose logs -f postgres
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: gym-tracker-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: gym
+      POSTGRES_PASSWORD: gym
+      POSTGRES_DB: gym_tracker
+    ports:
+      - "5433:5432"
+    volumes:
+      - gym_tracker_pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gym -d gym_tracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Optional GUI — open http://localhost:5050 (login: gym@gym.local / gym)
+  pgadmin:
+    image: dpage/pgadmin4:8
+    container_name: gym-tracker-pgadmin
+    restart: unless-stopped
+    profiles:
+      - tools
+    environment:
+      PGADMIN_DEFAULT_EMAIL: gym@gym.local
+      PGADMIN_DEFAULT_PASSWORD: gym
+    ports:
+      - "5050:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  gym_tracker_pgdata:

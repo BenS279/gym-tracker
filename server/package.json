@@ -1,0 +1,32 @@
+{
+  "name": "gym-tracker-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "db:setup": "tsx scripts/setup-database.ts",
+    "db:migrate": "tsx scripts/apply-migrations.ts",
+    "db:seed-dev": "tsx scripts/seed-dev-users.ts",
+    "db:seed-food-register": "tsx scripts/seed-food-register.ts",
+    "db:seed-user-foods": "tsx scripts/seed-user-foods.ts",
+    "db:seed-generic-staples": "tsx scripts/seed-generic-staples.ts",
+    "db:seed-cofid-catalog": "tsx scripts/seed-cofid-catalog.ts",
+    "db:create-user": "tsx scripts/create-user.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.1",
+    "dotenv": "^16.4.7",
+    "hono": "^4.7.7",
+    "mysql2": "^3.14.1",
+    "pg": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/pg": "^8.11.11",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}

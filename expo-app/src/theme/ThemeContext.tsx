@@ -1,0 +1,123 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { apiFetch } from "../api/client";
+import { useAuth } from "./AuthContext";
+import {
+  defaultSettings,
+  normalizeSettings,
+  resolveTheme,
+  ThemePreset,
+  ThemeSettings,
+} from "./colors";
+
+const STORAGE_KEY_PREFIX = "gymTracker.theme.v1";
+
+function themeStorageKey(userId: string | undefined): string {
+  return userId ? `${STORAGE_KEY_PREFIX}.${userId}` : STORAGE_KEY_PREFIX;
+}
+
+interface ThemeContextValue {
+  settings: ThemeSettings;
+  colors: ThemePreset;
+  setMode: (mode: "dark" | "light") => void;
+  applySettings: (next: ThemeSettings) => Promise<void>;
+  saveSettings: (next: ThemeSettings) => Promise<void>;
+  refreshFromApi: () => Promise<void>;
+}
+
+const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+export function ThemeProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const [settings, setSettings] = useState<ThemeSettings>(defaultSettings());
+
+  const applySettings = useCallback(
+    async (next: ThemeSettings) => {
+      setSettings(next);
+      try {
+        const key = themeStorageKey(user?.id);
+        await AsyncStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+    },
+    [user?.id]
+  );
+
+  const refreshFromApi = useCallback(async () => {
+    if (!user) return;
+    try {
+      const data = await apiFetch<{ theme?: unknown }>("/theme.php", { method: "GET" });
+      await applySettings(normalizeSettings(data.theme));
+    } catch {
+      /* keep cached */
+    }
+  }, [applySettings, user]);
+
+  useEffect(() => {
+    if (!user) {
+      setSettings(defaultSettings());
+      return;
+    }
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(themeStorageKey(user.id));
+        if (raw) {
+          setSettings(normalizeSettings(JSON.parse(raw)));
+        } else {
+          setSettings(defaultSettings());
+        }
+      } catch {
+        setSettings(defaultSettings());
+      }
+      refreshFromApi();
+    })();
+  }, [user, refreshFromApi]);
+
+  const setMode = useCallback(
+    (mode: "dark" | "light") => {
+      applySettings({ ...settings, mode });
+    },
+    [applySettings, settings]
+  );
+
+  const saveSettings = useCallback(
+    async (next: ThemeSettings) => {
+      const normalized = normalizeSettings(next);
+      const data = await apiFetch<{ theme?: unknown }>("/theme.php", {
+        method: "POST",
+        body: normalized,
+      });
+      await applySettings(normalizeSettings(data.theme ?? normalized));
+    },
+    [applySettings]
+  );
+
+  const colors = useMemo(() => resolveTheme(settings), [settings]);
+
+  const value = useMemo(
+    () => ({ settings, colors, setMode, applySettings, saveSettings, refreshFromApi }),
+    [settings, colors, setMode, applySettings, saveSettings, refreshFromApi]
+  );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+export function useTheme(): ThemeContextValue {
+  const ctx = useContext(ThemeContext);
+  if (!ctx) {
+    throw new Error("useTheme must be used within ThemeProvider");
+  }
+  return ctx;
+}
+
+export function useColors(): ThemePreset {
+  return useTheme().colors;
+}

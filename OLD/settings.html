@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Settings</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Settings</p>
+    </header>
+    <main class="app-main">
+      <section class="card settings-section" id="devModeSection" aria-label="Developer settings"></section>
+      <!-- Appearance -->
+      <section class="card settings-section" aria-label="Appearance settings">
+        <div class="list-top">
+          <h2 class="section-title" style="margin: 0;">Appearance</h2>
+          <button id="themeSaveBtn" class="primary-button" type="button">Save theme</button>
+        </div>
+        <p class="muted-text" style="margin: 8px 0 0;">
+          Choose light or dark mode, or pick custom background and button colours.
+        </p>
+
+        <div class="form" style="margin-top: 12px;">
+          <div class="field">
+            <span class="label">Theme mode</span>
+            <div class="theme-mode-grid">
+              <button id="themeDarkBtn" class="theme-mode-option" type="button">Dark</button>
+              <button id="themeLightBtn" class="theme-mode-option" type="button">Light</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="backgroundColorText">Background colour</label>
+            <div class="color-field-row">
+              <input id="backgroundColorPicker" class="color-input" type="color" value="#0b0f19" aria-label="Background colour picker" />
+              <input id="backgroundColorText" class="input" type="text" placeholder="Default for theme (e.g. #0b0f19)" maxlength="7" />
+              <button id="backgroundColorReset" class="ghost-button" type="button">Default</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="buttonColorText">Button colour</label>
+            <div class="color-field-row">
+              <input id="buttonColorPicker" class="color-input" type="color" value="#3b82f6" aria-label="Button colour picker" />
+              <input id="buttonColorText" class="input" type="text" placeholder="Default for theme (e.g. #3b82f6)" maxlength="7" />
+              <button id="buttonColorReset" class="ghost-button" type="button">Default</button>
+            </div>
+          </div>
+        </div>
+        <p id="themeHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Meals -->
+      <section class="card settings-section" aria-label="Meals settings">
+        <h2 class="section-title">Meals</h2>
+        <p class="muted-text" style="margin: 0;">Edit your training and rest day meal plans.</p>
+        <div class="settings-links">
+          <a class="nav-button" href="./training-day-meals.html">Edit Training Day Meals</a>
+          <a class="nav-button" href="./rest-day-meals.html">Edit Rest Day Meals</a>
+        </div>
+      </section>
+
+      <!-- Daily check in form -->
+      <section class="card settings-section" aria-label="Daily check in form settings">
+        <div class="list-top">
+          <h2 class="section-title" style="margin: 0;">Daily check in form</h2>
+          <div class="row-actions">
+            <button id="formAddBtn" class="ghost-button" type="button">Add field</button>
+            <button id="formResetBtn" class="ghost-button" type="button">Reset defaults</button>
+            <button id="formSaveBtn" class="primary-button" type="button">Save form</button>
+          </div>
+        </div>
+        <p class="muted-text" style="margin: 8px 0 0;">
+          Customise field labels, placeholders, visibility, and order. Add your own fields — they appear on Daily Check in and Weekly Habits.
+        </p>
+
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Placeholder</th>
+                <th>Show</th>
+                <th class="table-actions">Order</th>
+              </tr>
+            </thead>
+            <tbody id="formBody"></tbody>
+          </table>
+        </div>
+        <p id="formHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Cardio & Steps targets -->
+      <section class="card settings-section" aria-label="Cardio and steps targets">
+        <div class="list-top">
+          <h2 class="section-title" style="margin: 0;">Cardio &amp; Steps targets</h2>
+          <button id="targetsSaveBtn" class="primary-button" type="button">Save targets</button>
+        </div>
+        <p class="muted-text" style="margin: 8px 0 0;">
+          Weekly targets shown at the top of the Cardio &amp; Steps page.
+        </p>
+
+        <form id="targetsForm" class="form" style="margin-top: 12px;">
+          <div class="field">
+            <label class="label" for="stepsTarget">Steps target</label>
+            <input id="stepsTarget" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 10000" required />
+          </div>
+          <div class="summary-grid">
+            <div class="field">
+              <label class="label" for="cardioCaloriesTarget">Cardio calories (per session)</label>
+              <input id="cardioCaloriesTarget" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 200" required />
+            </div>
+            <div class="field">
+              <label class="label" for="cardioSessionsTarget">Sessions per week</label>
+              <input id="cardioSessionsTarget" class="input" type="number" min="0" step="1" inputmode="numeric" placeholder="e.g. 4" required />
+            </div>
+          </div>
+        </form>
+        <p id="targetsHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Supplements -->
+      <section class="card settings-section" aria-label="Supplements settings">
+        <div class="list-top">
+          <h2 class="section-title" style="margin: 0;">Supplements</h2>
+          <div class="row-actions">
+            <button id="suppAddBtn" class="ghost-button" type="button">Add supplement</button>
+            <button id="suppSaveBtn" class="primary-button" type="button">Save supplements</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-top: 12px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Supplement</th>
+                <th>Dosage</th>
+                <th>When to take</th>
+                <th class="table-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="suppBody"></tbody>
+          </table>
+        </div>
+        <p id="suppEmpty" class="muted-text" style="margin: 12px 0 0; display: none;">No supplements yet. Tap Add supplement.</p>
+        <p id="suppHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <!-- Food database -->
+      <section class="card settings-section" aria-label="Food database">
+        <h2 class="section-title">Food database</h2>
+        <p class="muted-text" style="margin: 0 0 10px;">
+          Add and manage foods used in meal plans. Macros are per 100g. Choose grams or individual items (e.g. 1 bar = 36g).
+        </p>
+
+        <form id="foodForm" class="form">
+          <input id="foodEditId" type="hidden" value="" />
+          <div class="field">
+            <label class="label" for="foodName">Food name</label>
+            <input id="foodName" class="input" type="text" maxlength="120" required placeholder="e.g. Squares Bar" />
+          </div>
+
+          <div class="summary-grid">
+            <div class="field">
+              <label class="label" for="foodKcal">Calories / 100g</label>
+              <input id="foodKcal" class="input" type="number" min="0" step="0.1" required />
+            </div>
+            <div class="field">
+              <label class="label" for="foodProtein">Protein / 100g</label>
+              <input id="foodProtein" class="input" type="number" min="0" step="0.1" required />
+            </div>
+            <div class="field">
+              <label class="label" for="foodCarbs">Carbs / 100g</label>
+              <input id="foodCarbs" class="input" type="number" min="0" step="0.1" required />
+            </div>
+            <div class="field">
+              <label class="label" for="foodFat">Fat / 100g</label>
+              <input id="foodFat" class="input" type="number" min="0" step="0.1" required />
+            </div>
+          </div>
+          <div class="summary-grid">
+            <div class="field">
+              <label class="label" for="foodTrackMode">Measure by</label>
+              <select id="foodTrackMode" class="input">
+                <option value="grams">Grams</option>
+                <option value="items">Individual items</option>
+              </select>
+            </div>
+            <div class="field">
+              <label class="label" for="foodGramsPerItem">Grams per item</label>
+              <input id="foodGramsPerItem" class="input" type="number" min="0" step="0.1" inputmode="decimal" placeholder="e.g. 36" disabled />
+            </div>
+            <div class="field">
+              <label class="label" for="foodItemLabel">Item name</label>
+              <input id="foodItemLabel" class="input" type="text" maxlength="40" placeholder="e.g. bar" disabled />
+            </div>
+          </div>
+          <div class="row-actions">
+            <button id="foodSubmitBtn" class="primary-button" type="submit">Add to food database</button>
+            <button id="foodCancelEditBtn" class="ghost-button" type="button" style="display: none;">Cancel edit</button>
+          </div>
+        </form>
+
+        <div class="table-wrap" style="margin-top: 14px;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Food</th>
+                <th>Measure</th>
+                <th>Cal</th>
+                <th>P</th>
+                <th>C</th>
+                <th>F</th>
+                <th class="table-actions"></th>
+              </tr>
+            </thead>
+            <tbody id="foodBody"></tbody>
+          </table>
+        </div>
+        <p id="foodEmpty" class="muted-text" style="margin: 12px 0 0; display: none;">No foods in database yet.</p>
+        <p id="foodHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <dialog id="saveConfirmDialog" class="confirm-dialog save-confirm-dialog" aria-labelledby="saveConfirmTitle">
+      <div class="confirm-dialog-body">
+        <h2 id="saveConfirmTitle" class="section-title" style="margin: 0;">Saved</h2>
+        <p id="saveConfirmMessage" class="save-confirm-message"></p>
+      </div>
+    </dialog>
+
+    <dialog id="deleteConfirmDialog" class="confirm-dialog" aria-labelledby="deleteConfirmTitle">
+      <div class="confirm-dialog-body">
+        <h2 id="deleteConfirmTitle" class="section-title" style="margin: 0;">Delete item?</h2>
+        <p id="deleteConfirmMessage" class="muted-text" style="margin: 10px 0 0;"></p>
+        <div class="confirm-dialog-actions-row">
+          <button id="deleteConfirmCancel" class="ghost-button" type="button">Cancel</button>
+          <button id="deleteConfirmOk" class="primary-button" type="button">Delete</button>
+        </div>
+      </div>
+    </dialog>
+
+    <script src="./js/dev-date.js"></script>
+    <script src="./js/daily-form-config.js?v=3"></script>
+    <script src="./js/ingredient-servings.js"></script>
+    <script>
+      (function () {
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        }
+
+        async function apiFetch(url, options) {
+          const res = await fetch(
+            url,
+            DevDate.withFetchOptions({
+              ...options,
+              headers: {
+                "content-type": "application/json",
+                ...(options && options.headers ? options.headers : {}),
+              },
+            })
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Request failed.");
+          return data;
+        }
+
+        const saveConfirmDialog = document.getElementById("saveConfirmDialog");
+        const saveConfirmMessage = document.getElementById("saveConfirmMessage");
+        const deleteConfirmDialog = document.getElementById("deleteConfirmDialog");
+        const deleteConfirmTitle = document.getElementById("deleteConfirmTitle");
+        const deleteConfirmMessage = document.getElementById("deleteConfirmMessage");
+        const deleteConfirmCancel = document.getElementById("deleteConfirmCancel");
+        const deleteConfirmOk = document.getElementById("deleteConfirmOk");
+        let saveConfirmTimer = null;
+        let deleteConfirmResolver = null;
+
+        function showSaveToast(message, title) {
+          const heading = title || "Saved";
+          document.getElementById("saveConfirmTitle").textContent = heading;
+          saveConfirmMessage.textContent = message;
+          clearTimeout(saveConfirmTimer);
+          if (saveConfirmDialog.open) {
+            saveConfirmDialog.close();
+          }
+          saveConfirmDialog.showModal();
+          saveConfirmTimer = setTimeout(() => {
+            if (saveConfirmDialog.open) {
+              saveConfirmDialog.close();
+            }
+          }, 1500);
+        }
+
+        function confirmDelete(title, message) {
+          return new Promise((resolve) => {
+            deleteConfirmTitle.textContent = title;
+            deleteConfirmMessage.textContent = message;
+            deleteConfirmResolver = resolve;
+            deleteConfirmDialog.showModal();
+          });
+        }
+
+        function finishDeleteConfirm(confirmed) {
+          const resolve = deleteConfirmResolver;
+          deleteConfirmResolver = null;
+          if (resolve) resolve(confirmed);
+        }
+
+        deleteConfirmCancel.addEventListener("click", () => {
+          deleteConfirmDialog.close();
+          finishDeleteConfirm(false);
+        });
+
+        deleteConfirmOk.addEventListener("click", () => {
+          deleteConfirmDialog.close();
+          finishDeleteConfirm(true);
+        });
+
+        deleteConfirmDialog.addEventListener("cancel", (e) => {
+          e.preventDefault();
+          deleteConfirmDialog.close();
+          finishDeleteConfirm(false);
+        });
+
+        // --- Appearance / theme ---
+        const themeSaveBtn = document.getElementById("themeSaveBtn");
+        const themeHint = document.getElementById("themeHint");
+        const themeDarkBtn = document.getElementById("themeDarkBtn");
+        const themeLightBtn = document.getElementById("themeLightBtn");
+        const backgroundColorPicker = document.getElementById("backgroundColorPicker");
+        const backgroundColorText = document.getElementById("backgroundColorText");
+        const backgroundColorReset = document.getElementById("backgroundColorReset");
+        const buttonColorPicker = document.getElementById("buttonColorPicker");
+        const buttonColorText = document.getElementById("buttonColorText");
+        const buttonColorReset = document.getElementById("buttonColorReset");
+
+        let themeSettings = AppTheme.defaultSettings();
+
+        function setThemeHint(msg, isError) {
+          themeHint.textContent = msg || "";
+          themeHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function syncColorInputs(picker, text, value, fallback) {
+          const normalized = AppTheme.normalizeHex(value) || AppTheme.normalizeHex(fallback) || fallback;
+          picker.value = normalized;
+          text.value = value ? normalized : "";
+        }
+
+        function readThemeForm() {
+          return AppTheme.normalizeSettings({
+            mode: themeSettings.mode,
+            backgroundColor: backgroundColorText.value.trim(),
+            buttonColor: buttonColorText.value.trim(),
+          });
+        }
+
+        function renderThemeForm() {
+          themeDarkBtn.classList.toggle("is-active", themeSettings.mode === "dark");
+          themeLightBtn.classList.toggle("is-active", themeSettings.mode === "light");
+          const preset = AppTheme.PRESETS[themeSettings.mode];
+          syncColorInputs(
+            backgroundColorPicker,
+            backgroundColorText,
+            themeSettings.backgroundColor,
+            preset.bg
+          );
+          syncColorInputs(
+            buttonColorPicker,
+            buttonColorText,
+            themeSettings.buttonColor,
+            preset.buttonBg
+          );
+        }
+
+        function setThemeMode(mode) {
+          themeSettings.mode = mode === "light" ? "light" : "dark";
+          renderThemeForm();
+          AppTheme.applyTheme(themeSettings);
+        }
+
+        function bindColorField(picker, text, key) {
+          picker.addEventListener("input", () => {
+            text.value = picker.value;
+            themeSettings[key] = picker.value;
+            AppTheme.applyTheme(readThemeForm());
+          });
+          text.addEventListener("input", () => {
+            const normalized = AppTheme.normalizeHex(text.value);
+            if (normalized) picker.value = normalized;
+            themeSettings[key] = text.value.trim();
+            AppTheme.applyTheme(readThemeForm());
+          });
+        }
+
+        async function loadThemeSettings() {
+          const data = await apiFetch("./api/theme.php", { method: "GET" });
+          themeSettings = AppTheme.normalizeSettings(data.theme || AppTheme.defaultSettings());
+          renderThemeForm();
+          AppTheme.applyTheme(themeSettings);
+        }
+
+        themeDarkBtn.addEventListener("click", () => setThemeMode("dark"));
+        themeLightBtn.addEventListener("click", () => setThemeMode("light"));
+
+        backgroundColorReset.addEventListener("click", () => {
+          themeSettings.backgroundColor = "";
+          renderThemeForm();
+          AppTheme.applyTheme(readThemeForm());
+        });
+
+        buttonColorReset.addEventListener("click", () => {
+          themeSettings.buttonColor = "";
+          renderThemeForm();
+          AppTheme.applyTheme(readThemeForm());
+        });
+
+        bindColorField(backgroundColorPicker, backgroundColorText, "backgroundColor");
+        bindColorField(buttonColorPicker, buttonColorText, "buttonColor");
+
+        themeSaveBtn.addEventListener("click", () => {
+          const payload = readThemeForm();
+          apiFetch("./api/theme.php", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          })
+            .then((data) => {
+              themeSettings = AppTheme.normalizeSettings(data.theme || payload);
+              renderThemeForm();
+              AppTheme.applyTheme(themeSettings);
+              setThemeHint("");
+              showSaveToast("Theme saved.");
+            })
+            .catch((err) => setThemeHint(err.message, true));
+        });
+
+        // --- Daily check in form ---
+        const formBody = document.getElementById("formBody");
+        const formHint = document.getElementById("formHint");
+        const formSaveBtn = document.getElementById("formSaveBtn");
+        const formResetBtn = document.getElementById("formResetBtn");
+        const formAddBtn = document.getElementById("formAddBtn");
+        let checkInFields = DailyFormConfig.normalizeFields([]);
+
+        function isCustomCheckInField(field) {
+          if (typeof DailyFormConfig.isCustomField === "function") {
+            return DailyFormConfig.isCustomField(field);
+          }
+          return field != null && (field.custom === true || /^custom_[a-z0-9]{6,16}$/.test(field.key || ""));
+        }
+
+        function customCheckInFieldMeta(type) {
+          if (typeof DailyFormConfig.customFieldMeta === "function") {
+            return DailyFormConfig.customFieldMeta(type);
+          }
+          return {
+            showAvg: type === "number",
+            avgFormat: type === "number" ? "number" : "none",
+            inputMode: type === "number" ? "decimal" : undefined,
+            min: type === "number" ? 0 : undefined,
+            step: type === "number" ? 0.1 : undefined,
+            maxLength: type === "textarea" ? 500 : type === "text" ? 255 : undefined,
+            yesText: type === "toggle" ? "Yes" : undefined,
+            noText: type === "toggle" ? "No" : undefined,
+          };
+        }
+
+        function createCustomCheckInField(overrides, existingKeys) {
+          if (typeof DailyFormConfig.createCustomField === "function") {
+            return DailyFormConfig.createCustomField(overrides, existingKeys);
+          }
+          const type = overrides?.type || "text";
+          const meta = customCheckInFieldMeta(type);
+          let key = "";
+          do {
+            key = "custom_" + Math.random().toString(36).slice(2, 10);
+          } while (existingKeys.has(key));
+          return {
+            key,
+            type,
+            label: String(overrides?.label || "New field").trim() || "New field",
+            placeholder: String(overrides?.placeholder || ""),
+            enabled: true,
+            custom: true,
+            order: overrides?.order ?? 999,
+            ...meta,
+          };
+        }
+
+        function setFormHint(msg, isError) {
+          formHint.textContent = msg || "";
+          formHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function syncFormFieldsFromInputs() {
+          formBody.querySelectorAll("[data-form-field]").forEach((input) => {
+            const idx = Number(input.getAttribute("data-index"));
+            const fieldName = input.getAttribute("data-form-field");
+            if (!Number.isFinite(idx) || !checkInFields[idx] || !fieldName) return;
+            if (fieldName === "enabled") {
+              checkInFields[idx].enabled = input.checked;
+              return;
+            }
+            if (fieldName === "type" && isCustomCheckInField(checkInFields[idx])) {
+              const nextType = input.value;
+              const meta = customCheckInFieldMeta(nextType);
+              checkInFields[idx] = {
+                ...checkInFields[idx],
+                type: nextType,
+                showAvg: meta.showAvg,
+                avgFormat: meta.avgFormat,
+                inputMode: meta.inputMode,
+                min: meta.min,
+                max: meta.max,
+                step: meta.step,
+                maxLength: meta.maxLength,
+                yesText: meta.yesText,
+                noText: meta.noText,
+              };
+              return;
+            }
+            checkInFields[idx][fieldName] = input.value;
+          });
+        }
+
+        function renderCheckInFormEditor() {
+          formBody.innerHTML = "";
+          checkInFields.forEach((field, idx) => {
+            const tr = document.createElement("tr");
+            const isCustom = isCustomCheckInField(field);
+            const placeholderCell =
+              field.type === "toggle"
+                ? '<span class="muted-text">—</span>'
+                : `<input class="input" data-form-field="placeholder" data-index="${idx}" type="text" maxlength="160" value="${escapeHtml(field.placeholder || "")}" placeholder="Placeholder" />`;
+
+            const typeCell = isCustom
+              ? `<select class="input" data-form-field="type" data-index="${idx}" aria-label="Field type for ${escapeHtml(field.label)}">
+                  <option value="text" ${field.type === "text" ? "selected" : ""}>Text</option>
+                  <option value="number" ${field.type === "number" ? "selected" : ""}>Number</option>
+                  <option value="textarea" ${field.type === "textarea" ? "selected" : ""}>Long text</option>
+                  <option value="toggle" ${field.type === "toggle" ? "selected" : ""}>Yes / No</option>
+                </select>`
+              : "";
+
+            const deleteBtn =
+              `<button class="ghost-button" type="button" data-action="delete-field" data-index="${idx}">Delete</button>`;
+
+            tr.innerHTML = `
+              <td>
+                <input class="input" data-form-field="label" data-index="${idx}" type="text" maxlength="120" value="${escapeHtml(field.label)}" />
+                ${typeCell ? `<div style="margin-top: 6px;">${typeCell}</div>` : ""}
+              </td>
+              <td>${placeholderCell}</td>
+              <td><input type="checkbox" data-form-field="enabled" data-index="${idx}" ${field.enabled ? "checked" : ""} aria-label="Show ${escapeHtml(field.label)}" /></td>
+              <td class="table-actions">
+                <button class="ghost-button" type="button" data-action="move-up" data-index="${idx}" ${idx === 0 ? "disabled" : ""}>Up</button>
+                <button class="ghost-button" type="button" data-action="move-down" data-index="${idx}" ${idx === checkInFields.length - 1 ? "disabled" : ""}>Down</button>
+                ${deleteBtn}
+              </td>
+            `;
+            formBody.appendChild(tr);
+          });
+        }
+
+        async function loadCheckInFormSettings() {
+          checkInFields = await DailyFormConfig.loadConfig(apiFetch);
+          renderCheckInFormEditor();
+        }
+
+        function moveFormField(index, direction) {
+          syncFormFieldsFromInputs();
+          const target = index + direction;
+          if (target < 0 || target >= checkInFields.length) return;
+          const copy = checkInFields.slice();
+          const temp = copy[index];
+          copy[index] = copy[target];
+          copy[target] = temp;
+          checkInFields = copy.map((field, order) => ({ ...field, order }));
+          renderCheckInFormEditor();
+        }
+
+        formSaveBtn.addEventListener("click", () => {
+          syncFormFieldsFromInputs();
+          const payload = checkInFields.map((field) => {
+            const item = {
+              key: field.key,
+              type: field.type,
+              label: String(field.label || "").trim(),
+              placeholder: String(field.placeholder || ""),
+              enabled: field.enabled !== false,
+              order: field.order,
+            };
+            if (isCustomCheckInField(field)) {
+              item.custom = true;
+            }
+            return item;
+          });
+
+          apiFetch("./api/check-in-form.php", {
+            method: "POST",
+            body: JSON.stringify({ fields: payload }),
+          })
+            .then((data) => {
+              checkInFields = DailyFormConfig.normalizeFields(data.fields);
+              renderCheckInFormEditor();
+              setFormHint("");
+              showSaveToast("Form saved.");
+            })
+            .catch((err) => setFormHint(err.message, true));
+        });
+
+        formResetBtn.addEventListener("click", () => {
+          checkInFields =
+            typeof DailyFormConfig.getDefaultFields === "function"
+              ? DailyFormConfig.getDefaultFields()
+              : DailyFormConfig.normalizeFields(null);
+          renderCheckInFormEditor();
+          setFormHint("Reset to defaults. Tap Save form to apply.");
+        });
+
+        formAddBtn.addEventListener("click", () => {
+          syncFormFieldsFromInputs();
+          const customCount = checkInFields.filter(isCustomCheckInField).length;
+          if (customCount >= (DailyFormConfig.MAX_CUSTOM_FIELDS || 20)) {
+            setFormHint("Maximum of " + (DailyFormConfig.MAX_CUSTOM_FIELDS || 20) + " custom fields.", true);
+            return;
+          }
+          const existingKeys = new Set(checkInFields.map((f) => f.key));
+          checkInFields.push(
+            createCustomCheckInField({ label: "New field", type: "text" }, existingKeys)
+          );
+          checkInFields = checkInFields.map((field, order) => ({ ...field, order }));
+          renderCheckInFormEditor();
+          setFormHint("New field added. Set its label and type, then Save form.");
+        });
+
+        formBody.addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          const action = btn.getAttribute("data-action");
+          const idx = Number(btn.getAttribute("data-index"));
+          if (!Number.isFinite(idx)) return;
+          if (action === "move-up") moveFormField(idx, -1);
+          if (action === "move-down") moveFormField(idx, 1);
+          if (action === "delete-field") {
+            syncFormFieldsFromInputs();
+            const field = checkInFields[idx];
+            if (!field) return;
+            confirmDelete(
+              "Remove field?",
+              "Remove \"" + String(field.label || "this field") + "\" from the daily check in form? Tap Save form to apply."
+            ).then((confirmed) => {
+              if (!confirmed) return;
+              checkInFields.splice(idx, 1);
+              checkInFields = checkInFields.map((item, order) => ({ ...item, order }));
+              renderCheckInFormEditor();
+              setFormHint("Field removed. Tap Save form to apply.");
+            });
+          }
+        });
+
+        formBody.addEventListener("input", (e) => {
+          const input = e.target;
+          if (!input.matches("[data-form-field]")) return;
+          syncFormFieldsFromInputs();
+        });
+
+        formBody.addEventListener("change", (e) => {
+          const input = e.target;
+          if (!input.matches("[data-form-field]")) return;
+          syncFormFieldsFromInputs();
+          if (input.getAttribute("data-form-field") === "type") {
+            renderCheckInFormEditor();
+          }
+        });
+
+        // --- Cardio & Steps targets ---
+        const targetsForm = document.getElementById("targetsForm");
+        const targetsSaveBtn = document.getElementById("targetsSaveBtn");
+        const targetsHint = document.getElementById("targetsHint");
+        const stepsTargetInput = document.getElementById("stepsTarget");
+        const cardioCaloriesTargetInput = document.getElementById("cardioCaloriesTarget");
+        const cardioSessionsTargetInput = document.getElementById("cardioSessionsTarget");
+
+        function setTargetsHint(msg, isError) {
+          targetsHint.textContent = msg || "";
+          targetsHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function fillTargetsForm(targets) {
+          stepsTargetInput.value = String(targets.stepsTarget ?? 10000);
+          cardioCaloriesTargetInput.value = String(targets.cardioCalories ?? 200);
+          cardioSessionsTargetInput.value = String(targets.cardioSessions ?? 4);
+        }
+
+        async function loadCardioTargets() {
+          const data = await apiFetch("./api/cardio-targets.php", { method: "GET" });
+          fillTargetsForm(data.targets || {});
+        }
+
+        targetsSaveBtn.addEventListener("click", () => {
+          const payload = {
+            stepsTarget: Number(stepsTargetInput.value),
+            cardioCalories: Number(cardioCaloriesTargetInput.value),
+            cardioSessions: Number(cardioSessionsTargetInput.value),
+          };
+
+          apiFetch("./api/cardio-targets.php", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          })
+            .then((data) => {
+              fillTargetsForm(data.targets || payload);
+              setTargetsHint("");
+              showSaveToast("Targets saved.");
+            })
+            .catch((err) => setTargetsHint(err.message, true));
+        });
+
+        // --- Supplements ---
+        const suppBody = document.getElementById("suppBody");
+        const suppEmpty = document.getElementById("suppEmpty");
+        const suppHint = document.getElementById("suppHint");
+        const suppAddBtn = document.getElementById("suppAddBtn");
+        const suppSaveBtn = document.getElementById("suppSaveBtn");
+        let supplements = [];
+
+        function setSuppHint(msg, isError) {
+          suppHint.textContent = msg || "";
+          suppHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function normalizeSupplements(raw) {
+          if (!Array.isArray(raw)) return [];
+          return raw.map((item) => ({
+            name: String((item && item.name) || "").trim(),
+            dosage: String((item && item.dosage) || "").trim(),
+            whenToTake: String((item && item.whenToTake) || "").trim(),
+          }));
+        }
+
+        function syncSupplementsFromInputs() {
+          suppBody.querySelectorAll("input[data-field]").forEach((input) => {
+            const idx = Number(input.getAttribute("data-index"));
+            const field = input.getAttribute("data-field");
+            if (!Number.isFinite(idx) || !supplements[idx] || !field) return;
+            supplements[idx][field] = input.value;
+          });
+        }
+
+        function renderSupplements() {
+          suppBody.innerHTML = "";
+          if (supplements.length === 0) {
+            suppEmpty.style.display = "block";
+            return;
+          }
+          suppEmpty.style.display = "none";
+          supplements.forEach((item, idx) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td><input class="input" data-field="name" data-index="${idx}" type="text" maxlength="120" value="${escapeHtml(item.name)}" placeholder="Supplement" /></td>
+              <td><input class="input" data-field="dosage" data-index="${idx}" type="text" maxlength="80" value="${escapeHtml(item.dosage)}" placeholder="Dosage" /></td>
+              <td><input class="input" data-field="whenToTake" data-index="${idx}" type="text" maxlength="120" value="${escapeHtml(item.whenToTake)}" placeholder="When to take" /></td>
+              <td class="table-actions"><button class="ghost-button" type="button" data-action="delete-supp" data-index="${idx}">Delete</button></td>
+            `;
+            suppBody.appendChild(tr);
+          });
+        }
+
+        async function loadSupplements() {
+          const data = await apiFetch("./api/supplements.php", { method: "GET" });
+          supplements = normalizeSupplements(data.supplements);
+          renderSupplements();
+        }
+
+        suppAddBtn.addEventListener("click", () => {
+          syncSupplementsFromInputs();
+          supplements.push({ name: "", dosage: "", whenToTake: "" });
+          renderSupplements();
+        });
+
+        suppSaveBtn.addEventListener("click", () => {
+          syncSupplementsFromInputs();
+          const cleaned = supplements.map((s) => ({
+            name: s.name.trim(),
+            dosage: s.dosage.trim(),
+            whenToTake: s.whenToTake.trim(),
+          })).filter((s) => s.name);
+
+          apiFetch("./api/supplements.php", {
+            method: "POST",
+            body: JSON.stringify({ supplements: cleaned }),
+          })
+            .then((data) => {
+              supplements = normalizeSupplements(data.supplements);
+              renderSupplements();
+              setSuppHint("");
+              showSaveToast("Supplements saved.");
+            })
+            .catch((err) => setSuppHint(err.message, true));
+        });
+
+        suppBody.addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn || btn.getAttribute("data-action") !== "delete-supp") return;
+          const idx = Number(btn.getAttribute("data-index"));
+          if (!Number.isFinite(idx)) return;
+
+          const name = supplements[idx] && supplements[idx].name
+            ? supplements[idx].name.trim()
+            : "";
+          const label = name || "this supplement";
+
+          confirmDelete(
+            "Delete supplement?",
+            `Are you sure you want to delete ${label}?`
+          ).then((confirmed) => {
+            if (!confirmed) return;
+            syncSupplementsFromInputs();
+            supplements.splice(idx, 1);
+            renderSupplements();
+          });
+        });
+
+        suppBody.addEventListener("input", (e) => {
+          const input = e.target;
+          if (!input.matches("input[data-field]")) return;
+          const idx = Number(input.getAttribute("data-index"));
+          const field = input.getAttribute("data-field");
+          if (!Number.isFinite(idx) || !supplements[idx] || !field) return;
+          supplements[idx][field] = input.value;
+        });
+
+        // --- Food database ---
+        const foodForm = document.getElementById("foodForm");
+        const foodBody = document.getElementById("foodBody");
+        const foodEmpty = document.getElementById("foodEmpty");
+        const foodHint = document.getElementById("foodHint");
+        const foodEditId = document.getElementById("foodEditId");
+        const foodName = document.getElementById("foodName");
+        const foodKcal = document.getElementById("foodKcal");
+        const foodProtein = document.getElementById("foodProtein");
+        const foodCarbs = document.getElementById("foodCarbs");
+        const foodFat = document.getElementById("foodFat");
+        const foodTrackMode = document.getElementById("foodTrackMode");
+        const foodGramsPerItem = document.getElementById("foodGramsPerItem");
+        const foodItemLabel = document.getElementById("foodItemLabel");
+        const foodSubmitBtn = document.getElementById("foodSubmitBtn");
+        const foodCancelEditBtn = document.getElementById("foodCancelEditBtn");
+        let foods = [];
+
+        function setFoodHint(msg, isError) {
+          foodHint.textContent = msg || "";
+          foodHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function formatFoodMeasure(food) {
+          const serving = IngredientServings.normalizeIngredient(food);
+          if (serving.trackMode !== "items") return "Grams";
+          return "Items (" + serving.gramsPerItem + "g " + serving.itemLabel + ")";
+        }
+
+        function updateFoodServingFields() {
+          const isItems = foodTrackMode.value === "items";
+          foodGramsPerItem.disabled = !isItems;
+          foodItemLabel.disabled = !isItems;
+          if (!isItems) {
+            foodGramsPerItem.value = "";
+            foodItemLabel.value = "";
+          }
+        }
+
+        function clearFoodForm() {
+          foodEditId.value = "";
+          foodForm.reset();
+          foodTrackMode.value = "grams";
+          updateFoodServingFields();
+          foodSubmitBtn.textContent = "Add to food database";
+          foodCancelEditBtn.style.display = "none";
+        }
+
+        function fillFoodForm(food) {
+          const serving = IngredientServings.normalizeIngredient(food);
+          foodEditId.value = String(food.id);
+          foodName.value = food.name || "";
+          foodKcal.value = String(food.kcalPer100g ?? "");
+          foodProtein.value = String(food.proteinPer100g ?? "");
+          foodCarbs.value = String(food.carbsPer100g ?? "");
+          foodFat.value = String(food.fatPer100g ?? "");
+          foodTrackMode.value = serving.trackMode === "items" ? "items" : "grams";
+          foodGramsPerItem.value =
+            serving.trackMode === "items" ? String(serving.gramsPerItem || "") : "";
+          foodItemLabel.value = serving.trackMode === "items" ? serving.itemLabel || "item" : "";
+          updateFoodServingFields();
+          foodSubmitBtn.textContent = "Save changes";
+          foodCancelEditBtn.style.display = "";
+          foodName.focus();
+        }
+
+        function readFoodPayload() {
+          const payload = {
+            name: foodName.value.trim(),
+            kcalPer100g: Number(foodKcal.value),
+            proteinPer100g: Number(foodProtein.value),
+            carbsPer100g: Number(foodCarbs.value),
+            fatPer100g: Number(foodFat.value),
+            trackMode: foodTrackMode.value === "items" ? "items" : "grams",
+            gramsPerItem: null,
+            itemLabel: null,
+          };
+
+          if (payload.trackMode === "items") {
+            payload.gramsPerItem = Number(foodGramsPerItem.value);
+            payload.itemLabel = foodItemLabel.value.trim() || "item";
+            if (!Number.isFinite(payload.gramsPerItem) || payload.gramsPerItem <= 0) {
+              throw new Error("Enter grams per item when measuring by individual items.");
+            }
+          }
+
+          const editId = Number(foodEditId.value);
+          if (Number.isFinite(editId) && editId > 0) {
+            payload.id = editId;
+          }
+
+          return payload;
+        }
+
+        function renderFoods() {
+          foodBody.innerHTML = "";
+          if (foods.length === 0) {
+            foodEmpty.style.display = "block";
+            return;
+          }
+          foodEmpty.style.display = "none";
+          foods.forEach((f) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${escapeHtml(f.name)}</td>
+              <td>${escapeHtml(formatFoodMeasure(f))}</td>
+              <td>${Number(f.kcalPer100g).toFixed(0)}</td>
+              <td>${Number(f.proteinPer100g).toFixed(1)}</td>
+              <td>${Number(f.carbsPer100g).toFixed(1)}</td>
+              <td>${Number(f.fatPer100g).toFixed(1)}</td>
+              <td class="table-actions">
+                <button class="ghost-button" type="button" data-action="edit-food" data-id="${f.id}">Edit</button>
+                <button class="ghost-button" type="button" data-action="delete-food" data-id="${f.id}">Delete</button>
+              </td>
+            `;
+            foodBody.appendChild(tr);
+          });
+        }
+
+        async function loadFoods() {
+          const data = await apiFetch("./api/ingredients.php", { method: "GET" });
+          foods = Array.isArray(data.ingredients) ? data.ingredients : [];
+          renderFoods();
+        }
+
+        foodTrackMode.addEventListener("change", updateFoodServingFields);
+
+        foodCancelEditBtn.addEventListener("click", () => {
+          clearFoodForm();
+          setFoodHint("");
+        });
+
+        foodForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          let payload;
+          try {
+            payload = readFoodPayload();
+          } catch (err) {
+            setFoodHint(err.message, true);
+            return;
+          }
+
+          const isEdit = Number.isFinite(payload.id) && payload.id > 0;
+          apiFetch("./api/ingredients.php", {
+            method: isEdit ? "PUT" : "POST",
+            body: JSON.stringify(payload),
+          })
+            .then(() => {
+              clearFoodForm();
+              setFoodHint("");
+              showSaveToast(isEdit ? "Food updated." : "Food added.");
+              return loadFoods();
+            })
+            .catch((err) => setFoodHint(err.message, true));
+        });
+
+        foodBody.addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          const action = btn.getAttribute("data-action");
+          const id = Number(btn.getAttribute("data-id"));
+          if (!Number.isFinite(id)) return;
+
+          if (action === "edit-food") {
+            const food = foods.find((f) => Number(f.id) === id);
+            if (!food) return;
+            fillFoodForm(food);
+            setFoodHint("");
+            foodForm.scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+          }
+
+          if (action === "delete-food") {
+            const food = foods.find((f) => Number(f.id) === id);
+            const label = food ? food.name : "this food";
+
+            confirmDelete(
+              "Delete food?",
+              `Are you sure you want to delete ${label} from the food database?`
+            ).then((confirmed) => {
+              if (!confirmed) return;
+
+              apiFetch("./api/ingredients.php", {
+                method: "DELETE",
+                body: JSON.stringify({ id }),
+              })
+                .then(() => {
+                  if (Number(foodEditId.value) === id) clearFoodForm();
+                  setFoodHint("");
+                  showSaveToast("The food has been removed from your database.", "Deleted");
+                  return loadFoods();
+                })
+                .catch((err) => setFoodHint(err.message, true));
+            });
+          }
+        });
+
+        // Init
+        loadThemeSettings().catch((err) => setThemeHint(err.message, true));
+        loadCheckInFormSettings().catch((err) => setFormHint(err.message, true));
+        loadCardioTargets().catch((err) => setTargetsHint(err.message, true));
+        loadSupplements().catch((err) => setSuppHint(err.message, true));
+        loadFoods().catch((err) => setFoodHint(err.message, true));
+
+        DevDate.mountSettingsSection(document.getElementById("devModeSection"));
+      })();
+    </script>
+  </body>
+</html>

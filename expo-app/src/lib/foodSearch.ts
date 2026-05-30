@@ -1,0 +1,123 @@
+import { apiFetch } from "../api/client";
+import type { IngredientCatalogItem } from "./mealMacros";
+
+export type FoodSearchSource = "catalog" | "cofid" | "openfoodfacts";
+
+export interface FoodSearchHit {
+  source: FoodSearchSource;
+  id?: number;
+  foodCode?: string;
+  name: string;
+  category: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  trackMode?: "grams" | "items";
+  gramsPerItem?: number | null;
+  itemLabel?: string;
+  kcalPerItem?: number;
+  proteinPerItem?: number;
+  carbsPerItem?: number;
+  fatPerItem?: number;
+  matchScore?: number;
+}
+
+export function isCatalogHit(hit: FoodSearchHit): hit is FoodSearchHit & { id: number } {
+  return hit.source === "catalog" && Number(hit.id) > 0;
+}
+
+export function needsImport(hit: FoodSearchHit): hit is FoodSearchHit & { foodCode: string } {
+  return hit.source !== "catalog" && Boolean(hit.foodCode);
+}
+
+export function sourceLabel(source: FoodSearchSource): string {
+  if (source === "catalog") return "Your foods";
+  if (source === "cofid") return "CoFID";
+  return "Open Food Facts";
+}
+
+export function isItemFood(food: FoodSearchHit): boolean {
+  return food.trackMode === "items" && (food.gramsPerItem ?? 0) > 0;
+}
+
+export function formatFoodMacros(food: FoodSearchHit): string {
+  if (isItemFood(food) && food.kcalPerItem != null) {
+    const label = food.itemLabel || "item";
+    const grams = food.gramsPerItem ?? 0;
+    return `Per 1 ${label} (${grams}g): ${Math.round(food.kcalPerItem)} cal · P ${(food.proteinPerItem ?? 0).toFixed(1)} · C ${(food.carbsPerItem ?? 0).toFixed(1)} · F ${(food.fatPerItem ?? 0).toFixed(1)}`;
+  }
+  return `${Math.round(food.kcalPer100g)} cal/100g · P ${food.proteinPer100g.toFixed(1)} · C ${food.carbsPer100g.toFixed(1)} · F ${food.fatPer100g.toFixed(1)}`;
+}
+
+export function hitToCatalogItem(hit: FoodSearchHit): IngredientCatalogItem {
+  return {
+    id: Number(hit.id),
+    name: hit.name,
+    kcalPer100g: hit.kcalPer100g,
+    proteinPer100g: hit.proteinPer100g,
+    carbsPer100g: hit.carbsPer100g,
+    fatPer100g: hit.fatPer100g,
+    trackMode: hit.trackMode,
+    gramsPerItem: hit.gramsPerItem ?? undefined,
+    itemLabel: hit.itemLabel,
+  };
+}
+
+export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = Number(row.id);
+  const name = String(row.name ?? "").trim();
+  if (!Number.isFinite(id) || id <= 0 || !name) return null;
+  return {
+    id,
+    name,
+    kcalPer100g: Number(row.kcalPer100g) || 0,
+    proteinPer100g: Number(row.proteinPer100g) || 0,
+    carbsPer100g: Number(row.carbsPer100g) || 0,
+    fatPer100g: Number(row.fatPer100g) || 0,
+    trackMode: row.trackMode === "items" ? "items" : "grams",
+    gramsPerItem:
+      row.gramsPerItem != null && Number(row.gramsPerItem) > 0
+        ? Number(row.gramsPerItem)
+        : undefined,
+    itemLabel: row.itemLabel != null ? String(row.itemLabel) : undefined,
+  };
+}
+
+export function hitKey(hit: FoodSearchHit): string {
+  if (isCatalogHit(hit)) return `c-${hit.id}`;
+  return hit.foodCode ?? hit.name;
+}
+
+const LOCAL_HITS_ENOUGH = 3;
+
+export interface FoodSearchApiResponse {
+  results: FoodSearchHit[];
+  offSkipped?: boolean;
+}
+
+/** Your catalog first; CoFID / Open Food Facts only when local hits are thin. */
+export async function searchFoodsProgressive(
+  q: string,
+  extended: boolean,
+  onLocalResults?: (results: FoodSearchHit[]) => void
+): Promise<FoodSearchApiResponse> {
+  const enc = encodeURIComponent(q);
+  const local = await apiFetch<FoodSearchApiResponse>(`/ingredients.php/search?q=${enc}`);
+  const localResults = Array.isArray(local.results) ? local.results : [];
+  onLocalResults?.(localResults);
+
+  if (!extended || localResults.length >= LOCAL_HITS_ENOUGH) {
+    return { results: localResults, offSkipped: local.offSkipped };
+  }
+
+  const full = await apiFetch<FoodSearchApiResponse>(
+    `/ingredients.php/search?q=${enc}&extended=1`
+  );
+  return {
+    results: Array.isArray(full.results) ? full.results : localResults,
+    offSkipped: full.offSkipped,
+  };
+}

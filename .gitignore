@@ -1,0 +1,23 @@
+# Local env / secrets
+.env
+.env.local
+postgres/.env
+server/.env
+
+# Docker / Postgres local overrides
+postgres/data/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+
+# Expo (see expo-app/.gitignore for app-specific)
+expo-app/node_modules/
+expo-app/.expo/
+expo-app/dist/
+
+server/node_modules

@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Daily Check in</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css?v=7" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Daily Check in</p>
+    </header>
+    <main class="app-main">
+      <section class="card" aria-label="Daily check in">
+        <h2 class="section-title">Today&apos;s check in</h2>
+
+        <form id="dailyForm" class="form daily-check-in-form" autocomplete="off">
+          <div class="field field-date">
+            <label class="label" for="checkDate">Date</label>
+            <div class="input-control">
+              <input id="checkDate" class="input" type="date" required />
+            </div>
+          </div>
+
+          <div id="checkInFields"></div>
+
+          <div class="row-actions">
+            <button id="saveDaily" class="primary-button" type="submit">Save daily check in</button>
+            <button id="clearDaily" class="ghost-button" type="button">Clear form</button>
+          </div>
+
+          <p id="dailyHint" class="muted-text" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+    </main>
+
+    <dialog id="futureDateDialog" class="confirm-dialog" aria-labelledby="futureDateDialogTitle">
+      <div class="confirm-dialog-body">
+        <h2 id="futureDateDialogTitle" class="section-title" style="margin: 0;">Can&apos;t check in yet</h2>
+        <p class="muted-text" style="margin: 10px 0 0;">You can&apos;t check in for a future date. Choose today or an earlier day.</p>
+        <button id="futureDateDialogOk" class="primary-button" type="button" style="margin-top: 18px; width: 100%;">
+          OK
+        </button>
+      </div>
+    </dialog>
+
+    <dialog id="successDialog" class="confirm-dialog" aria-labelledby="successDialogTitle">
+      <div class="confirm-dialog-body">
+        <h2 id="successDialogTitle" class="section-title" style="margin: 0;">Check in submitted</h2>
+        <p class="muted-text" style="margin: 10px 0 0;">Your daily check in has been saved.</p>
+        <button id="successDialogOk" class="primary-button" type="button" style="margin-top: 18px; width: 100%;">
+          OK
+        </button>
+      </div>
+    </dialog>
+
+    <script src="./js/dev-date.js"></script>
+    <script src="./js/daily-form-config.js?v=4"></script>
+    <script>
+      (function () {
+        const form = document.getElementById("dailyForm");
+        const checkDate = document.getElementById("checkDate");
+        const checkInFields = document.getElementById("checkInFields");
+        const clearDaily = document.getElementById("clearDaily");
+        const dailyHint = document.getElementById("dailyHint");
+        const futureDateDialog = document.getElementById("futureDateDialog");
+        const futureDateDialogOk = document.getElementById("futureDateDialogOk");
+        const successDialog = document.getElementById("successDialog");
+        const successDialogOk = document.getElementById("successDialogOk");
+
+        let formFields = DailyFormConfig.normalizeFields([]);
+
+        function todayISO() {
+          if (window.DevDate && typeof DevDate.todayISO === "function") {
+            return DevDate.todayISO();
+          }
+          const d = new Date();
+          const pad = (n) => String(n).padStart(2, "0");
+          return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+        }
+
+        function isFutureDate(dateStr) {
+          return Boolean(dateStr) && dateStr > todayISO();
+        }
+
+        function applyDateLimits() {
+          checkDate.max = todayISO();
+        }
+
+        function showFutureDateDialog() {
+          futureDateDialog.showModal();
+        }
+
+        async function apiFetch(url, options) {
+          const res = await fetch(
+            url,
+            DevDate.withFetchOptions({
+              ...options,
+              headers: {
+                "content-type": "application/json",
+                ...(options && options.headers ? options.headers : {}),
+              },
+            })
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data?.error || "Request failed.");
+          }
+          return data;
+        }
+
+        function setHint(msg, isError) {
+          dailyHint.textContent = msg || "";
+          dailyHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        function renderForm() {
+          DailyFormConfig.renderFormFields(checkInFields, formFields);
+          DailyFormConfig.wireToggleButtons(checkInFields, formFields);
+          syncDateFieldWidth();
+        }
+
+        function syncDateFieldWidth() {
+          const dateControl = checkDate.closest(".input-control");
+          const reference = checkInFields.querySelector('[data-field-input]:not([type="hidden"])');
+          if (!dateControl || !reference) {
+            if (dateControl) {
+              dateControl.style.removeProperty("max-width");
+              dateControl.style.removeProperty("width");
+            }
+            checkDate.style.removeProperty("max-width");
+            checkDate.style.removeProperty("width");
+            return;
+          }
+
+          const width = Math.floor(reference.getBoundingClientRect().width);
+          if (width > 0) {
+            dateControl.style.width = width + "px";
+            dateControl.style.maxWidth = width + "px";
+            checkDate.style.width = "100%";
+            checkDate.style.maxWidth = "100%";
+          }
+        }
+
+        function clearForm() {
+          checkDate.value = todayISO();
+          applyDateLimits();
+          DailyFormConfig.clearFormValues(checkInFields, formFields);
+          setHint("");
+        }
+
+        async function loadExistingForDate(date) {
+          if (isFutureDate(date)) {
+            DailyFormConfig.clearFormValues(checkInFields, formFields);
+            return;
+          }
+          const { entry } = await apiFetch(`./api/daily-log.php?date=${encodeURIComponent(date)}`, {
+            method: "GET",
+          });
+          DailyFormConfig.writeFormValues(checkInFields, formFields, entry || null);
+        }
+
+        async function saveDailyEntry() {
+          const date = checkDate.value;
+          if (!date) throw new Error("Please choose a date.");
+          if (isFutureDate(date)) {
+            showFutureDateDialog();
+            return false;
+          }
+
+          const values = DailyFormConfig.readFormValues(checkInFields, formFields);
+          DailyFormConfig.validateFormValues(values, formFields);
+
+          await apiFetch(`./api/daily-log.php?date=${encodeURIComponent(date)}`, {
+            method: "POST",
+            body: JSON.stringify(DailyFormConfig.valuesToPayload(values, formFields)),
+          });
+          return true;
+        }
+
+        function showSuccessAndRedirect() {
+          successDialog.showModal();
+        }
+
+        futureDateDialogOk.addEventListener("click", () => {
+          futureDateDialog.close();
+          checkDate.value = todayISO();
+          applyDateLimits();
+          loadExistingForDate(checkDate.value).catch((err) => setHint(err.message, true));
+        });
+
+        successDialogOk.addEventListener("click", () => {
+          successDialog.close();
+        });
+
+        successDialog.addEventListener("close", () => {
+          window.location.href = "./index.html";
+        });
+
+        async function initPage() {
+          formFields = await DailyFormConfig.loadConfig(apiFetch);
+          renderForm();
+          applyDateLimits();
+          clearForm();
+          requestAnimationFrame(syncDateFieldWidth);
+        }
+
+        clearDaily.addEventListener("click", () => {
+          clearForm();
+        });
+
+        checkDate.addEventListener("change", () => {
+          if (isFutureDate(checkDate.value)) {
+            showFutureDateDialog();
+            return;
+          }
+          loadExistingForDate(checkDate.value).catch((err) => setHint(err.message, true));
+        });
+
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          saveDailyEntry()
+            .then((saved) => {
+              if (saved) showSuccessAndRedirect();
+            })
+            .catch((err) => setHint(err.message || "Could not save. Check your inputs.", true));
+        });
+
+        window.addEventListener("pageshow", () => {
+          initPage().catch((err) => setHint(err.message, true));
+        });
+
+        window.addEventListener("resize", syncDateFieldWidth);
+      })();
+    </script>
+  </body>
+</html>

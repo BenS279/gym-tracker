@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Cardio & Steps</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Cardio &amp; Steps</p>
+    </header>
+    <main class="app-main">
+      <section class="card" aria-label="Weekly targets">
+        <h2 class="section-title">Weekly targets</h2>
+        <div id="weeklyTargetsDisplay" class="pills" aria-live="polite">
+          <span class="pill"><strong>Steps:</strong>&nbsp;<span id="stepsTargetValue">10k</span></span>
+          <span class="pill"><strong>Cardio:</strong>&nbsp;<span id="cardioTargetValue">200 x 4</span></span>
+        </div>
+      </section>
+
+      <section class="card" style="margin-top: 14px;" aria-label="Cardio completed this week">
+        <div class="week-overview-header">
+          <div>
+            <h2 class="section-title" style="margin: 0;">Cardio completed</h2>
+            <p id="weekRangeLabel" class="muted-text" style="margin: 6px 0 0;">—</p>
+          </div>
+          <div class="week-nav" aria-label="Week navigation">
+            <button id="prevWeek" class="week-nav-button" type="button" aria-label="Previous week">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m15 18-6-6 6-6"/>
+              </svg>
+            </button>
+            <button id="nextWeek" class="week-nav-button" type="button" aria-label="Next week">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m9 18 6-6-6-6"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <p id="pageHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+
+        <div id="entriesList" class="list" aria-live="polite"></div>
+        <p id="emptyState" class="muted-text" style="margin: 12px 0 0; display: none;">
+          No cardio logged this week. Add entries from the Daily Check in page.
+        </p>
+
+        <p class="muted-text" style="margin: 14px 0 0;">
+          Resets each Monday at 00:01. Log cardio via
+          <a href="./daily-check-in.html">Daily Check in</a>.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        const weekRangeLabel = document.getElementById("weekRangeLabel");
+        const prevWeekBtn = document.getElementById("prevWeek");
+        const nextWeekBtn = document.getElementById("nextWeek");
+        const entriesList = document.getElementById("entriesList");
+        const emptyState = document.getElementById("emptyState");
+        const pageHint = document.getElementById("pageHint");
+        const stepsTargetValue = document.getElementById("stepsTargetValue");
+        const cardioTargetValue = document.getElementById("cardioTargetValue");
+
+        const DEFAULT_TARGETS = {
+          stepsTarget: 10000,
+          cardioCalories: 200,
+          cardioSessions: 4,
+        };
+
+        let allEntries = [];
+        let weekStart = getCurrentWeekStart();
+
+        function setHint(msg, isError) {
+          pageHint.textContent = msg || "";
+          pageHint.style.color = isError ? "rgba(255, 120, 120, 0.95)" : "var(--muted)";
+        }
+
+        async function apiFetch(url, options) {
+          const method = (options && options.method ? options.method : "GET").toUpperCase();
+          const headers = { ...(options && options.headers ? options.headers : {}) };
+          if (method !== "GET" && !headers["content-type"] && !headers["Content-Type"]) {
+            headers["content-type"] = "application/json";
+          }
+          const res = await fetch(url, { ...options, method, headers });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Request failed.");
+          return data;
+        }
+
+        function pad(n) {
+          return String(n).padStart(2, "0");
+        }
+
+        function toISO(date) {
+          return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+        }
+
+        function mondayOfWeek(date) {
+          const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+          const day = d.getDay();
+          const diff = day === 0 ? -6 : 1 - day;
+          d.setDate(d.getDate() + diff);
+          return d;
+        }
+
+        function addDays(date, days) {
+          const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+          d.setDate(d.getDate() + days);
+          return d;
+        }
+
+        function formatWeekRange(start) {
+          const end = addDays(start, 6);
+          const startDay = start.getDate();
+          const endDay = end.getDate();
+          const endMonth = end.toLocaleString("en-GB", { month: "short" });
+          const year = end.getFullYear();
+          if (start.getMonth() === end.getMonth()) {
+            return startDay + " - " + endDay + " " + endMonth + ", " + year;
+          }
+          const startMonth = start.toLocaleString("en-GB", { month: "short" });
+          return startDay + " " + startMonth + " - " + endDay + " " + endMonth + ", " + year;
+        }
+
+        function getCurrentWeekStart() {
+          const now = new Date();
+          const monday = mondayOfWeek(now);
+          monday.setHours(0, 1, 0, 0);
+          if (now < monday) {
+            monday.setDate(monday.getDate() - 7);
+          }
+          return monday;
+        }
+
+        function getWeekDateKeys(start) {
+          const keys = [];
+          for (let i = 0; i < 7; i += 1) {
+            keys.push(toISO(addDays(start, i)));
+          }
+          return keys;
+        }
+
+        function isInWeek(dateKey, start) {
+          return getWeekDateKeys(start).includes(String(dateKey).slice(0, 10));
+        }
+
+        function formatDayOfWeek(dateKey) {
+          const parts = String(dateKey).slice(0, 10).split("-").map(Number);
+          if (parts.length !== 3) return String(dateKey);
+          const date = new Date(parts[0], parts[1] - 1, parts[2]);
+          return date.toLocaleDateString("en-GB", { weekday: "long" });
+        }
+
+        function updateWeekNavButtons() {
+          const currentStart = getCurrentWeekStart();
+          nextWeekBtn.disabled = toISO(weekStart) >= toISO(currentStart);
+        }
+
+        function formatStepsTarget(val) {
+          const n = Math.round(Number(val));
+          if (!Number.isFinite(n)) return String(DEFAULT_TARGETS.stepsTarget / 1000) + "k";
+          if (n >= 1000 && n % 1000 === 0) return n / 1000 + "k";
+          return String(n);
+        }
+
+        function formatCardioTarget(calories, sessions) {
+          const c = Math.round(Number(calories));
+          const s = Math.round(Number(sessions));
+          if (!Number.isFinite(c) || !Number.isFinite(s)) {
+            return DEFAULT_TARGETS.cardioCalories + " x " + DEFAULT_TARGETS.cardioSessions;
+          }
+          return c + " x " + s;
+        }
+
+        function renderWeeklyTargets(targets) {
+          const data = { ...DEFAULT_TARGETS, ...(targets || {}) };
+          stepsTargetValue.textContent = formatStepsTarget(data.stepsTarget);
+          cardioTargetValue.textContent = formatCardioTarget(
+            data.cardioCalories,
+            data.cardioSessions
+          );
+        }
+
+        function formatCardioValue(val) {
+          const n = Number(val);
+          if (!Number.isFinite(n)) return "0";
+          return String(Math.round(n));
+        }
+
+        function renderCardioList(entries) {
+          weekRangeLabel.textContent = formatWeekRange(weekStart);
+          updateWeekNavButtons();
+
+          const cardioEntries = entries
+            .filter((entry) => {
+              if (!entry || !entry.date) return false;
+              if (!isInWeek(entry.date, weekStart)) return false;
+              const cardio = entry.cardioCalories;
+              return cardio != null && cardio !== "" && Number(cardio) > 0;
+            })
+            .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+          entriesList.innerHTML = "";
+
+          if (cardioEntries.length === 0) {
+            emptyState.style.display = "block";
+            return;
+          }
+
+          emptyState.style.display = "none";
+
+          cardioEntries.forEach((entry) => {
+            const item = document.createElement("div");
+            item.className = "list-item";
+            item.innerHTML =
+              '<div class="list-top">' +
+              '<div>' +
+              '<div class="list-date">' +
+              formatDayOfWeek(entry.date) +
+              "</div>" +
+              '<div class="list-meta"><strong>Cardio calories burned:</strong> ' +
+              formatCardioValue(entry.cardioCalories) +
+              "</div>" +
+              "</div>" +
+              "</div>";
+            entriesList.appendChild(item);
+          });
+        }
+
+        async function loadAll() {
+          renderWeeklyTargets(DEFAULT_TARGETS);
+          try {
+            const [logData, targetsData] = await Promise.all([
+              apiFetch("./api/daily-log.php", { method: "GET" }),
+              apiFetch("./api/cardio-targets.php", { method: "GET" }).catch(() => ({
+                targets: DEFAULT_TARGETS,
+              })),
+            ]);
+
+            renderWeeklyTargets(targetsData.targets || DEFAULT_TARGETS);
+            allEntries = Array.isArray(logData.entries) ? logData.entries : [];
+            weekStart = getCurrentWeekStart();
+            setHint("");
+            renderCardioList(allEntries);
+          } catch (err) {
+            entriesList.innerHTML = "";
+            emptyState.style.display = "none";
+            setHint(err.message || "Could not load your log.", true);
+          }
+        }
+
+        prevWeekBtn.addEventListener("click", () => {
+          weekStart = addDays(weekStart, -7);
+          renderCardioList(allEntries);
+        });
+
+        nextWeekBtn.addEventListener("click", () => {
+          const currentStart = getCurrentWeekStart();
+          if (toISO(weekStart) >= toISO(currentStart)) return;
+          weekStart = addDays(weekStart, 7);
+          if (toISO(weekStart) > toISO(currentStart)) {
+            weekStart = currentStart;
+          }
+          renderCardioList(allEntries);
+        });
+
+        window.addEventListener("pageshow", () => {
+          loadAll();
+        });
+
+        loadAll();
+      })();
+    </script>
+  </body>
+</html>

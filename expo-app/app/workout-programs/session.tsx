@@ -1,0 +1,709 @@
+import { Ionicons } from "@expo/vector-icons";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Card } from "../../src/components/Card";
+import { MutedText } from "../../src/components/MutedText";
+import { Screen } from "../../src/components/Screen";
+import { ExitWorkoutModal } from "../../src/components/workout/ExitWorkoutModal";
+import {
+  abandonWorkout,
+  completeWorkout,
+  fetchActiveSession,
+  lastSetPlaceholder,
+  patchExerciseNotes,
+  patchSetLog,
+  saveSessionElapsed,
+  weightLabel,
+  type SessionExercise,
+  type WorkoutSessionPayload,
+} from "../../src/lib/workout";
+import { kgToLiftDisplay } from "../../src/lib/units";
+import { useColors } from "../../src/theme/ThemeContext";
+import { useUnits } from "../../src/theme/UnitsContext";
+
+function formatElapsedHeader(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function formatDurationStat(seconds: number): string {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${seconds}s`;
+}
+
+function formatRest(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, "0")}` : `${s}s`;
+}
+
+function formatSessionDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const date = d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${date} · ${time}`;
+}
+
+function titleCase(value: string): string {
+  return value
+    .split(" ")
+    .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
+    .join(" ");
+}
+
+function computeStats(payload: WorkoutSessionPayload) {
+  let volume = 0;
+  let prs = 0;
+
+  for (const ex of payload.exercises) {
+    for (const set of ex.sets) {
+      if (!set.completed || set.reps == null) continue;
+      const weight = set.weightDisplay ?? set.weightKg;
+      if (weight == null) continue;
+
+      volume += Number(weight) * set.reps;
+
+      const last = ex.lastTime.find((l) => l.setNumber === set.setNumber);
+      if (!last) {
+        prs += 1;
+        continue;
+      }
+      const lastWeight =
+        last.weightKg != null
+          ? kgToLiftDisplay(last.weightKg, payload.weightUnit)
+          : null;
+      const beatWeight = lastWeight == null || Number(weight) > lastWeight;
+      const beatReps = last.reps == null || set.reps > last.reps;
+      if (beatWeight || (Number(weight) === lastWeight && beatReps)) {
+        prs += 1;
+      }
+    }
+  }
+
+  return { volume, prs };
+}
+
+export default function WorkoutSessionScreen() {
+  const colors = useColors();
+  const { weightUnit: preferredWeightUnit } = useUnits();
+  const { sessionId: sessionIdParam } = useLocalSearchParams<{ sessionId: string }>();
+  const sessionId = Number(sessionIdParam);
+
+  const [loading, setLoading] = useState(true);
+  const [payload, setPayload] = useState<WorkoutSessionPayload | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [restLeft, setRestLeft] = useState(0);
+  const [finishing, setFinishing] = useState(false);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+  const [exitAction, setExitAction] = useState<"complete" | "pause" | "delete" | null>(null);
+  const [exitError, setExitError] = useState("");
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [draftWeights, setDraftWeights] = useState<Record<number, string>>({});
+  const [draftReps, setDraftReps] = useState<Record<number, string>>({});
+  const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
+  const [draftSessionNotes, setDraftSessionNotes] = useState("");
+  const elapsedRef = useRef(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await fetchActiveSession();
+      if (!data || data.session.id !== sessionId) {
+        Alert.alert("Session ended", "This workout is no longer active.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+        return;
+      }
+      setPayload(data);
+      setElapsed(data.session.elapsedSeconds);
+      elapsedRef.current = data.session.elapsedSeconds;
+      setDraftSessionNotes(data.session.sessionNotes ?? "");
+
+      const w: Record<number, string> = {};
+      const r: Record<number, string> = {};
+      const n: Record<number, string> = {};
+      data.exercises.forEach((ex) => {
+        n[ex.id] = ex.notes ?? "";
+        ex.sets.forEach((s) => {
+          if (!s.completed) return;
+          if (s.weightDisplay != null) w[s.id] = String(s.weightDisplay);
+          if (s.reps != null) r[s.id] = String(s.reps);
+        });
+      });
+      setDraftWeights(w);
+      setDraftReps(r);
+      setDraftNotes(n);
+    } catch (err) {
+      Alert.alert("Error", err instanceof Error ? err.message : "Could not load session.");
+    } finally {
+      setLoading(false);
+    }
+  }, [sessionId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load])
+  );
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setElapsed((e) => {
+        const next = e + 1;
+        elapsedRef.current = next;
+        return next;
+      });
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (restLeft <= 0) return;
+    const t = setInterval(() => setRestLeft((r) => Math.max(0, r - 1)), 1000);
+    return () => clearInterval(t);
+  }, [restLeft]);
+
+  const unit = payload?.weightUnit ?? preferredWeightUnit;
+
+  const muscleSummary = useMemo(() => {
+    if (!payload) return "";
+    const groups = [...new Set(payload.exercises.map((e) => e.muscleGroup))];
+    return groups.map(titleCase).join(", ");
+  }, [payload]);
+
+  const stats = useMemo(
+    () => (payload ? computeStats(payload) : { volume: 0, prs: 0 }),
+    [payload]
+  );
+
+  const toggleSet = async (ex: SessionExercise, setLogId: number, completed: boolean) => {
+    if (!payload) return;
+    const repsStr = draftReps[setLogId] ?? "";
+    const weightStr = draftWeights[setLogId] ?? "";
+    if (completed && !repsStr.trim()) {
+      Alert.alert("Enter reps", "Add reps before marking the set complete.");
+      return;
+    }
+    try {
+      await patchSetLog({
+        sessionId: payload.session.id,
+        setLogId,
+        weight: weightStr.trim() ? Number(weightStr) : null,
+        reps: repsStr.trim() ? Number(repsStr) : null,
+        completed,
+        elapsedSeconds: elapsedRef.current,
+      });
+      if (completed) {
+        setRestLeft(ex.restSeconds || 90);
+      }
+      await load();
+    } catch (err) {
+      Alert.alert("Save failed", err instanceof Error ? err.message : "Could not save set.");
+    }
+  };
+
+  const saveNotes = async (exerciseId: number) => {
+    if (!payload) return;
+    try {
+      await patchExerciseNotes({
+        sessionId: payload.session.id,
+        sessionExerciseId: exerciseId,
+        notes: draftNotes[exerciseId] ?? "",
+        elapsedSeconds: elapsedRef.current,
+      });
+    } catch {
+      /* silent */
+    }
+  };
+
+  const closeExitModal = () => {
+    if (exitAction) return;
+    setExitModalOpen(false);
+    setExitError("");
+  };
+
+  const openExitModal = () => {
+    setExitError("");
+    setExitModalOpen(true);
+  };
+
+  const handleFinish = async () => {
+    if (!payload) return;
+    setFinishing(true);
+    try {
+      await completeWorkout({
+        sessionId: payload.session.id,
+        elapsedSeconds: elapsedRef.current,
+        sessionNotes: draftSessionNotes.trim() || undefined,
+      });
+      router.replace("/workout-programs");
+    } catch (err) {
+      Alert.alert("Error", err instanceof Error ? err.message : "Could not finish.");
+    } finally {
+      setFinishing(false);
+    }
+  };
+
+  const handleExitComplete = async () => {
+    if (!payload) return;
+    setExitAction("complete");
+    setExitError("");
+    try {
+      await completeWorkout({
+        sessionId: payload.session.id,
+        elapsedSeconds: elapsedRef.current,
+        sessionNotes: draftSessionNotes.trim() || undefined,
+      });
+      setExitModalOpen(false);
+      router.replace("/workout-programs");
+    } catch (err) {
+      setExitError(err instanceof Error ? err.message : "Could not complete workout.");
+    } finally {
+      setExitAction(null);
+    }
+  };
+
+  const handleExitPause = async () => {
+    if (!payload) return;
+    setExitAction("pause");
+    setExitError("");
+    try {
+      await saveSessionElapsed(payload.session.id, elapsedRef.current);
+      setExitModalOpen(false);
+      router.back();
+    } catch (err) {
+      setExitError(err instanceof Error ? err.message : "Could not save progress.");
+    } finally {
+      setExitAction(null);
+    }
+  };
+
+  const handleExitDelete = async () => {
+    if (!payload) return;
+    setExitAction("delete");
+    setExitError("");
+    try {
+      await abandonWorkout(payload.session.id, elapsedRef.current);
+      setExitModalOpen(false);
+      router.back();
+    } catch (err) {
+      setExitError(err instanceof Error ? err.message : "Could not delete workout.");
+    } finally {
+      setExitAction(null);
+    }
+  };
+
+  return (
+    <Screen scroll={false} contentStyle={styles.screenContent}>
+      <View style={styles.header}>
+        <Pressable onPress={openExitModal} hitSlop={12} accessibilityLabel="Leave workout">
+          <Ionicons name="chevron-back" size={26} color={colors.text} />
+        </Pressable>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Workout</Text>
+        <View style={styles.headerActions}>
+          <View style={[styles.timerChip, { backgroundColor: colors.pillBg, borderColor: colors.border }]}>
+            <Ionicons name="stopwatch-outline" size={16} color={colors.accent} />
+            <Text style={[styles.timerChipText, { color: colors.text }]}>
+              {formatElapsedHeader(elapsed)}
+            </Text>
+          </View>
+          <Pressable onPress={openExitModal} hitSlop={10} accessibilityLabel="Workout options">
+            <Ionicons name="ellipsis-horizontal" size={22} color={colors.text} />
+          </Pressable>
+        </View>
+      </View>
+
+      {restLeft > 0 ? (
+        <View style={[styles.restBanner, { backgroundColor: colors.accent }]}>
+          <Text style={styles.restBannerText}>Rest {formatRest(restLeft)}</Text>
+        </View>
+      ) : null}
+
+      {loading || !payload ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
+      ) : (
+        <>
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+            <Card style={styles.summaryCard}>
+              <View style={styles.summaryTop}>
+                <View style={[styles.summaryIcon, { backgroundColor: `${colors.accent}22` }]}>
+                  <Ionicons name="barbell" size={22} color={colors.accent} />
+                </View>
+                <View style={styles.summaryText}>
+                  <Text style={[styles.summaryTitle, { color: colors.text }]}>
+                    {payload.session.dayName}
+                  </Text>
+                  {muscleSummary ? (
+                    <MutedText style={styles.summarySubtitle}>{muscleSummary}</MutedText>
+                  ) : null}
+                  <View style={styles.dateRow}>
+                    <Ionicons name="calendar-outline" size={13} color={colors.muted} />
+                    <MutedText>{formatSessionDate(payload.session.startedAt)}</MutedText>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => setEditingNotes((v) => !v)}
+                  style={[styles.editPill, { backgroundColor: `${colors.accent}18` }]}
+                >
+                  <Text style={[styles.editPillText, { color: colors.accent }]}>Edit</Text>
+                </Pressable>
+              </View>
+
+              {editingNotes ? (
+                <TextInput
+                  style={[
+                    styles.sessionNotesInput,
+                    { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                  ]}
+                  value={draftSessionNotes}
+                  onChangeText={setDraftSessionNotes}
+                  placeholder="Session notes…"
+                  placeholderTextColor={colors.muted}
+                  multiline
+                />
+              ) : null}
+
+              <View style={[styles.statsRow, { borderTopColor: colors.border }]}>
+                <View style={styles.statItem}>
+                  <Ionicons name="time-outline" size={16} color={colors.accent} />
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    {formatDurationStat(elapsed)}
+                  </Text>
+                  <MutedText style={styles.statLabel}>Duration</MutedText>
+                </View>
+                <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.statItem}>
+                  <Ionicons name="barbell-outline" size={16} color={colors.accent} />
+                  <Text style={[styles.statValue, { color: colors.text }]}>
+                    {Math.round(stats.volume).toLocaleString()} {weightLabel(unit)}
+                  </Text>
+                  <MutedText style={styles.statLabel}>Volume</MutedText>
+                </View>
+                <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
+                <View style={styles.statItem}>
+                  <Ionicons name="trophy-outline" size={16} color={colors.accent} />
+                  <Text style={[styles.statValue, { color: colors.text }]}>{stats.prs}</Text>
+                  <MutedText style={styles.statLabel}>PRs</MutedText>
+                </View>
+              </View>
+            </Card>
+
+            {payload.exercises.map((ex, idx) => (
+              <Card key={ex.id} style={styles.exerciseCard}>
+                <View style={styles.exerciseHeader}>
+                  <View style={[styles.exerciseIndex, { backgroundColor: `${colors.accent}18` }]}>
+                    <Text style={[styles.exerciseIndexText, { color: colors.accent }]}>{idx + 1}</Text>
+                  </View>
+                  <View style={styles.exerciseHeaderText}>
+                    <Text style={[styles.exerciseName, { color: colors.text }]}>{ex.exerciseName}</Text>
+                    <MutedText>
+                      {ex.sets.length} set{ex.sets.length === 1 ? "" : "s"} · {titleCase(ex.muscleGroup)}
+                      {ex.repMin != null ? ` · ${ex.repMin}–${ex.repMax} reps` : ""}
+                    </MutedText>
+                  </View>
+                </View>
+
+                <View style={[styles.tableHeader, { borderBottomColor: colors.border }]}>
+                  <Text style={[styles.tableHeadCell, styles.colSet, { color: colors.muted }]}>Set</Text>
+                  <Text style={[styles.tableHeadCell, styles.colWeight, { color: colors.muted }]}>
+                    Weight ({weightLabel(unit)})
+                  </Text>
+                  <Text style={[styles.tableHeadCell, styles.colReps, { color: colors.muted }]}>Reps</Text>
+                  <Text style={[styles.tableHeadCell, styles.colNotes, { color: colors.muted }]}>Notes</Text>
+                  <View style={styles.colDone} />
+                </View>
+
+                {ex.sets.map((set) => {
+                  const lastPh = lastSetPlaceholder(ex.lastTime, set.setNumber, unit);
+                  return (
+                  <View
+                    key={set.id}
+                    style={[
+                      styles.tableRow,
+                      set.completed && { backgroundColor: `${colors.accent}0d` },
+                    ]}
+                  >
+                    <Pressable
+                      onPress={() => toggleSet(ex, set.id, !set.completed)}
+                      style={[
+                        styles.setBadge,
+                        styles.colSet,
+                        {
+                          borderColor: set.completed ? colors.accent : colors.border,
+                          backgroundColor: set.completed ? colors.accent : "transparent",
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.setBadgeText,
+                          { color: set.completed ? "#fff" : colors.muted },
+                        ]}
+                      >
+                        {set.setNumber}
+                      </Text>
+                    </Pressable>
+
+                    <TextInput
+                      style={[
+                        styles.cellInput,
+                        styles.colWeight,
+                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                      ]}
+                      keyboardType="decimal-pad"
+                      value={draftWeights[set.id] ?? ""}
+                      onChangeText={(t) => setDraftWeights((prev) => ({ ...prev, [set.id]: t }))}
+                      placeholder={lastPh.weight ?? "—"}
+                      placeholderTextColor={colors.muted}
+                    />
+
+                    <TextInput
+                      style={[
+                        styles.cellInput,
+                        styles.colReps,
+                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                      ]}
+                      keyboardType="number-pad"
+                      value={draftReps[set.id] ?? ""}
+                      onChangeText={(t) => setDraftReps((prev) => ({ ...prev, [set.id]: t }))}
+                      placeholder={lastPh.reps ?? "—"}
+                      placeholderTextColor={colors.muted}
+                    />
+
+                    {set.setNumber === 1 ? (
+                      <TextInput
+                        style={[
+                          styles.cellInput,
+                          styles.colNotes,
+                          { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                        ]}
+                        value={draftNotes[ex.id] ?? ""}
+                        onChangeText={(t) => setDraftNotes((prev) => ({ ...prev, [ex.id]: t }))}
+                        onBlur={() => saveNotes(ex.id)}
+                        placeholder="—"
+                        placeholderTextColor={colors.muted}
+                      />
+                    ) : (
+                      <View style={styles.colNotes} />
+                    )}
+
+                    <Pressable
+                      onPress={() => toggleSet(ex, set.id, !set.completed)}
+                      style={styles.colDone}
+                      accessibilityLabel={set.completed ? "Mark incomplete" : "Mark complete"}
+                    >
+                      <Ionicons
+                        name={set.completed ? "checkmark-circle" : "ellipse-outline"}
+                        size={22}
+                        color={set.completed ? colors.accent : colors.border}
+                      />
+                    </Pressable>
+                  </View>
+                  );
+                })}
+              </Card>
+            ))}
+          </ScrollView>
+
+          <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.bg }]}>
+            <Pressable
+              onPress={handleFinish}
+              disabled={finishing}
+              style={({ pressed }) => [
+                styles.finishButton,
+                {
+                  backgroundColor: pressed ? colors.buttonBgActive : colors.accent,
+                  opacity: finishing ? 0.7 : 1,
+                },
+              ]}
+            >
+              {finishing ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="checkmark-circle" size={22} color="#fff" />
+                  <Text style={styles.finishButtonText}>Finish Workout</Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+        </>
+      )}
+      <ExitWorkoutModal
+        visible={exitModalOpen}
+        busyAction={exitAction}
+        error={exitError}
+        onComplete={handleExitComplete}
+        onPause={handleExitPause}
+        onDelete={handleExitDelete}
+        onCancel={closeExitModal}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  screenContent: { gap: 0, paddingHorizontal: 0, paddingTop: 0 },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 10,
+    gap: 8,
+  },
+  headerTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 17,
+    fontWeight: "700",
+    marginRight: -28,
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  timerChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  timerChipText: { fontSize: 13, fontWeight: "600", fontVariant: ["tabular-nums"] },
+  restBanner: {
+    marginHorizontal: 16,
+    marginBottom: 8,
+    borderRadius: 10,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  restBannerText: { color: "#fff", fontWeight: "700", fontSize: 14 },
+  scroll: { flex: 1 },
+  scrollContent: { paddingHorizontal: 16, paddingBottom: 120, gap: 14 },
+  summaryCard: { gap: 14, padding: 16 },
+  summaryTop: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
+  summaryIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  summaryText: { flex: 1, gap: 2 },
+  summaryTitle: { fontSize: 20, fontWeight: "800" },
+  summarySubtitle: { fontSize: 14 },
+  dateRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+  editPill: {
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  editPillText: { fontSize: 13, fontWeight: "700" },
+  sessionNotesInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 10,
+    minHeight: 56,
+    fontSize: 14,
+    textAlignVertical: "top",
+  },
+  statsRow: {
+    flexDirection: "row",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingTop: 14,
+    alignItems: "stretch",
+  },
+  statItem: { flex: 1, alignItems: "center", gap: 4 },
+  statValue: { fontSize: 15, fontWeight: "800" },
+  statLabel: { fontSize: 11 },
+  statDivider: { width: 1, marginVertical: 4 },
+  exerciseCard: { padding: 14, gap: 10 },
+  exerciseHeader: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
+  exerciseIndex: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  exerciseIndexText: { fontSize: 14, fontWeight: "800" },
+  exerciseHeaderText: { flex: 1, gap: 2 },
+  exerciseName: { fontSize: 16, fontWeight: "700" },
+  tableHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: 6,
+  },
+  tableHeadCell: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.3 },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  colSet: { width: 32 },
+  colWeight: { flex: 1, minWidth: 0 },
+  colReps: { width: 52 },
+  colNotes: { flex: 1.1, minWidth: 0 },
+  colDone: { width: 28, alignItems: "center" },
+  setBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  setBadgeText: { fontSize: 13, fontWeight: "700" },
+  cellInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    fontSize: 14,
+    textAlign: "center",
+    minHeight: 38,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  finishButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    borderRadius: 14,
+    paddingVertical: 16,
+    minHeight: 54,
+  },
+  finishButtonText: { color: "#fff", fontSize: 17, fontWeight: "700" },
+});

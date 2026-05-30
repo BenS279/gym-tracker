@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Coaching Roadmap</title>
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header" role="banner">
+      <div class="app-header-top">
+        <h1 class="app-title">Gym Tracker</h1>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <a class="icon-button" href="./index.html" aria-label="Home">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+          </a>
+          <a class="icon-button" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+      <p class="app-subtitle">Coaching Roadmap</p>
+    </header>
+
+    <main class="app-main roadmap-main" role="main">
+      <section class="card roadmap-toolbar" aria-label="Roadmap settings">
+        <h2 class="section-title" style="margin: 0 0 10px;">Plan setup</h2>
+        <p class="muted-text" style="margin: 0 0 12px;">
+          Weeks start every Monday. Bodyweight is the weekly average from Daily Check in (25–400 kg only). Training macros and steps/cardio targets only appear once a week has started; saving meals or Cardio &amp; Steps in Settings updates the current week.
+        </p>
+        <div id="devDatePanel"></div>
+        <div class="roadmap-toolbar-grid">
+          <div class="field">
+            <label class="label" for="roadmapStartDate">First Monday</label>
+            <input id="roadmapStartDate" class="input" type="date" required />
+          </div>
+          <div class="field">
+            <label class="label" for="roadmapWeekCount">Weeks to show</label>
+            <input id="roadmapWeekCount" class="input" type="number" min="4" max="104" step="1" value="52" />
+          </div>
+        </div>
+        <p id="roadmapHint" class="muted-text" style="margin-top: 10px;" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card roadmap-shell" aria-label="Coaching roadmap table">
+        <div id="roadmapTableWrap" class="roadmap-table-wrap"></div>
+        <div id="roadmapCards" class="roadmap-cards"></div>
+      </section>
+    </main>
+
+    <script src="./js/dev-date.js"></script>
+    <script src="./js/meal-macros.js"></script>
+    <script src="./js/roadmap-meal-sync.js"></script>
+    <script src="./js/coaching-roadmap.js"></script>
+    <script>
+      (function () {
+        async function apiFetch(url, options) {
+          const res = await fetch(
+            url,
+            DevDate.withFetchOptions({
+              ...options,
+              headers: {
+                "content-type": "application/json",
+                ...(options && options.headers ? options.headers : {}),
+              },
+            })
+          );
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data?.error || "Request failed.");
+          return data;
+        }
+
+        CoachingRoadmap.CoachingRoadmapApp({
+          apiFetch,
+          elements: {
+            startDate: document.getElementById("roadmapStartDate"),
+            weekCount: document.getElementById("roadmapWeekCount"),
+            hint: document.getElementById("roadmapHint"),
+            tableWrap: document.getElementById("roadmapTableWrap"),
+            cards: document.getElementById("roadmapCards"),
+          },
+        });
+
+        DevDate.mountPanel(document.getElementById("devDatePanel"), {
+          onChange: () => location.reload(),
+        });
+      })();
+    </script>
+  </body>
+</html>

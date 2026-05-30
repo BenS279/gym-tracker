@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0f19" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Gym Tracker" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>Gym Tracker</title>
+
+    <link rel="stylesheet" href="./styles.css?v=5" />
+    <script src="./js/theme.js"></script>
+    <script src="./js/standalone.js"></script>
+  </head>
+  <body class="home-page">
+    <header class="app-header dashboard-header" role="banner">
+      <div class="app-header-top">
+        <div>
+          <h1 class="app-title">Gym Tracker</h1>
+          <p class="app-subtitle dashboard-tagline">Stay consistent. See progress. Get stronger.</p>
+        </div>
+        <nav class="app-header-nav" aria-label="App navigation">
+          <button class="icon-button icon-button--round" type="button" id="notificationsBtn" aria-label="Notifications (coming soon)">
+            <svg class="icon-button-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14.2V11a6 6 0 1 0-12 0v3.2c0 .5-.2 1-.6 1.4L4 17h5"/>
+              <path d="M10 20a2 2 0 0 0 4 0"/>
+            </svg>
+          </button>
+          <a class="icon-button icon-button--round" href="./settings.html" aria-label="Settings">
+            <svg class="icon-button-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 8 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 8c.36.49.57 1.08.6 1.71V9a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+          </a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="app-main home-main dashboard-main" role="main">
+      <section class="streak-card" aria-label="Check in streak">
+        <div class="streak-card-top">
+          <div class="streak-ring-wrap" aria-hidden="true">
+            <svg class="streak-ring" viewBox="0 0 88 88">
+              <circle class="streak-ring-track" cx="44" cy="44" r="36"/>
+              <circle class="streak-ring-progress" id="streakRingProgress" cx="44" cy="44" r="36"/>
+            </svg>
+            <div class="streak-ring-center">
+              <span class="streak-count" id="streakCount">0</span>
+              <span class="streak-label">Day Streak</span>
+            </div>
+            <span class="streak-flame" aria-hidden="true">🔥</span>
+          </div>
+          <div class="streak-copy">
+            <h2 class="streak-heading" id="streakHeading">Keep it up!</h2>
+            <p class="streak-message muted-text" id="streakMessage">Loading your streak…</p>
+          </div>
+        </div>
+        <a class="checkin-cta" href="./daily-check-in.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+          <span>Daily Check in</span>
+          <svg class="checkin-cta-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+        </a>
+      </section>
+
+      <section class="home-section" aria-labelledby="yourRoutineHeading">
+        <h2 class="home-section-title" id="yourRoutineHeading">Your routine</h2>
+        <nav class="home-nav" aria-label="Your routine">
+          <a class="home-nav-card" href="./workout-programs.html">
+            <span class="home-nav-icon home-nav-icon--orange" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6.5 6a2.5 2.5 0 0 0-2.5 2.5v7a2.5 2.5 0 0 0 2.5 2.5"/><path d="M17.5 6a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5"/><path d="M9 12h6"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Workout Programs</span>
+              <span class="home-nav-desc">Training splits and program templates.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+          <a class="home-nav-card" href="./nutrition-plans.html">
+            <span class="home-nav-icon home-nav-icon--blue" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Nutrition Plans</span>
+              <span class="home-nav-desc">Training and rest day meal plans.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+          <a class="home-nav-card" href="./supplements.html">
+            <span class="home-nav-icon home-nav-icon--teal" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="10" rx="5"/><line x1="12" y1="7" x2="12" y2="17"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Supplements</span>
+              <span class="home-nav-desc">Track what supports your goals.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+        </nav>
+      </section>
+
+      <section class="home-section" aria-labelledby="weeklyTrackingHeading">
+        <h2 class="home-section-title" id="weeklyTrackingHeading">Weekly tracking</h2>
+        <nav class="home-nav" aria-label="Weekly tracking">
+          <a class="home-nav-card" href="./daily-tracking-log.html">
+            <span class="home-nav-icon home-nav-icon--violet" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Weekly Habits</span>
+              <span class="home-nav-desc">Track habits that build results.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+          <a class="home-nav-card" href="./coaching-roadmap.html">
+            <span class="home-nav-icon home-nav-icon--green" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Coaching Roadmap</span>
+              <span class="home-nav-desc">Follow your plan. Stay on track.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+          <a class="home-nav-card" href="./cardio-steps.html">
+            <span class="home-nav-icon home-nav-icon--pink" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.5 12h3l1.5-3 2 6 2-4 1.5 1h3"/></svg>
+            </span>
+            <span class="home-nav-body">
+              <span class="home-nav-title">Cardio &amp; Steps</span>
+              <span class="home-nav-desc">Track activity beyond the gym.</span>
+            </span>
+            <svg class="home-nav-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+        </nav>
+      </section>
+    </main>
+
+    <script src="./js/dev-date.js"></script>
+    <script src="./js/home-streak.js?v=6"></script>
+    <script src="./js/app-tab-bar.js"></script>
+    <script>
+      (function () {
+        const RING_RADIUS = 36;
+        const RING_CIRC = 2 * Math.PI * RING_RADIUS;
+
+        function setRingProgress(pct) {
+          const el = document.getElementById("streakRingProgress");
+          if (!el) return;
+          const offset = RING_CIRC * (1 - pct / 100);
+          el.style.strokeDasharray = String(RING_CIRC);
+          el.style.strokeDashoffset = String(offset);
+        }
+
+        function updateStreakUi(result) {
+          const streak = result.streak;
+          document.getElementById("streakCount").textContent = String(streak);
+          document.getElementById("streakMessage").textContent = HomeStreak.streakMessage(
+            streak,
+            result.checkedInToday
+          );
+          document.getElementById("streakHeading").textContent =
+            streak > 0 ? "Keep it up! 💪" : "Start your streak";
+          setRingProgress(HomeStreak.ringProgress(streak));
+        }
+
+        function loadStreak() {
+          fetch("./api/daily-log.php", { cache: "no-store" })
+            .then((res) => res.json())
+            .then((data) => {
+              updateStreakUi(HomeStreak.computeStreak(data.entries || []));
+            })
+            .catch(() => {
+              document.getElementById("streakMessage").textContent =
+                "Could not load streak. You can still check in today.";
+              setRingProgress(0);
+            });
+        }
+
+        loadStreak();
+        window.addEventListener("pageshow", loadStreak);
+
+        document.getElementById("notificationsBtn").addEventListener("click", () => {
+          window.alert("Notifications are coming soon.");
+        });
+
+        AppTabBar.mount("home");
+      })();
+    </script>
+  </body>
+</html>
