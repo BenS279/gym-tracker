@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import type { MacroColorKey } from "../src/lib/macroColors";
 import { apiFetch } from "../src/api/client";
+import { enrichCatalogItem } from "../src/lib/foodSearch";
 import { InlineIngredientField } from "../src/components/InlineIngredientField";
 import { confirmAction } from "../src/lib/confirm";
 import {
@@ -149,10 +150,19 @@ export default function NutritionPlansScreen() {
   const loadCatalog = useCallback(async () => {
     const data = await apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php");
     const items = Array.isArray(data.ingredients) ? data.ingredients : [];
-    const normalized = items.map((ing) => ({
-      ...ing,
-      ...normalizeIngredient(ing),
-    }));
+    const normalized = items.map((ing) =>
+      enrichCatalogItem({
+        id: Number(ing.id),
+        name: String(ing.name ?? ""),
+        kcalPer100g: ing.kcalPer100g,
+        proteinPer100g: ing.proteinPer100g,
+        carbsPer100g: ing.carbsPer100g,
+        fatPer100g: ing.fatPer100g,
+        trackMode: ing.trackMode,
+        gramsPerItem: ing.gramsPerItem,
+        itemLabel: ing.itemLabel,
+      })
+    );
     if (normalized.length === 0) {
       throw new Error("Ingredient database is empty. Run npm run db:setup in server/.");
     }
@@ -467,19 +477,16 @@ export default function NutritionPlansScreen() {
   };
 
   const mergeCatalogItem = (ingredient: IngredientCatalogItem) => {
+    const enriched = enrichCatalogItem({
+      ...ingredient,
+      name: String(ingredient.name ?? "").trim() || "Unknown food",
+    });
     setCatalog((prev) => {
-      const id = Number(ingredient.id);
+      const id = Number(enriched.id);
       if (prev.some((item) => Number(item.id) === id)) {
-        return prev.map((item) =>
-          Number(item.id) === id ? { ...item, ...normalizeIngredient(ingredient) } : item
-        );
+        return prev.map((item) => (Number(item.id) === id ? enriched : item));
       }
-      const merged: IngredientCatalogItem = {
-        ...ingredient,
-        ...normalizeIngredient(ingredient),
-        name: String(ingredient.name ?? "").trim() || "Unknown food",
-      };
-      return [...prev, merged].sort((a, b) =>
+      return [...prev, enriched].sort((a, b) =>
         (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" })
       );
     });

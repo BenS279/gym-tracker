@@ -1,4 +1,4 @@
-import type { MealRow } from "./ingredientServings";
+import { effectiveGrams, isItemMode, normalizeIngredient, type MealRow } from "./ingredientServings";
 
 export interface IngredientCatalogItem {
   id: number;
@@ -49,7 +49,23 @@ export function rowMacros(
 ): MacroTotals {
   const ingredient = ingredientById(catalog, row.ingredientId);
   if (!ingredient) return { calories: 0, protein: 0, carbs: 0, fat: 0 };
-  const ratio = Math.max(0, toNumber(row.weightGrams)) / 100;
+
+  const grams = effectiveGrams(row);
+  if (grams <= 0) return { calories: 0, protein: 0, carbs: 0, fat: 0 };
+
+  if (isItemMode(ingredient)) {
+    const serving = normalizeIngredient(ingredient);
+    const qty = grams / serving.gramsPerItem;
+    const perItemFactor = serving.gramsPerItem / 100;
+    return {
+      calories: qty * toNumber(ingredient.kcalPer100g) * perItemFactor,
+      protein: qty * toNumber(ingredient.proteinPer100g) * perItemFactor,
+      carbs: qty * toNumber(ingredient.carbsPer100g) * perItemFactor,
+      fat: qty * toNumber(ingredient.fatPer100g) * perItemFactor,
+    };
+  }
+
+  const ratio = grams / 100;
   return {
     calories: ratio * toNumber(ingredient.kcalPer100g),
     protein: ratio * toNumber(ingredient.proteinPer100g),

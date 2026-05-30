@@ -4,8 +4,12 @@ import { useFocusEffect } from "expo-router";
 import { Picker } from "@react-native-picker/picker";
 import { apiFetch } from "../../api/client";
 import { confirmAction } from "../../lib/confirm";
-import { inferTrackModeFromName } from "../../lib/inferIngredientServing";
-import { normalizeIngredient } from "../../lib/ingredientServings";
+import {
+  formatAutoServingHint,
+  inferTrackModeFromName,
+  resolveItemServingForSave,
+} from "../../lib/inferIngredientServing";
+import { formatMacrosPerItemLine, normalizeIngredient } from "../../lib/ingredientServings";
 import { Card } from "../Card";
 import { FormInput } from "../FormInput";
 import { MutedText } from "../MutedText";
@@ -73,7 +77,9 @@ function formatMeasureBadge(food: Food): string {
 }
 
 function formatMacroLine(food: Food): string {
-  return `${Number(food.kcalPer100g).toFixed(0)} cal · P ${Number(food.proteinPer100g).toFixed(1)} · C ${Number(food.carbsPer100g).toFixed(1)} · F ${Number(food.fatPer100g).toFixed(1)}`;
+  const perItem = formatMacrosPerItemLine(food);
+  if (perItem) return perItem;
+  return `${Number(food.kcalPer100g).toFixed(0)} cal · P ${Number(food.proteinPer100g).toFixed(1)} · C ${Number(food.carbsPer100g).toFixed(1)} · F ${Number(food.fatPer100g).toFixed(1)} per 100g`;
 }
 
 const emptyForm = {
@@ -84,8 +90,6 @@ const emptyForm = {
   carbs: "",
   fat: "",
   trackMode: "grams" as "grams" | "items",
-  gramsPerItem: "",
-  itemLabel: "",
   trackModeManual: false,
 };
 
@@ -207,6 +211,21 @@ function FoodFormPanel({
   onCancel: () => void;
 }) {
   const colors = useColors();
+  const itemServingHint =
+    form.trackMode === "items" && form.name.trim()
+      ? formatAutoServingHint({ name: form.name, trackMode: "items" })
+      : null;
+  const perItemPreview =
+    form.trackMode === "items" && form.name.trim()
+      ? formatMacrosPerItemLine({
+          name: form.name,
+          trackMode: "items",
+          kcalPer100g: Number(form.kcal) || 0,
+          proteinPer100g: Number(form.protein) || 0,
+          carbsPer100g: Number(form.carbs) || 0,
+          fatPer100g: Number(form.fat) || 0,
+        })
+      : null;
 
   return (
     <View style={[styles.formPanel, { borderColor: colors.border, backgroundColor: colors.ghostBg }]}>
@@ -228,13 +247,8 @@ function FoodFormPanel({
           setForm((f) => {
             const inferred = inferTrackModeFromName(v);
             const next = { ...f, name: v };
-            if (f.trackModeManual) return next;
-            next.trackMode = inferred.trackMode;
-            if (inferred.trackMode === "items") {
-              next.itemLabel = inferred.itemLabel;
-            } else {
-              next.gramsPerItem = "";
-              next.itemLabel = "";
+            if (!f.trackModeManual) {
+              next.trackMode = inferred.trackMode;
             }
             return next;
           })
@@ -287,8 +301,6 @@ function FoodFormPanel({
               ...f,
               trackMode: v as "grams" | "items",
               trackModeManual: true,
-              gramsPerItem: v === "items" ? f.gramsPerItem : "",
-              itemLabel: v === "items" ? f.itemLabel : "",
             }));
           }}
           dropdownIconColor={colors.text}
@@ -300,24 +312,17 @@ function FoodFormPanel({
       </View>
 
       {form.trackMode === "items" ? (
-        <View style={styles.itemFields}>
-          <FormInput
-            label="Grams per item"
-            value={form.gramsPerItem}
-            onChangeText={(v) => setForm((f) => ({ ...f, gramsPerItem: v }))}
-            keyboardType="decimal-pad"
-            placeholder="36"
-            containerStyle={styles.itemCell}
-            style={styles.compactInput}
-          />
-          <FormInput
-            label="Item name"
-            value={form.itemLabel}
-            onChangeText={(v) => setForm((f) => ({ ...f, itemLabel: v }))}
-            placeholder="bar"
-            containerStyle={styles.itemCell}
-            style={styles.compactInput}
-          />
+        <View style={styles.itemAutoBlock}>
+          {itemServingHint ? (
+            <MutedText>{itemServingHint}</MutedText>
+          ) : (
+            <MutedText>Enter a food name to detect serving size.</MutedText>
+          )}
+          {perItemPreview ? (
+            <MutedText>{perItemPreview}</MutedText>
+          ) : form.name.trim() ? (
+            <MutedText>Enter macros per 100g above — calories per item are calculated automatically.</MutedText>
+          ) : null}
         </View>
       ) : null}
 
@@ -390,8 +395,6 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
       carbs: String(food.carbsPer100g ?? ""),
       fat: String(food.fatPer100g ?? ""),
       trackMode: serving.trackMode === "items" ? "items" : "grams",
-      gramsPerItem: serving.trackMode === "items" ? String(serving.gramsPerItem || "") : "",
-      itemLabel: serving.trackMode === "items" ? serving.itemLabel || "item" : "",
       trackModeManual: true,
     });
     setHint("");
@@ -410,11 +413,12 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
       itemLabel: null,
     };
     if (form.trackMode === "items") {
-      payload.gramsPerItem = Number(form.gramsPerItem);
-      payload.itemLabel = form.itemLabel.trim() || "item";
-      if (!Number.isFinite(payload.gramsPerItem as number) || (payload.gramsPerItem as number) <= 0) {
-        throw new Error("Enter grams per item when measuring by individual items.");
-      }
+      const serving = resolveItemServingForSave({
+        name: form.name.trim(),
+        trackMode: "items",
+      });
+      payload.gramsPerItem = serving.gramsPerItem;
+      payload.itemLabel = serving.itemLabel;
     }
     const editId = Number(form.editId);
     if (Number.isFinite(editId) && editId > 0) payload.id = editId;
@@ -684,8 +688,7 @@ const styles = StyleSheet.create({
   },
   fieldLabel: { fontSize: 12, fontWeight: "600", marginTop: 2 },
   picker: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, overflow: "hidden" },
-  itemFields: { flexDirection: "row", gap: 8 },
-  itemCell: { flex: 1 },
+  itemAutoBlock: { gap: 6, marginTop: 2 },
   submitBtn: { alignSelf: "stretch", minHeight: 44, marginTop: 4 },
   cancelLink: { fontSize: 13, fontWeight: "600" },
   addFoodBtn: {

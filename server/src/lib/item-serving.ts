@@ -397,6 +397,34 @@ export function guessItemLabel(productName: string): string {
   return "item";
 }
 
+function defaultGramsForItemLabel(label: string): number {
+  const l = label.toLowerCase();
+  if (l === "bag") return 25;
+  if (l === "bar") return 45;
+  if (l === "biscuit" || l === "cookie") return 15;
+  if (l === "can") return 330;
+  if (l === "bottle") return 250;
+  if (l === "egg") return 50;
+  if (l === "pot") return 150;
+  return 40;
+}
+
+function resolveAutoGramsPerItem(
+  name: string,
+  storedGrams: number | null,
+  itemLabel?: string | null
+): number {
+  if (storedGrams != null && storedGrams > 0 && storedGrams <= 500) {
+    return Math.round(storedGrams * 10) / 10;
+  }
+  const fromName = parseGramsFromText(name);
+  if (fromName != null) return fromName;
+  const typical = typicalPackagedPortionGrams(name);
+  if (typical != null) return typical;
+  const label = String(itemLabel || "").trim() || guessItemLabel(name);
+  return defaultGramsForItemLabel(label);
+}
+
 export function reconcileStoredServing(input: {
   name: string;
   trackMode: "grams" | "items";
@@ -409,6 +437,20 @@ export function reconcileStoredServing(input: {
   itemLabel: string | null;
 } {
   const name = String(input.name || "").trim();
+
+  if (input.trackMode === "items") {
+    const label =
+      String(input.itemLabel || "")
+        .trim()
+        .slice(0, 40) || guessItemLabel(name);
+    const grams = resolveAutoGramsPerItem(name, input.gramsPerItem, label);
+    return {
+      trackMode: "items",
+      gramsPerItem: grams,
+      itemLabel: label,
+    };
+  }
+
   if (shouldTrackPer100g(name)) {
     return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
   }
@@ -430,7 +472,7 @@ export function reconcileStoredServing(input: {
     };
   }
 
-  if (input.trackMode === "items" && storedGrams != null && isReasonableUnitPortionGrams(storedGrams, name)) {
+  if (storedGrams != null && isReasonableUnitPortionGrams(storedGrams, name)) {
     return {
       trackMode: "items",
       gramsPerItem: Math.round(storedGrams * 10) / 10,

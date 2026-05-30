@@ -1,9 +1,8 @@
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { tabBarPaddingBottom } from "../lib/viewport";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -28,26 +27,18 @@ export function AppTabBar() {
   const router = useRouter();
   const segments = useSegments();
   const active = activeTabFromSegments(segments as string[]);
-  const isWeb = Platform.OS === "web";
+  const bottomPad = Math.max(insets.bottom, 8);
 
-  const bottomInsetStyle: ViewStyle = isWeb
-    ? ({ paddingBottom: tabBarPaddingBottom(insets.bottom) } as ViewStyle)
-    : { paddingBottom: Math.max(insets.bottom, 8) };
-
-  const bar = (
+  return (
     <View
       style={[
         styles.bar,
         panelGradient(colors.panel, colors.panel2),
         {
           borderTopColor: colors.border,
+          paddingBottom: bottomPad,
           shadowColor: colors.shadow,
         },
-        isWeb
-          ? ({
-              boxShadow: "0 -4px 20px rgba(0, 0, 0, 0.25)",
-            } as ViewStyle)
-          : null,
       ]}
     >
       {TABS.map((tab) => {
@@ -69,47 +60,13 @@ export function AppTabBar() {
       })}
     </View>
   );
-
-  if (!isWeb) {
-    return (
-      <View style={[styles.dockInline, bottomInsetStyle, { backgroundColor: colors.panel }]}>
-        {bar}
-      </View>
-    );
-  }
-
-  return (
-    <View
-      style={[
-        styles.dockFixed,
-        bottomInsetStyle,
-        {
-          backgroundColor: colors.panel,
-          borderTopColor: colors.border,
-        } as ViewStyle,
-      ]}
-    >
-      {bar}
-    </View>
-  );
 }
 
 const styles = StyleSheet.create({
-  dockInline: {
-    width: "100%",
-  },
-  dockFixed: {
-    position: "fixed",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: "100%",
-    zIndex: 100,
-    borderTopWidth: 1,
-  },
   bar: {
     flexDirection: "row",
     alignItems: "stretch",
+    borderTopWidth: 1,
     paddingTop: 10,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.2,

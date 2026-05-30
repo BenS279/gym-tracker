@@ -1,4 +1,5 @@
 import { apiFetch } from "../api/client";
+import { reconcileStoredServing } from "./inferIngredientServing";
 import type { IngredientCatalogItem } from "./mealMacros";
 
 export type FoodSearchSource = "catalog" | "cofid" | "openfoodfacts";
@@ -50,8 +51,32 @@ export function formatFoodMacros(food: FoodSearchHit): string {
   return `${Math.round(food.kcalPer100g)} cal/100g · P ${food.proteinPer100g.toFixed(1)} · C ${food.carbsPer100g.toFixed(1)} · F ${food.fatPer100g.toFixed(1)}`;
 }
 
-export function hitToCatalogItem(hit: FoodSearchHit): IngredientCatalogItem {
+export function enrichCatalogItem(
+  base: Omit<IngredientCatalogItem, "trackMode" | "gramsPerItem" | "itemLabel"> & {
+    trackMode?: "grams" | "items";
+    gramsPerItem?: number | null;
+    itemLabel?: string | null;
+  }
+): IngredientCatalogItem {
+  const serving = reconcileStoredServing({
+    name: base.name,
+    trackMode: base.trackMode === "items" ? "items" : "grams",
+    gramsPerItem: base.gramsPerItem,
+    itemLabel: base.itemLabel,
+  });
+  if (serving.trackMode !== "items") {
+    return { ...base, trackMode: "grams", gramsPerItem: undefined, itemLabel: undefined };
+  }
   return {
+    ...base,
+    trackMode: "items",
+    gramsPerItem: serving.gramsPerItem,
+    itemLabel: serving.itemLabel,
+  };
+}
+
+export function hitToCatalogItem(hit: FoodSearchHit): IngredientCatalogItem {
+  return enrichCatalogItem({
     id: Number(hit.id),
     name: hit.name,
     kcalPer100g: hit.kcalPer100g,
@@ -59,9 +84,9 @@ export function hitToCatalogItem(hit: FoodSearchHit): IngredientCatalogItem {
     carbsPer100g: hit.carbsPer100g,
     fatPer100g: hit.fatPer100g,
     trackMode: hit.trackMode,
-    gramsPerItem: hit.gramsPerItem ?? undefined,
+    gramsPerItem: hit.gramsPerItem,
     itemLabel: hit.itemLabel,
-  };
+  });
 }
 
 export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem | null {
@@ -70,7 +95,7 @@ export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem 
   const id = Number(row.id);
   const name = String(row.name ?? "").trim();
   if (!Number.isFinite(id) || id <= 0 || !name) return null;
-  return {
+  return enrichCatalogItem({
     id,
     name,
     kcalPer100g: Number(row.kcalPer100g) || 0,
@@ -81,9 +106,9 @@ export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem 
     gramsPerItem:
       row.gramsPerItem != null && Number(row.gramsPerItem) > 0
         ? Number(row.gramsPerItem)
-        : undefined,
-    itemLabel: row.itemLabel != null ? String(row.itemLabel) : undefined,
-  };
+        : null,
+    itemLabel: row.itemLabel != null ? String(row.itemLabel) : null,
+  });
 }
 
 export function hitKey(hit: FoodSearchHit): string {

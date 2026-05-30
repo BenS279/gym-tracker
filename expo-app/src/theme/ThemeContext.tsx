@@ -9,7 +9,6 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import { useAuth } from "./AuthContext";
-import { WebViewportSync } from "../components/WebViewportSync";
 import {
   defaultSettings,
   normalizeSettings,
@@ -108,12 +107,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     [settings, colors, setMode, applySettings, saveSettings, refreshFromApi]
   );
 
-  return (
-    <ThemeContext.Provider value={value}>
-      <WebViewportSync />
-      {children}
-    </ThemeContext.Provider>
-  );
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): ThemeContextValue {

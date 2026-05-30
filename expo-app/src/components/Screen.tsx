@@ -1,7 +1,6 @@
 import React from "react";
-import { Platform, ScrollView, StyleSheet, View, ViewStyle } from "react-native";
+import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { webScrollPaddingExtra } from "../lib/viewport";
 import { AppTabBar } from "./AppTabBar";
 import { useColors } from "../theme/ThemeContext";
 import { radialPageBackground } from "../theme/legacyStyles";
@@ -34,12 +33,7 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={[
-        styles.scrollContent,
-        innerStyle,
-        webScrollPaddingExtra(),
-        contentStyle,
-      ]}
+      contentContainerStyle={[styles.scrollContent, innerStyle, contentStyle]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
@@ -49,22 +43,12 @@ export function Screen({
     <View style={[styles.scroll, innerStyle, contentStyle]}>{children}</View>
   );
 
-  const webFill =
-    Platform.OS === "web"
-      ? ({ minHeight: "100dvh", width: "100%" } as ViewStyle)
-      : null;
-
   return (
     <SafeAreaView
-      style={[
-        styles.safe,
-        webFill,
-        radialPageBackground(colors.bg, colors.gradientStart),
-        style,
-      ]}
+      style={[styles.safe, radialPageBackground(colors.bg, colors.gradientStart), style]}
       edges={["top", "left", "right"]}
     >
-      <View style={[styles.page, webFill]}>
+      <View style={styles.page}>
         {body}
         <AppTabBar />
       </View>
@@ -76,7 +60,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: {
     flex: 1,
-    flexDirection: "column",
   },
   scroll: {
     flex: 1,

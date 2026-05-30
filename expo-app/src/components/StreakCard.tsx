@@ -42,35 +42,33 @@ export function StreakCard({ streak, checkedInToday, loading, error }: StreakCar
       ]}
     >
       <View style={styles.top}>
-        <View style={styles.ringColumn}>
-          <View style={styles.ringBox}>
-            <Svg width={88} height={88} viewBox="0 0 88 88" style={styles.ring}>
-              <Circle
-                cx={44}
-                cy={44}
-                r={RING_RADIUS}
-                stroke={colors.streakRingTrack}
-                strokeWidth={7}
-                fill="none"
-              />
-              <Circle
-                cx={44}
-                cy={44}
-                r={RING_RADIUS}
-                stroke={colors.streakAccent}
-                strokeWidth={7}
-                fill="none"
-                strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
-                strokeDashoffset={offset}
-                strokeLinecap="round"
-                rotation={-90}
-                origin="44, 44"
-              />
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text style={[styles.count, { color: colors.text }]}>{streak}</Text>
-              <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
-            </View>
+        <View style={styles.ringWrap}>
+          <Svg width={88} height={88} viewBox="0 0 88 88" style={styles.ring}>
+            <Circle
+              cx={44}
+              cy={44}
+              r={RING_RADIUS}
+              stroke={colors.streakRingTrack}
+              strokeWidth={7}
+              fill="none"
+            />
+            <Circle
+              cx={44}
+              cy={44}
+              r={RING_RADIUS}
+              stroke={colors.streakAccent}
+              strokeWidth={7}
+              fill="none"
+              strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
+              strokeDashoffset={offset}
+              strokeLinecap="round"
+              rotation={-90}
+              origin="44, 44"
+            />
+          </Svg>
+          <View style={styles.ringCenter}>
+            <Text style={[styles.count, { color: colors.text }]}>{streak}</Text>
+            <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
           </View>
           <Text style={styles.flame}>🔥</Text>
         </View>
@@ -121,11 +119,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 16,
   },
-  ringColumn: {
-    width: 88,
-    alignItems: "center",
-  },
-  ringBox: {
+  ringWrap: {
     width: 88,
     height: 88,
     position: "relative",
@@ -153,11 +147,12 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   flame: {
-    marginTop: 2,
+    position: "absolute",
+    bottom: -2,
+    left: "50%",
+    marginLeft: -8,
     fontSize: 16,
-    lineHeight: 18,
-    textAlign: "center",
-    width: "100%",
+    lineHeight: 16,
   },
   copy: {
     flex: 1,

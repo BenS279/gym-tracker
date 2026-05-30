@@ -1,5 +1,12 @@
 import { reconcileStoredServing } from "./inferIngredientServing";
 
+interface MacroTotals {
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
 export interface IngredientServing {
   name?: string;
   trackMode?: "grams" | "items";
@@ -97,6 +104,43 @@ export function defaultWeightGramsForNewRow(
 
 export function inputStep(_ing: IngredientServing | null | undefined): string {
   return "1";
+}
+
+export interface MacroPer100gFields {
+  kcalPer100g?: number;
+  proteinPer100g?: number;
+  carbsPer100g?: number;
+  fatPer100g?: number;
+}
+
+/** Macros for one unit (bar, bag, etc.) derived from per-100g values and serving size. */
+export function macrosPerItem(
+  ing: (IngredientServing & MacroPer100gFields) | null | undefined
+): MacroTotals | null {
+  if (!isItemMode(ing)) return null;
+  const n = normalizeIngredient(ing);
+  const factor = n.gramsPerItem / 100;
+  return {
+    calories: toNumber(ing?.kcalPer100g) * factor,
+    protein: toNumber(ing?.proteinPer100g) * factor,
+    carbs: toNumber(ing?.carbsPer100g) * factor,
+    fat: toNumber(ing?.fatPer100g) * factor,
+  };
+}
+
+export function formatMacrosPerItemLine(
+  ing: (IngredientServing & MacroPer100gFields) | null | undefined
+): string | null {
+  const perItem = macrosPerItem(ing);
+  if (!perItem) return null;
+  const label = normalizeIngredient(ing).itemLabel || "item";
+  const grams = normalizeIngredient(ing).gramsPerItem;
+  return `Per 1 ${label} (${grams}g): ${Math.round(perItem.calories)} cal · P ${perItem.protein.toFixed(1)} · C ${perItem.carbs.toFixed(1)} · F ${perItem.fat.toFixed(1)}`;
+}
+
+/** Resolved item label when switching to item mode (serving weight is automatic). */
+export function suggestedItemLabel(name: string): string {
+  return reconcileStoredServing({ name, trackMode: "items" }).itemLabel;
 }
 
 export function sanitizeServingPayload(item: {

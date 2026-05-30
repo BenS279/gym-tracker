@@ -67,13 +67,11 @@ function mapServingFields(body: Record<string, unknown>) {
   if (trackMode !== "items") {
     return { trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
   }
-  const gramsPerItem =
+  const rawGrams =
     body.gramsPerItem != null && !Number.isNaN(Number(body.gramsPerItem))
       ? Number(body.gramsPerItem)
       : null;
-  if (gramsPerItem == null || gramsPerItem <= 0) {
-    jsonError(400, "gramsPerItem must be > 0 when tracking by items.");
-  }
+  const gramsPerItem = rawGrams != null && rawGrams > 0 ? rawGrams : null;
   let itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : "";
   if (!itemLabel) itemLabel = "item";
 
@@ -83,8 +81,8 @@ function mapServingFields(body: Record<string, unknown>) {
     gramsPerItem,
     itemLabel,
   });
-  if (reconciled.trackMode !== "items") {
-    return { trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
+  if (reconciled.trackMode !== "items" || reconciled.gramsPerItem == null) {
+    jsonError(400, "Could not resolve item serving for this food. Try a clearer name or use grams mode.");
   }
   return {
     trackMode: "items" as const,
