@@ -40,9 +40,12 @@ const REQUIRED_TABLES = [
   "users",
 ] as const;
 
-const app = new Hono();
+/** Set to `/api` on DigitalOcean so the static site can use `/` on the same domain. */
+const API_PREFIX = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
 
-app.use(
+const api = new Hono();
+
+api.use(
   "*",
   cors({
     origin: (origin) => {
@@ -57,7 +60,7 @@ app.use(
   })
 );
 
-app.onError((err, c) => {
+api.onError((err, c) => {
   if (err instanceof HTTPException) {
     return err.getResponse();
   }
@@ -65,7 +68,7 @@ app.onError((err, c) => {
   return c.json({ error: dbErrorMessage(err) }, 500);
 });
 
-app.get("/health", async (c) => {
+api.get("/health", async (c) => {
   const checks: Record<string, unknown> = {
     node: true,
     database: false,
@@ -99,15 +102,15 @@ app.get("/health", async (c) => {
   }
 });
 
-app.get("/", (c) =>
+api.get("/", (c) =>
   c.json({
     name: "Gym Tracker API",
     status: "dev",
-    health: "/health",
+    health: API_PREFIX ? `${API_PREFIX}/health` : "/health",
   })
 );
 
-app.route("/auth", authRoutes);
+api.route("/auth", authRoutes);
 
 const phpRoutes: Array<[string, Hono]> = [
   ["/daily-log.php", dailyLogRoutes],
@@ -131,17 +134,25 @@ function mountProtectedRoute(basePath: string, routes: Hono): void {
   const protectedApp = new Hono();
   protectedApp.use("*", authMiddleware);
   protectedApp.route("/", routes);
-  app.route(basePath, protectedApp);
+  api.route(basePath, protectedApp);
 }
 
 for (const [path, routes] of phpRoutes) {
   mountProtectedRoute(path, routes);
 }
 
-app.all("*", (c) => c.json({ error: "Not found." }, 404));
+api.all("*", (c) => c.json({ error: "Not found." }, 404));
+
+const root = new Hono();
+if (API_PREFIX) {
+  root.route(API_PREFIX, api);
+} else {
+  root.route("/", api);
+}
 
 const port = Number(process.env.PORT) || 3000;
+const listenPath = API_PREFIX || "/";
 
-console.log(`Gym Tracker API listening on http://localhost:${port}`);
+console.log(`Gym Tracker API listening on http://localhost:${port}${listenPath}`);
 
-serve({ fetch: app.fetch, port });
+serve({ fetch: root.fetch, port });
