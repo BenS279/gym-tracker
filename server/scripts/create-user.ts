@@ -10,6 +10,7 @@
 import "dotenv/config";
 import pg from "pg";
 import { hashPassword } from "../src/lib/password.js";
+import { poolOptions } from "../src/pool-config.js";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
@@ -34,7 +35,7 @@ async function main(): Promise<void> {
   const id = slugId(username);
   const passwordHash = hashPassword(password);
 
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool(poolOptions(DATABASE_URL));
   try {
     await pool.query(
       `INSERT INTO users (id, username, display_name, password_hash)

@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { poolOptions } from "../src/pool-config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const INIT_DIR = path.resolve(__dirname, "../../postgres/init");
@@ -56,7 +57,7 @@ async function main(): Promise<void> {
   console.log(`Target: ${DATABASE_URL.replace(/:([^:@/]+)@/, ":***@")}`);
   console.log("");
 
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool(poolOptions(DATABASE_URL));
   const client = await pool.connect();
 
   try {

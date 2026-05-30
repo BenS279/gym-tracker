@@ -1,4 +1,5 @@
 import pg from "pg";
+import { poolOptions } from "./pool-config.js";
 
 const { Pool } = pg;
 
@@ -10,7 +11,7 @@ export function getPool(): pg.Pool {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set");
     }
-    pool = new Pool({ connectionString });
+    pool = new Pool(poolOptions(connectionString));
   }
   return pool;
 }

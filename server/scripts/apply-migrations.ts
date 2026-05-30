@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { poolOptions } from "../src/pool-config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, "../../postgres/migrations");
@@ -21,7 +22,7 @@ async function main(): Promise<void> {
     .filter((name) => name.endsWith(".sql"))
     .sort((a, b) => a.localeCompare(b));
 
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool(poolOptions(DATABASE_URL));
   const client = await pool.connect();
 
   try {
