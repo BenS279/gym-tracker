@@ -28,26 +28,25 @@ export function AppTabBar() {
   const router = useRouter();
   const segments = useSegments();
   const active = activeTabFromSegments(segments as string[]);
-  const bottomInsetStyle: ViewStyle =
-    Platform.OS === "web"
-      ? ({ paddingBottom: tabBarPaddingBottom(insets.bottom) } as ViewStyle)
-      : { paddingBottom: Math.max(insets.bottom, 8) };
+  const isWeb = Platform.OS === "web";
 
-  return (
+  const bottomInsetStyle: ViewStyle = isWeb
+    ? ({ paddingBottom: tabBarPaddingBottom(insets.bottom) } as ViewStyle)
+    : { paddingBottom: Math.max(insets.bottom, 8) };
+
+  const bar = (
     <View
       style={[
         styles.bar,
         panelGradient(colors.panel, colors.panel2),
-        bottomInsetStyle,
         {
           borderTopColor: colors.border,
           shadowColor: colors.shadow,
         },
-        Platform.OS === "web"
-          ? {
-              // @ts-expect-error web shadow
+        isWeb
+          ? ({
               boxShadow: "0 -4px 20px rgba(0, 0, 0, 0.25)",
-            }
+            } as ViewStyle)
           : null,
       ]}
     >
@@ -70,13 +69,47 @@ export function AppTabBar() {
       })}
     </View>
   );
+
+  if (!isWeb) {
+    return (
+      <View style={[styles.dockInline, bottomInsetStyle, { backgroundColor: colors.panel }]}>
+        {bar}
+      </View>
+    );
+  }
+
+  return (
+    <View
+      style={[
+        styles.dockFixed,
+        bottomInsetStyle,
+        {
+          backgroundColor: colors.panel,
+          borderTopColor: colors.border,
+        } as ViewStyle,
+      ]}
+    >
+      {bar}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
+  dockInline: {
+    width: "100%",
+  },
+  dockFixed: {
+    position: "fixed",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    zIndex: 100,
+    borderTopWidth: 1,
+  },
   bar: {
     flexDirection: "row",
     alignItems: "stretch",
-    borderTopWidth: 1,
     paddingTop: 10,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.2,

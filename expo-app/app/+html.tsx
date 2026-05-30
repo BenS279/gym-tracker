@@ -32,7 +32,7 @@ export default function Root({ children }: PropsWithChildren) {
                 margin: 0;
                 padding: 0;
                 overflow: hidden;
-                background-color: #0b0f19;
+                background-color: var(--app-bg, #f6f7fb);
               }
               body {
                 min-height: 100dvh;
@@ -46,6 +46,7 @@ export default function Root({ children }: PropsWithChildren) {
                 width: 100%;
                 min-height: 100dvh;
                 min-height: -webkit-fill-available;
+                background-color: var(--app-bg, #f6f7fb);
               }
             `,
           }}
