@@ -1,22 +1,19 @@
-# DigitalOcean App Platform spec — customize then paste in:
-# Apps → Create → GitHub repo → Edit App Spec (or "Upload spec")
-#
-# Replace YOUR_GITHUB_USER/gym-tracker-app with your repo.
-# Domains: gym.sleeps.dev (web), api.gym.sleeps.dev (API)
+# DigitalOcean App Platform — gym.sleeps.dev / api.gym.sleeps.dev
+# Component names must match your DO app (gym-tracker-server, gym-tracker-expo-app).
 
-name: gym-tracker
+name: gym-app
 region: lon
 
 databases:
   - name: gym-db
     engine: PG
     version: "16"
-    production: false # set true when you outgrow dev tier
+    production: false
 
 services:
-  - name: api
+  - name: gym-tracker-server
     github:
-      repo: BenS279/gym-tracker-app
+      repo: BenS279/gym-tracker
       branch: main
       deploy_on_push: true
     source_dir: /server
@@ -36,7 +33,6 @@ services:
       - key: JWT_SECRET
         scope: RUN_TIME
         type: SECRET
-        # Generate: openssl rand -hex 32 — set in DO UI, not in git
       - key: NODE_ENV
         scope: RUN_TIME
         value: production
@@ -44,9 +40,9 @@ services:
       - path: /
 
 static_sites:
-  - name: web
+  - name: gym-tracker-expo-app
     github:
-      repo: YOUR_GITHUB_USER/gym-tracker-app
+      repo: BenS279/gym-tracker
       branch: main
       deploy_on_push: true
     source_dir: /expo-app
@@ -54,12 +50,13 @@ static_sites:
     output_dir: /dist
     environment_slug: node-js
     envs:
+      - key: EXPO_BASE_PATH
+        scope: BUILD_TIME
+        value: /gym-tracker-expo-app
+      # API on app root (/health, /auth, …). Replace when api.gym.sleeps.dev is live.
       - key: EXPO_PUBLIC_API_BASE_URL
         scope: BUILD_TIME
-        value: https://api.gym.sleeps.dev
+        value: https://gym-app-e7j9z.ondigitalocean.app
     routes:
-      - path: /
-
-# After first deploy, attach custom domains in the DO UI:
-#   web component → gym.sleeps.dev
-#   api component → api.gym.sleeps.dev
+      - path: /gym-tracker-expo-app
+    catchall_document: index.html
