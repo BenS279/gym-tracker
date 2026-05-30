@@ -54,8 +54,6 @@ export default function LoginScreen() {
             onChangeText={setUsername}
             autoCapitalize="none"
             autoCorrect={false}
-            placeholder="dev or ben"
-            placeholderTextColor={colors.muted}
             style={[
               styles.input,
               { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
@@ -68,8 +66,6 @@ export default function LoginScreen() {
             onChangeText={setPassword}
             secureTextEntry
             autoCapitalize="none"
-            placeholder="Password"
-            placeholderTextColor={colors.muted}
             onSubmitEditing={submit}
             style={[
               styles.input,
@@ -96,12 +92,6 @@ export default function LoginScreen() {
               <Text style={[styles.buttonText, { color: colors.buttonText }]}>Sign in</Text>
             )}
           </Pressable>
-        </View>
-
-        <View style={[styles.hintBox, { borderColor: colors.border, backgroundColor: colors.pillBg }]}>
-          <MutedText style={styles.hintTitle}>Test accounts</MutedText>
-          <MutedText>dev / dev123 — existing app data</MutedText>
-          <MutedText>ben / ben123 — empty account</MutedText>
         </View>
       </View>
     </KeyboardAvoidingView>
@@ -168,16 +158,5 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: "700",
-  },
-  hintBox: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 4,
-    marginTop: 4,
-  },
-  hintTitle: {
-    fontWeight: "700",
-    marginBottom: 2,
   },
 });
