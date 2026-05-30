@@ -26,6 +26,7 @@ import {
   type CardioTargets,
   type EntriesByDate,
 } from "../src/lib/coachingRoadmap";
+import { apiIngredientToCatalogItem } from "../src/lib/foodSearch";
 import { dailyTotalsFromMeals, type IngredientCatalogItem, type MacroTotals } from "../src/lib/mealMacros";
 import {
   normalizePlanChangesApplyTo,
@@ -275,7 +276,9 @@ export default function CoachingRoadmapScreen() {
       });
       setEntriesByDate(byDate);
 
-      const catalog = ingRes.ingredients || [];
+      const catalog = (ingRes.ingredients || [])
+        .map((row) => apiIngredientToCatalogItem(row))
+        .filter((row): row is IngredientCatalogItem => row != null);
       const trainingTotalsRaw = dailyTotalsFromMeals(
         trainingMealsRes.meals as Parameters<typeof dailyTotalsFromMeals>[0],
         catalog

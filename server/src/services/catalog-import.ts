@@ -1,5 +1,6 @@
 import { ensureIngredientCatalogFoodCode } from "../lib/ensure-catalog-schema.js";
-import { reconcileStoredServing } from "../lib/item-serving.js";
+import { ingredientFromCatalogRow, type CatalogRowLike } from "../lib/catalog-ingredient.js";
+import { resolveServingAtSave, resolveServingFromPackage } from "../lib/serving-at-save.js";
 import { query } from "../db.js";
 import {
   foodRegisterResultFromOff,
@@ -37,35 +38,17 @@ const SELECT_SQL = `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_
   track_mode, grams_per_item, item_label`;
 
 function normalizeRow(row: CatalogRow): CatalogIngredient {
-  const serving = reconcileStoredServing({
-    name: row.name,
-    trackMode: row.track_mode === "items" ? "items" : "grams",
-    gramsPerItem: row.grams_per_item != null ? Number(row.grams_per_item) : null,
-    itemLabel: row.item_label,
-  });
-  if (serving.trackMode !== "items") {
-    return {
-      id: row.id,
-      name: row.name,
-      kcalPer100g: Number(row.kcal_per_100g),
-      proteinPer100g: Number(row.protein_per_100g),
-      carbsPer100g: Number(row.carbs_per_100g),
-      fatPer100g: Number(row.fat_per_100g),
-      trackMode: "grams",
-      gramsPerItem: null,
-      itemLabel: null,
-    };
-  }
+  const ing = ingredientFromCatalogRow(row as CatalogRowLike);
   return {
-    id: row.id,
-    name: row.name,
-    kcalPer100g: Number(row.kcal_per_100g),
-    proteinPer100g: Number(row.protein_per_100g),
-    carbsPer100g: Number(row.carbs_per_100g),
-    fatPer100g: Number(row.fat_per_100g),
-    trackMode: "items",
-    gramsPerItem: serving.gramsPerItem,
-    itemLabel: serving.itemLabel,
+    id: ing.id,
+    name: ing.name,
+    kcalPer100g: ing.kcalPer100g,
+    proteinPer100g: ing.proteinPer100g,
+    carbsPer100g: ing.carbsPer100g,
+    fatPer100g: ing.fatPer100g,
+    trackMode: ing.trackMode,
+    gramsPerItem: ing.gramsPerItem,
+    itemLabel: ing.itemLabel,
   };
 }
 
@@ -97,20 +80,19 @@ async function fetchByName(name: string): Promise<CatalogIngredient | null> {
 }
 
 function servingFromRegister(item: FoodRegisterSearchResult) {
-  const reconciled = reconcileStoredServing({
+  if (item.trackMode === "items" && item.gramsPerItem != null && item.gramsPerItem > 0) {
+    return {
+      trackMode: "items" as const,
+      gramsPerItem: item.gramsPerItem,
+      itemLabel: (item.itemLabel || "item").slice(0, 40),
+    };
+  }
+  return resolveServingAtSave({
     name: item.name,
     trackMode: item.trackMode === "items" ? "items" : "grams",
-    gramsPerItem: item.gramsPerItem ?? null,
+    gramsPerItem: item.gramsPerItem,
     itemLabel: item.itemLabel,
   });
-  if (reconciled.trackMode !== "items") {
-    return { trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
-  }
-  return {
-    trackMode: "items" as const,
-    gramsPerItem: reconciled.gramsPerItem,
-    itemLabel: (reconciled.itemLabel || "item").slice(0, 40),
-  };
 }
 
 async function applyServingToCatalog(

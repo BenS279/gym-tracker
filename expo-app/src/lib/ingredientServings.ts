@@ -1,4 +1,4 @@
-import { reconcileStoredServing } from "./inferIngredientServing";
+import { reconcileStoredServing, resolveAutoGramsPerItem, guessItemLabel } from "./inferIngredientServing";
 
 interface MacroTotals {
   calories: number;
@@ -24,20 +24,19 @@ export function normalizeIngredient(ing: IngredientServing | null | undefined) {
     return { trackMode: "grams" as const, gramsPerItem: 0, itemLabel: "" };
   }
   const name = String(ing.name ?? "").trim();
-  const reconciled = reconcileStoredServing({
-    name,
-    trackMode: ing.trackMode === "items" ? "items" : "grams",
-    gramsPerItem: ing.gramsPerItem,
-    itemLabel: ing.itemLabel,
-  });
-  if (reconciled.trackMode !== "items") {
-    return { trackMode: "grams" as const, gramsPerItem: 0, itemLabel: "" };
+  if (ing.trackMode === "items") {
+    const label =
+      String(ing.itemLabel ?? "")
+        .trim()
+        .slice(0, 40) || guessItemLabel(name);
+    const stored =
+      ing.gramsPerItem != null && Number(ing.gramsPerItem) > 0
+        ? Number(ing.gramsPerItem)
+        : null;
+    const gramsPerItem = stored ?? resolveAutoGramsPerItem(name, null, label);
+    return { trackMode: "items" as const, gramsPerItem, itemLabel: label };
   }
-  return {
-    trackMode: "items" as const,
-    gramsPerItem: reconciled.gramsPerItem,
-    itemLabel: reconciled.itemLabel,
-  };
+  return { trackMode: "grams" as const, gramsPerItem: 0, itemLabel: "" };
 }
 
 export function isItemMode(ing: IngredientServing | null | undefined): boolean {

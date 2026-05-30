@@ -10,7 +10,7 @@ import {
 } from "react-native";
 import type { MacroColorKey } from "../src/lib/macroColors";
 import { apiFetch } from "../src/api/client";
-import { enrichCatalogItem } from "../src/lib/foodSearch";
+import { apiIngredientToCatalogItem, enrichCatalogItem } from "../src/lib/foodSearch";
 import { InlineIngredientField } from "../src/components/InlineIngredientField";
 import { confirmAction } from "../src/lib/confirm";
 import {
@@ -150,18 +150,8 @@ export default function NutritionPlansScreen() {
   const loadCatalog = useCallback(async () => {
     const data = await apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php");
     const items = Array.isArray(data.ingredients) ? data.ingredients : [];
-    const normalized = items.map((ing) =>
-      enrichCatalogItem({
-        id: Number(ing.id),
-        name: String(ing.name ?? ""),
-        kcalPer100g: ing.kcalPer100g,
-        proteinPer100g: ing.proteinPer100g,
-        carbsPer100g: ing.carbsPer100g,
-        fatPer100g: ing.fatPer100g,
-        trackMode: ing.trackMode,
-        gramsPerItem: ing.gramsPerItem,
-        itemLabel: ing.itemLabel,
-      })
+    const normalized = items.map((ing) => apiIngredientToCatalogItem(ing)).filter(
+      (ing): ing is IngredientCatalogItem => ing != null
     );
     if (normalized.length === 0) {
       throw new Error("Ingredient database is empty. Run npm run db:setup in server/.");

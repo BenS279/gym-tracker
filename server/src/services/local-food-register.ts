@@ -34,7 +34,7 @@ export function foodRegisterResultFromOff(
     };
   }
 
-  return { ...base, trackMode: "grams", gramsPerItem: null };
+  return base;
 }
 
 export interface LocalFoodRegisterRow {

@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { query } from "../db.js";
-import { reconcileStoredServing } from "../lib/item-serving.js";
+import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
+import { resolveServingAtSave } from "../lib/serving-at-save.js";
 import { jsonError, parseJsonBody } from "../lib/http.js";
 import { importFoodToCatalog } from "../services/catalog-import.js";
 import { searchUnifiedFoods } from "../services/unified-food-search.js";
@@ -25,29 +26,7 @@ const SELECT_SQL = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per
   track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"`;
 
 function normalizeIngredientRow(row: IngredientRow) {
-  const base = {
-    id: row.id,
-    name: row.name,
-    kcalPer100g: Number(row.kcalPer100g),
-    proteinPer100g: Number(row.proteinPer100g),
-    carbsPer100g: Number(row.carbsPer100g),
-    fatPer100g: Number(row.fatPer100g),
-  };
-  const serving = reconcileStoredServing({
-    name: row.name,
-    trackMode: row.trackMode === "items" ? "items" : "grams",
-    gramsPerItem: row.gramsPerItem != null ? Number(row.gramsPerItem) : null,
-    itemLabel: row.itemLabel,
-  });
-  if (serving.trackMode !== "items") {
-    return { ...base, trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
-  }
-  return {
-    ...base,
-    trackMode: "items" as const,
-    gramsPerItem: serving.gramsPerItem,
-    itemLabel: serving.itemLabel ?? "item",
-  };
+  return ingredientFromCatalogRow(row);
 }
 
 function macroValue(body: Record<string, unknown>, key: string): number {
@@ -64,31 +43,18 @@ function macroValue(body: Record<string, unknown>, key: string): number {
 function mapServingFields(body: Record<string, unknown>) {
   const name = String(body.name ?? "").trim();
   const trackMode = body.trackMode === "items" ? "items" : "grams";
-  if (trackMode !== "items") {
-    return { trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
-  }
   const rawGrams =
     body.gramsPerItem != null && !Number.isNaN(Number(body.gramsPerItem))
       ? Number(body.gramsPerItem)
       : null;
-  const gramsPerItem = rawGrams != null && rawGrams > 0 ? rawGrams : null;
-  let itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : "";
-  if (!itemLabel) itemLabel = "item";
+  const itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : null;
 
-  const reconciled = reconcileStoredServing({
+  return resolveServingAtSave({
     name,
-    trackMode: "items",
-    gramsPerItem,
+    trackMode,
+    gramsPerItem: rawGrams != null && rawGrams > 0 ? rawGrams : null,
     itemLabel,
   });
-  if (reconciled.trackMode !== "items" || reconciled.gramsPerItem == null) {
-    jsonError(400, "Could not resolve item serving for this food. Try a clearer name or use grams mode.");
-  }
-  return {
-    trackMode: "items" as const,
-    gramsPerItem: reconciled.gramsPerItem,
-    itemLabel: reconciled.itemLabel ?? "item",
-  };
 }
 
 function sanitizeFoodPayload(body: Record<string, unknown>, requireId: boolean) {

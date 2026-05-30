@@ -212,7 +212,7 @@ function offProductToHit(product: ParsedOffProduct, score: number): RegisterFood
 
   }
 
-  return { ...hit, trackMode: "grams", gramsPerItem: null };
+  return hit;
 
 }
 

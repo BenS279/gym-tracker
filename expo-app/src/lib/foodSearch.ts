@@ -1,5 +1,4 @@
 import { apiFetch } from "../api/client";
-import { reconcileStoredServing } from "./inferIngredientServing";
 import type { IngredientCatalogItem } from "./mealMacros";
 
 export type FoodSearchSource = "catalog" | "cofid" | "openfoodfacts";
@@ -51,27 +50,31 @@ export function formatFoodMacros(food: FoodSearchHit): string {
   return `${Math.round(food.kcalPer100g)} cal/100g · P ${food.proteinPer100g.toFixed(1)} · C ${food.carbsPer100g.toFixed(1)} · F ${food.fatPer100g.toFixed(1)}`;
 }
 
+/** Trust API serving fields — do not re-guess on the client. */
 export function enrichCatalogItem(
   base: Omit<IngredientCatalogItem, "trackMode" | "gramsPerItem" | "itemLabel"> & {
     trackMode?: "grams" | "items";
     gramsPerItem?: number | null;
     itemLabel?: string | null;
+    kcalPerItem?: number;
+    proteinPerItem?: number;
+    carbsPerItem?: number;
+    fatPerItem?: number;
   }
 ): IngredientCatalogItem {
-  const serving = reconcileStoredServing({
-    name: base.name,
-    trackMode: base.trackMode === "items" ? "items" : "grams",
-    gramsPerItem: base.gramsPerItem,
-    itemLabel: base.itemLabel,
-  });
-  if (serving.trackMode !== "items") {
-    return { ...base, trackMode: "grams", gramsPerItem: undefined, itemLabel: undefined };
+  if (base.trackMode === "items" && (base.gramsPerItem ?? 0) > 0) {
+    return {
+      ...base,
+      trackMode: "items",
+      gramsPerItem: Number(base.gramsPerItem),
+      itemLabel: base.itemLabel ?? "item",
+    };
   }
   return {
     ...base,
-    trackMode: "items",
-    gramsPerItem: serving.gramsPerItem,
-    itemLabel: serving.itemLabel,
+    trackMode: "grams",
+    gramsPerItem: undefined,
+    itemLabel: undefined,
   };
 }
 
@@ -86,6 +89,10 @@ export function hitToCatalogItem(hit: FoodSearchHit): IngredientCatalogItem {
     trackMode: hit.trackMode,
     gramsPerItem: hit.gramsPerItem,
     itemLabel: hit.itemLabel,
+    kcalPerItem: hit.kcalPerItem,
+    proteinPerItem: hit.proteinPerItem,
+    carbsPerItem: hit.carbsPerItem,
+    fatPerItem: hit.fatPerItem,
   });
 }
 
@@ -108,6 +115,10 @@ export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem 
         ? Number(row.gramsPerItem)
         : null,
     itemLabel: row.itemLabel != null ? String(row.itemLabel) : null,
+    kcalPerItem: row.kcalPerItem != null ? Number(row.kcalPerItem) : undefined,
+    proteinPerItem: row.proteinPerItem != null ? Number(row.proteinPerItem) : undefined,
+    carbsPerItem: row.carbsPerItem != null ? Number(row.carbsPerItem) : undefined,
+    fatPerItem: row.fatPerItem != null ? Number(row.fatPerItem) : undefined,
   });
 }
 

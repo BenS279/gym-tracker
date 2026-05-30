@@ -10,6 +10,10 @@ export interface IngredientCatalogItem {
   trackMode?: "grams" | "items";
   gramsPerItem?: number;
   itemLabel?: string;
+  kcalPerItem?: number;
+  proteinPerItem?: number;
+  carbsPerItem?: number;
+  fatPerItem?: number;
 }
 
 export interface MacroTotals {

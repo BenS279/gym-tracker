@@ -409,7 +409,7 @@ function defaultGramsForItemLabel(label: string): number {
   return 40;
 }
 
-function resolveAutoGramsPerItem(
+export function resolveAutoGramsPerItem(
   name: string,
   storedGrams: number | null,
   itemLabel?: string | null

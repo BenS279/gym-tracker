@@ -1,5 +1,5 @@
 import { query } from "../db.js";
-import { reconcileStoredServing } from "../lib/item-serving.js";
+import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import { normalizeSearchTokens } from "./open-food-facts.js";
 export interface UnifiedFoodSearchHit {
@@ -34,40 +34,25 @@ interface CatalogRow {
 }
 
 function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
-  const serving = reconcileStoredServing({
-    name: row.name,
-    trackMode: row.track_mode === "items" ? "items" : "grams",
-    gramsPerItem: row.grams_per_item != null ? Number(row.grams_per_item) : null,
-    itemLabel: row.item_label,
-  });
-  const trackMode = serving.trackMode;
-  const gramsPerItem = serving.gramsPerItem;
-  const itemLabel = serving.itemLabel;
-  const hit: UnifiedFoodSearchHit = {
+  const ing = ingredientFromCatalogRow(row);
+  return {
     source: "catalog",
-    id: row.id,
-    name: row.name,
+    id: ing.id,
+    name: ing.name,
     category: "Your foods",
-    kcalPer100g: Number(row.kcal_per_100g),
-    proteinPer100g: Number(row.protein_per_100g),
-    carbsPer100g: Number(row.carbs_per_100g),
-    fatPer100g: Number(row.fat_per_100g),
-    trackMode,
-    gramsPerItem,
-    itemLabel,
+    kcalPer100g: ing.kcalPer100g,
+    proteinPer100g: ing.proteinPer100g,
+    carbsPer100g: ing.carbsPer100g,
+    fatPer100g: ing.fatPer100g,
+    trackMode: ing.trackMode,
+    gramsPerItem: ing.gramsPerItem,
+    itemLabel: ing.itemLabel,
+    kcalPerItem: ing.kcalPerItem,
+    proteinPerItem: ing.proteinPerItem,
+    carbsPerItem: ing.carbsPerItem,
+    fatPerItem: ing.fatPerItem,
     matchScore: score,
   };
-  if (trackMode === "items" && gramsPerItem != null && gramsPerItem > 0) {
-    const factor = gramsPerItem / 100;
-    return {
-      ...hit,
-      kcalPerItem: Math.round(hit.kcalPer100g * factor * 10) / 10,
-      proteinPerItem: Math.round(hit.proteinPer100g * factor * 10) / 10,
-      carbsPerItem: Math.round(hit.carbsPer100g * factor * 10) / 10,
-      fatPerItem: Math.round(hit.fatPer100g * factor * 10) / 10,
-    };
-  }
-  return hit;
 }
 
 export async function searchIngredientCatalog(

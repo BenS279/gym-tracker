@@ -9,7 +9,8 @@ import {
   inferTrackModeFromName,
   resolveItemServingForSave,
 } from "../../lib/inferIngredientServing";
-import { formatMacrosPerItemLine, normalizeIngredient } from "../../lib/ingredientServings";
+import { apiIngredientToCatalogItem } from "../../lib/foodSearch";
+import { formatMacrosPerItemLine } from "../../lib/ingredientServings";
 import { Card } from "../Card";
 import { FormInput } from "../FormInput";
 import { MutedText } from "../MutedText";
@@ -28,6 +29,10 @@ interface Food {
   trackMode?: "grams" | "items";
   gramsPerItem?: number | null;
   itemLabel?: string | null;
+  kcalPerItem?: number;
+  proteinPerItem?: number;
+  carbsPerItem?: number;
+  fatPerItem?: number;
 }
 
 interface FoodDatabaseSectionProps {
@@ -351,8 +356,13 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
   const showForm = isEditing || addFormOpen;
   const load = useCallback(async () => {
     try {
-      const data = await apiFetch<{ ingredients: Food[] }>("/ingredients.php");
-      setFoods(Array.isArray(data.ingredients) ? data.ingredients : []);
+      const data = await apiFetch<{ ingredients: unknown[] }>("/ingredients.php");
+      const items = Array.isArray(data.ingredients) ? data.ingredients : [];
+      setFoods(
+        items
+          .map((row) => apiIngredientToCatalogItem(row))
+          .filter((row): row is Food => row != null)
+      );
       setHint("");
       setHintError(false);
     } catch (err) {
@@ -386,7 +396,6 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
     const category = dominantMacroCategory(food);
     setExpandedSections((prev) => ({ ...prev, [category]: true }));
     setAddFormOpen(false);
-    const serving = normalizeIngredient(food);
     setForm({
       editId: String(food.id),
       name: food.name || "",
@@ -394,7 +403,7 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
       protein: String(food.proteinPer100g ?? ""),
       carbs: String(food.carbsPer100g ?? ""),
       fat: String(food.fatPer100g ?? ""),
-      trackMode: serving.trackMode === "items" ? "items" : "grams",
+      trackMode: food.trackMode === "items" ? "items" : "grams",
       trackModeManual: true,
     });
     setHint("");
