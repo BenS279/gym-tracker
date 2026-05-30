@@ -2,8 +2,13 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { query } from "../db.js";
 import { createAuthToken } from "../lib/jwt.js";
-import { verifyPassword } from "../lib/password.js";
+import { hashPassword, verifyPassword } from "../lib/password.js";
 import { jsonError, parseJsonBody } from "../lib/http.js";
+import {
+  DEV_ADMIN_USERNAME,
+  normalizeUsername,
+  slugUserId,
+} from "../lib/user-account.js";
 import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
 
 interface UserRow {
@@ -51,6 +56,59 @@ authRoutes.post("/login", async (c) => {
         displayName: user.display_name,
       },
     });
+  } catch (err) {
+    if (err instanceof Error && err.name === "HTTPException") {
+      throw err;
+    }
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/users", authMiddleware, async (c) => {
+  const callerUsername = c.get("username");
+  if (callerUsername !== DEV_ADMIN_USERNAME) {
+    return c.json({ error: "Only the dev account can create users." }, 403);
+  }
+
+  try {
+    const body = await parseJsonBody(c);
+    const username = normalizeUsername(String(body.username ?? ""));
+    const password = String(body.password ?? "");
+    const displayName = String(body.displayName ?? username).trim() || username;
+
+    if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
+      jsonError(
+        400,
+        "Username must be 2–64 characters (letters, numbers, underscore, hyphen)."
+      );
+    }
+    if (password.length < 6) {
+      jsonError(400, "Password must be at least 6 characters.");
+    }
+
+    const id = slugUserId(username);
+    const passwordHash = hashPassword(password);
+
+    const existing = await query<{ id: string }>(
+      `SELECT id FROM users WHERE username = $1 OR id = $2 LIMIT 1`,
+      [username, id]
+    );
+    if (existing.rows[0]) {
+      return c.json({ error: "That username is already taken." }, 409);
+    }
+
+    await query(
+      `INSERT INTO users (id, username, display_name, password_hash)
+       VALUES ($1, $2, $3, $4)`,
+      [id, username, displayName, passwordHash]
+    );
+
+    return c.json(
+      {
+        user: { id, username, displayName },
+      },
+      201
+    );
   } catch (err) {
     if (err instanceof Error && err.name === "HTTPException") {
       throw err;

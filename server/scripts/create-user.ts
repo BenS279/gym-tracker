@@ -10,19 +10,16 @@
 import "dotenv/config";
 import pg from "pg";
 import { hashPassword } from "../src/lib/password.js";
+import { normalizeUsername, slugUserId } from "../src/lib/user-account.js";
 import { poolOptions } from "../src/pool-config.js";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgresql://gym:gym@127.0.0.1:5433/gym_tracker";
 
-function slugId(username: string): string {
-  return username.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 64);
-}
-
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const username = (process.env.ADMIN_USERNAME ?? args[0] ?? "").trim().toLowerCase();
+  const username = normalizeUsername(process.env.ADMIN_USERNAME ?? args[0] ?? "");
   const password = process.env.ADMIN_PASSWORD ?? args[1] ?? "";
   const displayName = (process.env.ADMIN_DISPLAY_NAME ?? args[2] ?? username).trim();
 
@@ -32,7 +29,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const id = slugId(username);
+  const id = slugUserId(username);
   const passwordHash = hashPassword(password);
 
   const pool = new pg.Pool(poolOptions(DATABASE_URL));
