@@ -24,6 +24,17 @@
       },
       "userInterfaceStyle": "dark"
     },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "name": "Gym Tracker",
+      "shortName": "Gym",
+      "themeColor": "#0b0f19",
+      "backgroundColor": "#0b0f19",
+      "display": "standalone",
+      "orientation": "portrait",
+      "favicon": "./assets/icon.png"
+    },
     "plugins": [
       "expo-router",
       "expo-asset",
