@@ -23,6 +23,33 @@ export default function Root({ children }: PropsWithChildren) {
         <link rel="manifest" href={`${prefix}/manifest.json`} />
         <link rel="apple-touch-icon" href={`${prefix}/favicon.ico`} />
         <ScrollViewStyleReset />
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `
+              html, body {
+                width: 100%;
+                height: 100%;
+                margin: 0;
+                padding: 0;
+                overflow: hidden;
+                background-color: #0b0f19;
+              }
+              body {
+                min-height: 100dvh;
+                min-height: -webkit-fill-available;
+              }
+              body > div,
+              #root {
+                display: flex;
+                flex-direction: column;
+                flex: 1;
+                width: 100%;
+                min-height: 100dvh;
+                min-height: -webkit-fill-available;
+              }
+            `,
+          }}
+        />
       </head>
       <body>{children}</body>
     </html>

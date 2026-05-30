@@ -14,6 +14,7 @@ import { useAuth } from "../src/theme/AuthContext";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
+import { SafeAreaView } from "react-native-safe-area-context";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -36,11 +37,15 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
+    <SafeAreaView
       style={[styles.screen, radialPageBackground(colors.bg, colors.gradientStart)]}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      edges={["top", "bottom", "left", "right"]}
     >
-      <View style={styles.inner}>
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <View style={styles.inner}>
         <View style={[styles.logoWrap, { backgroundColor: `${colors.accent}18` }]}>
           <Ionicons name="barbell" size={36} color={colors.accent} />
         </View>
@@ -93,13 +98,17 @@ export default function LoginScreen() {
             )}
           </Pressable>
         </View>
-      </View>
-    </KeyboardAvoidingView>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
+    flex: 1,
+  },
+  flex: {
     flex: 1,
   },
   inner: {

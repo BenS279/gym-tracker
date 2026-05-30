@@ -1,8 +1,9 @@
 import React from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { tabBarPaddingBottom } from "../lib/viewport";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -27,16 +28,19 @@ export function AppTabBar() {
   const router = useRouter();
   const segments = useSegments();
   const active = activeTabFromSegments(segments as string[]);
-  const bottomPad = Math.max(insets.bottom, 8);
+  const bottomInsetStyle: ViewStyle =
+    Platform.OS === "web"
+      ? ({ paddingBottom: tabBarPaddingBottom(insets.bottom) } as ViewStyle)
+      : { paddingBottom: Math.max(insets.bottom, 8) };
 
   return (
     <View
       style={[
         styles.bar,
         panelGradient(colors.panel, colors.panel2),
+        bottomInsetStyle,
         {
           borderTopColor: colors.border,
-          paddingBottom: bottomPad,
           shadowColor: colors.shadow,
         },
         Platform.OS === "web"

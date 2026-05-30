@@ -8,6 +8,7 @@ import { PRESETS } from "../src/theme/colors";
 import { AuthProvider, useAuth } from "../src/theme/AuthContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -95,14 +96,16 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <ThemeProvider>
-        <UnitsProvider>
-          <AuthGate>
-            <ThemedApp />
-          </AuthGate>
-        </UnitsProvider>
-      </ThemeProvider>
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <ThemeProvider>
+          <UnitsProvider>
+            <AuthGate>
+              <ThemedApp />
+            </AuthGate>
+          </UnitsProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

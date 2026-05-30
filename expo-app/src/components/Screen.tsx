@@ -60,6 +60,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: {
     flex: 1,
+    flexDirection: "column",
   },
   scroll: {
     flex: 1,
