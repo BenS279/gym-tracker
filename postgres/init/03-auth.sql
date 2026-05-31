@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
   last_login_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  CONSTRAINT chk_users_role CHECK (role IN ('user', 'admin')),
+  must_reset_password BOOLEAN NOT NULL DEFAULT FALSE,
+  CONSTRAINT chk_users_role CHECK (role IN ('user', 'admin', 'coach')),
   CONSTRAINT chk_users_status CHECK (status IN ('active', 'blocked', 'deleted'))
 );
 

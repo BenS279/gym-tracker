@@ -7,10 +7,11 @@ import { jsonError, parseJsonBody } from "../lib/http.js";
 import {
   normalizeUsername,
   slugUserId,
+  validatePassword,
   type UserRole,
   type UserStatus,
 } from "../lib/user-account.js";
-import { userAuthStateAllowsLogin } from "../lib/user-auth-state.js";
+import { fetchUserAuthState, userAuthStateAllowsLogin } from "../lib/user-auth-state.js";
 import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
 
@@ -22,6 +23,23 @@ interface UserRow {
   role: UserRole;
   status: UserStatus;
   deleted_at: Date | null;
+  must_reset_password: boolean;
+}
+
+function publicAuthUser(user: {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  must_reset_password: boolean;
+}) {
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.display_name,
+    role: user.role,
+    mustResetPassword: user.must_reset_password,
+  };
 }
 
 export const authRoutes = new Hono();
@@ -39,7 +57,7 @@ authRoutes.post("/login", async (c) => {
     }
 
     const res = await query<UserRow>(
-      `SELECT id, username, display_name, password_hash, role, status, deleted_at
+      `SELECT id, username, display_name, password_hash, role, status, deleted_at, must_reset_password
        FROM users WHERE username = $1 LIMIT 1`,
       [username]
     );
@@ -56,15 +74,8 @@ authRoutes.post("/login", async (c) => {
       return c.json({ error: "Invalid username or password." }, 401);
     }
 
-    const state = {
-      id: user.id,
-      username: user.username,
-      displayName: user.display_name,
-      role: user.role,
-      status: user.status,
-      deletedAt: user.deleted_at?.toISOString() ?? null,
-    };
-    if (!userAuthStateAllowsLogin(state)) {
+    const state = await fetchUserAuthState(user.id);
+    if (!state || !userAuthStateAllowsLogin(state)) {
       const message =
         user.status === "blocked"
           ? "This account is temporarily blocked."
@@ -82,13 +93,52 @@ authRoutes.post("/login", async (c) => {
 
     return c.json({
       token,
-      user: {
-        id: user.id,
-        username: user.username,
-        displayName: user.display_name,
-        role: user.role,
-      },
+      user: publicAuthUser(user),
+      mustResetPassword: user.must_reset_password,
     });
+  } catch (err) {
+    if (err instanceof Error && err.name === "HTTPException") {
+      throw err;
+    }
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/change-password", authMiddleware, async (c) => {
+  try {
+    const userId = getAuthUserId(c);
+    const body = await parseJsonBody(c);
+    const currentPassword = String(body.currentPassword ?? "");
+    const newPassword = String(body.newPassword ?? "");
+
+    try {
+      validatePassword(newPassword);
+    } catch (e) {
+      return c.json({ error: e instanceof Error ? e.message : "Invalid password." }, 400);
+    }
+
+    const res = await query<{ password_hash: string; must_reset_password: boolean }>(
+      `SELECT password_hash, must_reset_password FROM users WHERE id = $1 LIMIT 1`,
+      [userId]
+    );
+    const row = res.rows[0];
+    if (!row) {
+      return c.json({ error: "User not found." }, 404);
+    }
+
+    if (!row.must_reset_password) {
+      if (!currentPassword || !verifyPassword(currentPassword, row.password_hash)) {
+        return c.json({ error: "Current password is incorrect." }, 401);
+      }
+    }
+
+    const passwordHash = hashPassword(newPassword);
+    await query(
+      `UPDATE users SET password_hash = $2, must_reset_password = FALSE, updated_at = NOW() WHERE id = $1`,
+      [userId, passwordHash]
+    );
+
+    return c.json({ ok: true });
   } catch (err) {
     if (err instanceof Error && err.name === "HTTPException") {
       throw err;
@@ -115,8 +165,10 @@ authRoutes.post("/users", authMiddleware, async (c) => {
         "Username must be 2–64 characters (letters, numbers, underscore, hyphen)."
       );
     }
-    if (password.length < 6) {
-      jsonError(400, "Password must be at least 6 characters.");
+    try {
+      validatePassword(password);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
     }
 
     const id = slugUserId(username);
@@ -138,7 +190,7 @@ authRoutes.post("/users", authMiddleware, async (c) => {
 
     return c.json(
       {
-        user: { id, username, displayName, role: "user" },
+        user: { id, username, displayName, role: "user", mustResetPassword: false },
       },
       201
     );
@@ -158,8 +210,9 @@ authRoutes.get("/me", authMiddleware, async (c) => {
       username: string;
       display_name: string;
       role: UserRole;
+      must_reset_password: boolean;
     }>(
-      `SELECT id, username, display_name, role FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT id, username, display_name, role, must_reset_password FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     );
     const user = res.rows[0];
@@ -167,12 +220,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
       return c.json({ error: "User not found." }, 404);
     }
     return c.json({
-      user: {
-        id: user.id,
-        username: user.username,
-        displayName: user.display_name,
-        role: user.role,
-      },
+      user: publicAuthUser(user),
     });
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);

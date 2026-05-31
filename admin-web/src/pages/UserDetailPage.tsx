@@ -2,13 +2,16 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../api";
 
+type UserRole = "user" | "coach" | "admin";
+
 interface UserDetail {
   user: {
     id: string;
     username: string;
     displayName: string;
-    role: string;
+    role: UserRole;
     status: string;
+    mustResetPassword: boolean;
     createdAt: string;
     lastLoginAt: string | null;
     deletedAt: string | null;
@@ -28,6 +31,9 @@ export function UserDetailPage() {
   const [error, setError] = useState("");
   const [blockReason, setBlockReason] = useState("");
   const [hardConfirm, setHardConfirm] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [forceResetOnLogin, setForceResetOnLogin] = useState(false);
+  const [role, setRole] = useState<UserRole>("user");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -36,6 +42,7 @@ export function UserDetailPage() {
     try {
       const res = await apiFetch<UserDetail>(`/users/${id}`);
       setData(res);
+      setRole(res.user.role);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load user.");
     }
@@ -56,6 +63,57 @@ export function UserDetailPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Action failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!id) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/password`, {
+        method: "PATCH",
+        body: { password: newPassword, forceResetOnLogin },
+      });
+      setNewPassword("");
+      setForceResetOnLogin(false);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not set password.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveRole() {
+    if (!id || !data || role === data.user.role) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/role`, {
+        method: "PATCH",
+        body: { role },
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update role.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleMustReset(force: boolean) {
+    if (!id) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/must-reset-password`, {
+        method: "PATCH",
+        body: { mustResetPassword: force },
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update reset flag.");
     } finally {
       setBusy(false);
     }
@@ -124,7 +182,14 @@ export function UserDetailPage() {
       <div className="card">
         <h2>Account</h2>
         <p>
-          Status: <strong>{isDeleted ? "deleted" : u.status}</strong> · Role: {u.role}
+          Status: <strong>{isDeleted ? "deleted" : u.status}</strong> · Role:{" "}
+          <strong>{u.role}</strong>
+          {u.mustResetPassword ? (
+            <>
+              {" "}
+              · <span className="badge badge-blocked">must reset password</span>
+            </>
+          ) : null}
         </p>
         <p className="muted">Created {new Date(u.createdAt).toLocaleString()}</p>
         <p className="muted">
@@ -132,6 +197,76 @@ export function UserDetailPage() {
         </p>
         {u.blockedReason ? <p className="muted">Block reason: {u.blockedReason}</p> : null}
       </div>
+
+      {!isDeleted ? (
+        <div className="card">
+          <h2>Security</h2>
+          <div className="field">
+            <label>Account type</label>
+            <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
+              <option value="user">User</option>
+              <option value="coach">Coach</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy || role === u.role}
+            onClick={saveRole}
+          >
+            Save account type
+          </button>
+
+          <form onSubmit={setPassword} style={{ marginTop: "1rem" }}>
+            <div className="field">
+              <label>New password (min 6 characters)</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={6}
+                required
+              />
+            </div>
+            <label className="muted">
+              <input
+                type="checkbox"
+                checked={forceResetOnLogin}
+                onChange={(e) => setForceResetOnLogin(e.target.checked)}
+              />{" "}
+              Require password change on next sign-in
+            </label>
+            <div className="actions">
+              <button type="submit" className="btn" disabled={busy || newPassword.length < 6}>
+                Set password
+              </button>
+            </div>
+          </form>
+
+          <div className="actions" style={{ marginTop: "0.75rem" }}>
+            {u.mustResetPassword ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => toggleMustReset(false)}
+              >
+                Clear forced reset
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={() => toggleMustReset(true)}
+              >
+                Force password reset on next sign-in
+              </button>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       <div className="card">
         <h2>Usage</h2>
@@ -181,7 +316,11 @@ export function UserDetailPage() {
           </button>
         )}
 
-        <form className="card" style={{ marginTop: "1rem", borderColor: "var(--danger)" }} onSubmit={hardDelete}>
+        <form
+          className="card"
+          style={{ marginTop: "1rem", borderColor: "var(--danger)" }}
+          onSubmit={hardDelete}
+        >
           <h3 style={{ color: "var(--danger)" }}>Hard delete</h3>
           <p className="muted">
             Permanently removes this account and all user data. Cannot be undone.
@@ -190,7 +329,11 @@ export function UserDetailPage() {
             <label>Type username to confirm: {u.username}</label>
             <input value={hardConfirm} onChange={(e) => setHardConfirm(e.target.value)} required />
           </div>
-          <button type="submit" className="btn btn-danger" disabled={busy || hardConfirm !== u.username}>
+          <button
+            type="submit"
+            className="btn btn-danger"
+            disabled={busy || hardConfirm !== u.username}
+          >
             Hard delete forever
           </button>
         </form>

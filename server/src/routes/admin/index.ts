@@ -1,7 +1,10 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
-import { fetchUserAuthState, userAuthStateAllowsLogin } from "../../lib/user-auth-state.js";
+import {
+  fetchUserAuthState,
+  userAuthStateAllowsLogin,
+} from "../../lib/user-auth-state.js";
 import { createAuthToken } from "../../lib/jwt.js";
 import { jsonError, parseJsonBody } from "../../lib/http.js";
 import { verifyPassword } from "../../lib/password.js";
@@ -43,8 +46,9 @@ adminRoutes.post("/login", async (c) => {
       role: UserRole;
       status: UserStatus;
       deleted_at: Date | null;
+      must_reset_password: boolean;
     }>(
-      `SELECT id, username, display_name, password_hash, role, status, deleted_at
+      `SELECT id, username, display_name, password_hash, role, status, deleted_at, must_reset_password
        FROM users WHERE username = $1 LIMIT 1`,
       [username]
     );
@@ -64,15 +68,8 @@ adminRoutes.post("/login", async (c) => {
     if (user.role !== "admin") {
       return c.json({ error: "Admin access required." }, 403);
     }
-    const state = {
-      id: user.id,
-      username: user.username,
-      displayName: user.display_name,
-      role: user.role,
-      status: user.status,
-      deletedAt: user.deleted_at?.toISOString() ?? null,
-    };
-    if (!userAuthStateAllowsLogin(state)) {
+    const state = await fetchUserAuthState(user.id);
+    if (!state || !userAuthStateAllowsLogin(state)) {
       return c.json({ error: "This account is not available." }, 403);
     }
 

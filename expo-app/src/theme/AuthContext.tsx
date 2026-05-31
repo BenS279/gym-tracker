@@ -58,7 +58,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       body: { username, password },
     });
     await setStoredAuthToken(data.token);
-    setUser(data.user);
+    setUser({
+      ...data.user,
+      mustResetPassword: data.mustResetPassword ?? data.user.mustResetPassword ?? false,
+    });
     notifyAuthSessionChanged();
   }, []);
 

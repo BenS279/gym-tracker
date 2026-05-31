@@ -13,6 +13,7 @@ interface ActivityData {
     id: string;
     username: string;
     success: boolean;
+    ipAddress: string | null;
     createdAt: string;
   }>;
   recentAudit: Array<{
@@ -74,7 +75,8 @@ export function DashboardPage() {
             data.recentLogins.map((e) => (
               <li key={e.id}>
                 <strong>{e.username}</strong>{" "}
-                {e.success ? "signed in" : "failed"} ·{" "}
+                {e.success ? "signed in" : "failed"}
+                {e.ipAddress ? ` · ${e.ipAddress}` : ""} ·{" "}
                 {new Date(e.createdAt).toLocaleString()}
               </li>
             ))

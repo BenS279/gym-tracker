@@ -22,6 +22,7 @@ function ThemedApp() {
         }}
       >
         <Stack.Screen name="login" />
+        <Stack.Screen name="reset-password" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="check-in" />
         <Stack.Screen name="weekly-habits" />
@@ -51,9 +52,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (loading) return;
     const onLogin = segments[0] === "login";
     const onAdmin = segments[0] === "admin";
+    const onResetPassword = segments[0] === "reset-password";
     if (!user && !onLogin && !onAdmin) {
       router.replace("/login");
+    } else if (user?.mustResetPassword && !onResetPassword) {
+      router.replace("/reset-password");
     } else if (user && onLogin) {
+      router.replace(user.mustResetPassword ? "/reset-password" : "/(tabs)");
+    } else if (user && !user.mustResetPassword && onResetPassword) {
       router.replace("/(tabs)");
     }
   }, [user, loading, segments, router]);

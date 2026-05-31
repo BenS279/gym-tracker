@@ -46,6 +46,23 @@ export const authMiddleware = createMiddleware(async (c, next) => {
           : "This account is not available.";
       return c.json({ error: message }, 403);
     }
+
+    const path = c.req.path;
+    const allowedDuringPasswordReset =
+      path === "/change-password" ||
+      path === "/me" ||
+      path.endsWith("/auth/change-password") ||
+      path.endsWith("/auth/me");
+    if (state.mustResetPassword && !allowedDuringPasswordReset) {
+      return c.json(
+        {
+          error: "You must set a new password before continuing.",
+          code: "PASSWORD_RESET_REQUIRED",
+        },
+        403
+      );
+    }
+
     c.set("userId", state.id);
     c.set("username", state.username);
     c.set("displayName", state.displayName);

@@ -9,6 +9,7 @@ export interface UserAuthState {
   role: UserRole;
   status: UserStatus;
   deletedAt: string | null;
+  mustResetPassword: boolean;
 }
 
 interface UserAuthRow {
@@ -18,11 +19,12 @@ interface UserAuthRow {
   role: UserRole;
   status: UserStatus;
   deleted_at: Date | null;
+  must_reset_password: boolean;
 }
 
 export async function fetchUserAuthState(userId: string): Promise<UserAuthState | null> {
   const res = await query<UserAuthRow>(
-    `SELECT id, username, display_name, role, status, deleted_at
+    `SELECT id, username, display_name, role, status, deleted_at, must_reset_password
      FROM users WHERE id = $1 LIMIT 1`,
     [userId]
   );
@@ -35,6 +37,7 @@ export async function fetchUserAuthState(userId: string): Promise<UserAuthState 
     role: row.role,
     status: row.status,
     deletedAt: row.deleted_at ? row.deleted_at.toISOString() : null,
+    mustResetPassword: row.must_reset_password,
   };
 }
 

@@ -6,8 +6,9 @@ interface UserRow {
   id: string;
   username: string;
   displayName: string;
-  role: string;
+  role: "user" | "coach" | "admin";
   status: string;
+  mustResetPassword?: boolean;
   createdAt: string;
   lastLoginAt: string | null;
   deletedAt: string | null;
@@ -129,6 +130,7 @@ export function UsersPage() {
           <thead>
             <tr>
               <th>User</th>
+              <th>Type</th>
               <th>Status</th>
               <th>Last login</th>
               <th></th>
@@ -142,8 +144,15 @@ export function UsersPage() {
                   <br />
                   <span className="muted">@{u.username}</span>
                 </td>
+                <td>{u.role}</td>
                 <td>
                   <StatusBadge status={u.status} deletedAt={u.deletedAt} />
+                  {u.mustResetPassword ? (
+                    <>
+                      <br />
+                      <span className="badge badge-blocked">reset pwd</span>
+                    </>
+                  ) : null}
                 </td>
                 <td>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "—"}</td>
                 <td>
