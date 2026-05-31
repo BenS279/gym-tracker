@@ -4,7 +4,7 @@ import { query } from "../../db.js";
 import { ingredientFromCatalogRow } from "../../lib/catalog-ingredient.js";
 import { ingredientUsedInAnyMealPlan } from "../../lib/ingredient-usage.js";
 import { jsonError, parseJsonBody } from "../../lib/http.js";
-import { resolveServingAtSave } from "../../lib/serving-at-save.js";
+import { sanitizeFoodPayload } from "../../lib/food-payload.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { importFoodToCatalog } from "../../services/catalog-import.js";
@@ -25,49 +25,6 @@ interface IngredientRow {
 const SELECT_SQL = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
   carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
   track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"`;
-
-function macroValue(body: Record<string, unknown>, key: string): number {
-  if (body[key] == null || (typeof body[key] !== "number" && typeof body[key] !== "string")) {
-    jsonError(400, `Invalid ${key}. Must be a number >= 0.`);
-  }
-  const n = Number(body[key]);
-  if (!Number.isFinite(n) || n < 0) {
-    jsonError(400, `Invalid ${key}. Must be >= 0.`);
-  }
-  return n;
-}
-
-function sanitizeFoodPayload(body: Record<string, unknown>, requireId: boolean) {
-  const id = body.id != null ? Math.trunc(Number(body.id)) : 0;
-  if (requireId && id <= 0) {
-    jsonError(400, "Valid food id is required.");
-  }
-  const name = String(body.name ?? "").trim();
-  if (!name) {
-    jsonError(400, "Food name is required.");
-  }
-  const trackMode = body.trackMode === "items" ? "items" : "grams";
-  const rawGrams =
-    body.gramsPerItem != null && !Number.isNaN(Number(body.gramsPerItem))
-      ? Number(body.gramsPerItem)
-      : null;
-  const itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : null;
-  const serving = resolveServingAtSave({
-    name,
-    trackMode,
-    gramsPerItem: rawGrams != null && rawGrams > 0 ? rawGrams : null,
-    itemLabel,
-  });
-  return {
-    id,
-    name: name.slice(0, 120),
-    kcalPer100g: macroValue(body, "kcalPer100g"),
-    proteinPer100g: macroValue(body, "proteinPer100g"),
-    carbsPer100g: macroValue(body, "carbsPer100g"),
-    fatPer100g: macroValue(body, "fatPer100g"),
-    ...serving,
-  };
-}
 
 async function fetchIngredientById(id: number) {
   const res = await query<IngredientRow>(
@@ -105,8 +62,7 @@ adminIngredientsRoutes.get("/search", async (c) => {
     if (q.length < 2) {
       return c.json({ results: [], stage: "none" as const });
     }
-    const extended = c.req.query("extended") === "1";
-    return c.json(await searchUnifiedFoods(q, { extended }));
+    return c.json(await searchUnifiedFoods(q));
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);
   }

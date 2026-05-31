@@ -3,9 +3,13 @@ import { dbErrorMessage } from "../config.js";
 import { getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
-import { resolveServingAtSave } from "../lib/serving-at-save.js";
+import { sanitizeFoodPayload } from "../lib/food-payload.js";
 import { jsonError, parseJsonBody } from "../lib/http.js";
 import { importFoodToCatalog } from "../services/catalog-import.js";
+import {
+  isUniqueViolation as submissionUniqueViolation,
+  submitIngredientForApproval,
+} from "../services/ingredient-submissions.js";
 import { searchUnifiedFoods } from "../services/unified-food-search.js";
 import { mealPlanUsesIngredient } from "../lib/meal-plan-content.js";
 
@@ -27,55 +31,6 @@ const SELECT_SQL = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per
 
 function normalizeIngredientRow(row: IngredientRow) {
   return ingredientFromCatalogRow(row);
-}
-
-function macroValue(body: Record<string, unknown>, key: string): number {
-  if (body[key] == null || (typeof body[key] !== "number" && typeof body[key] !== "string")) {
-    jsonError(400, `Invalid ${key}. Must be a number >= 0.`);
-  }
-  const n = Number(body[key]);
-  if (!Number.isFinite(n) || n < 0) {
-    jsonError(400, `Invalid ${key}. Must be >= 0.`);
-  }
-  return n;
-}
-
-function mapServingFields(body: Record<string, unknown>) {
-  const name = String(body.name ?? "").trim();
-  const trackMode = body.trackMode === "items" ? "items" : "grams";
-  const rawGrams =
-    body.gramsPerItem != null && !Number.isNaN(Number(body.gramsPerItem))
-      ? Number(body.gramsPerItem)
-      : null;
-  const itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : null;
-
-  return resolveServingAtSave({
-    name,
-    trackMode,
-    gramsPerItem: rawGrams != null && rawGrams > 0 ? rawGrams : null,
-    itemLabel,
-  });
-}
-
-function sanitizeFoodPayload(body: Record<string, unknown>, requireId: boolean) {
-  const id = body.id != null ? Math.trunc(Number(body.id)) : 0;
-  if (requireId && id <= 0) {
-    jsonError(400, "Valid food id is required.");
-  }
-  const name = String(body.name ?? "").trim();
-  if (!name) {
-    jsonError(400, "Food name is required.");
-  }
-  const serving = mapServingFields(body);
-  return {
-    id,
-    name: name.slice(0, 120),
-    kcalPer100g: macroValue(body, "kcalPer100g"),
-    proteinPer100g: macroValue(body, "proteinPer100g"),
-    carbsPer100g: macroValue(body, "carbsPer100g"),
-    fatPer100g: macroValue(body, "fatPer100g"),
-    ...serving,
-  };
 }
 
 async function fetchIngredients() {
@@ -116,6 +71,28 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 export const ingredientsRoutes = new Hono();
+
+ingredientsRoutes.post("/submit", async (c) => {
+  try {
+    const body = await parseJsonBody(c);
+    const submission = await submitIngredientForApproval(getAuthUserId(c), body);
+    return c.json({ submission, message: "Food submitted for approval." }, 201);
+  } catch (err) {
+    if (err instanceof Error && err.name === "HTTPException") {
+      throw err;
+    }
+    if (submissionUniqueViolation(err)) {
+      return c.json({ error: "A submission with this name already exists." }, 409);
+    }
+    return c.json(
+      {
+        error: err instanceof Error ? err.message : "Could not submit food.",
+        detail: dbErrorMessage(err),
+      },
+      400
+    );
+  }
+});
 
 ingredientsRoutes.use("/import", requireAdminRoleMiddleware);
 ingredientsRoutes.use("/", async (c, next) => {
@@ -233,11 +210,7 @@ ingredientsRoutes.get("/search", async (c) => {
     if (q.length < 2) {
       return c.json({ results: [], stage: "none" as const });
     }
-    const extended =
-      c.req.query("extended") === "1" ||
-      c.req.query("online") === "1" ||
-      c.req.query("extended") === "true";
-    return c.json(await searchUnifiedFoods(q, { extended }));
+    return c.json(await searchUnifiedFoods(q));
   } catch (err) {
     return c.json(
       { error: "Could not search foods.", detail: dbErrorMessage(err) },

@@ -49,10 +49,10 @@ export function IngredientSearchField({
       <View style={styles.wrapPending}>
         <FoodSearchPanel
           compact
-          variant="meal"
           autoFocus={autoFocus}
+          allowManualSubmit
           title="Search ingredient"
-          subtitle="Type at least 2 characters, then tap a result to add it."
+          subtitle="Search the food database, or add a food manually if it is missing."
           onSelect={handleSelect}
         />
       </View>
@@ -79,7 +79,7 @@ export function IngredientSearchField({
       {open ? (
         <FoodSearchPanel
           compact
-          variant="meal"
+          allowManualSubmit
           title="Find ingredient"
           onSelect={handleSelect}
         />

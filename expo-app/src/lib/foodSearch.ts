@@ -1,12 +1,11 @@
 import { apiFetch } from "../api/client";
 import type { IngredientCatalogItem } from "./mealMacros";
 
-export type FoodSearchSource = "catalog" | "cofid" | "openfoodfacts";
+export type FoodSearchSource = "catalog";
 
 export interface FoodSearchHit {
   source: FoodSearchSource;
-  id?: number;
-  foodCode?: string;
+  id: number;
   name: string;
   category: string;
   kcalPer100g: number;
@@ -27,14 +26,8 @@ export function isCatalogHit(hit: FoodSearchHit): hit is FoodSearchHit & { id: n
   return hit.source === "catalog" && Number(hit.id) > 0;
 }
 
-export function needsImport(hit: FoodSearchHit): hit is FoodSearchHit & { foodCode: string } {
-  return hit.source !== "catalog" && Boolean(hit.foodCode);
-}
-
-export function sourceLabel(source: FoodSearchSource): string {
-  if (source === "catalog") return "Your foods";
-  if (source === "cofid") return "CoFID";
-  return "Open Food Facts";
+export function sourceLabel(): string {
+  return "Food database";
 }
 
 export function isItemFood(food: FoodSearchHit): boolean {
@@ -50,7 +43,6 @@ export function formatFoodMacros(food: FoodSearchHit): string {
   return `${Math.round(food.kcalPer100g)} cal/100g · P ${food.proteinPer100g.toFixed(1)} · C ${food.carbsPer100g.toFixed(1)} · F ${food.fatPer100g.toFixed(1)}`;
 }
 
-/** Trust API serving fields — do not re-guess on the client. */
 export function enrichCatalogItem(
   base: Omit<IngredientCatalogItem, "trackMode" | "gramsPerItem" | "itemLabel"> & {
     trackMode?: "grams" | "items";
@@ -123,25 +115,23 @@ export function apiIngredientToCatalogItem(raw: unknown): IngredientCatalogItem 
 }
 
 export function hitKey(hit: FoodSearchHit): string {
-  if (isCatalogHit(hit)) return `c-${hit.id}`;
-  return hit.foodCode ?? hit.name;
+  return `c-${hit.id}`;
 }
 
 export interface FoodSearchApiResponse {
   results: FoodSearchHit[];
-  offSkipped?: boolean;
   resultCount?: number;
+}
+
+export interface FoodSubmissionResponse {
+  submission: { id: number; name: string; status: string };
+  message?: string;
 }
 
 let searchAbort: AbortController | null = null;
 
-/**
- * One request: your catalog first (ranked on server), then CoFID + Open Food Facts.
- */
-export async function searchFoods(
-  q: string,
-  extended: boolean
-): Promise<FoodSearchApiResponse> {
+/** Search only foods in your app's database. */
+export async function searchFoods(q: string): Promise<FoodSearchApiResponse> {
   const trimmed = q.trim();
   if (trimmed.length < 2) {
     return { results: [], resultCount: 0 };
@@ -151,33 +141,42 @@ export async function searchFoods(
   searchAbort = new AbortController();
 
   const enc = encodeURIComponent(trimmed);
-  const url = extended
-    ? `/ingredients.php/search?q=${enc}&extended=1`
-    : `/ingredients.php/search?q=${enc}`;
-
-  const data = await apiFetch<FoodSearchApiResponse>(url, {
-    signal: searchAbort.signal,
-  });
+  const data = await apiFetch<FoodSearchApiResponse>(
+    `/ingredients.php/search?q=${enc}`,
+    { signal: searchAbort.signal }
+  );
 
   const results = Array.isArray(data.results) ? data.results : [];
-  return {
-    results,
-    offSkipped: data.offSkipped,
-    resultCount: results.length,
-  };
+  return { results, resultCount: results.length };
 }
 
-/** @deprecated Use searchFoods — kept for compatibility */
+export async function submitFoodForApproval(body: {
+  name: string;
+  kcalPer100g: number;
+  proteinPer100g: number;
+  carbsPer100g: number;
+  fatPer100g: number;
+  trackMode: "grams" | "items";
+  gramsPerItem?: number | null;
+  itemLabel?: string | null;
+}): Promise<FoodSubmissionResponse> {
+  return apiFetch<FoodSubmissionResponse>("/ingredients.php/submit", {
+    method: "POST",
+    body,
+  });
+}
+
+/** @deprecated Use searchFoods */
 export async function searchFoodsProgressive(
   q: string,
-  extended: boolean,
+  _extended?: boolean,
   callbacks?: {
     onLocalResults?: (results: FoodSearchHit[]) => void;
-    onExtendedResults?: (results: FoodSearchHit[], offSkipped?: boolean) => void;
+    onExtendedResults?: (results: FoodSearchHit[]) => void;
   }
 ): Promise<FoodSearchApiResponse> {
-  const data = await searchFoods(q, extended);
+  const data = await searchFoods(q);
   callbacks?.onLocalResults?.(data.results);
-  callbacks?.onExtendedResults?.(data.results, data.offSkipped);
+  callbacks?.onExtendedResults?.(data.results);
   return data;
 }

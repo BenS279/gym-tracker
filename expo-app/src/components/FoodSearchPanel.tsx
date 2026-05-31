@@ -8,19 +8,16 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { apiFetch } from "../api/client";
 import {
-  apiIngredientToCatalogItem,
   formatFoodMacros,
   hitKey,
   hitToCatalogItem,
   isCatalogHit,
-  needsImport,
   searchFoods,
-  sourceLabel,
   type FoodSearchHit,
 } from "../lib/foodSearch";
 import type { IngredientCatalogItem } from "../lib/mealMacros";
+import { ManualFoodSubmitForm } from "./ManualFoodSubmitForm";
 import { MutedText } from "./MutedText";
 import { useColors } from "../theme/ThemeContext";
 
@@ -31,32 +28,26 @@ interface FoodSearchPanelProps {
   subtitle?: string;
   compact?: boolean;
   autoFocus?: boolean;
-  /** Meal picker: your foods + CoFID + Open Food Facts. Database screen: your foods only. */
-  variant?: "meal" | "database";
+  /** Show manual submit when adding to meals */
+  allowManualSubmit?: boolean;
 }
 
 export function FoodSearchPanel({
   onSelect,
   onEditFood,
   title = "Search foods",
-  subtitle,
+  subtitle = "Search your food database. Can't find something? Submit it for admin approval.",
   compact = false,
   autoFocus = false,
-  variant = "database",
+  allowManualSubmit = Boolean(onSelect),
 }: FoodSearchPanelProps) {
   const colors = useColors();
-  const extended = variant === "meal";
-  const defaultSubtitle = extended
-    ? "Type a food name — your database appears first, then all matching branded and generic foods."
-    : "Searches your food database. Add new foods with + Add.";
-
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FoodSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
-  const [importingKey, setImportingKey] = useState<string | null>(null);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
-  const [resultCount, setResultCount] = useState(0);
+  const [showManual, setShowManual] = useState(false);
   const requestGen = useRef(0);
 
   const isActiveSearch = query.trim().length >= 2;
@@ -69,7 +60,6 @@ export function FoodSearchPanel({
       setHint("");
       setHintError(false);
       setLoading(false);
-      setResultCount(0);
       return;
     }
 
@@ -79,34 +69,21 @@ export function FoodSearchPanel({
 
     const timer = setTimeout(async () => {
       try {
-        const data = await searchFoods(q, extended);
+        const data = await searchFoods(q);
         if (gen !== requestGen.current) return;
 
         setResults(data.results);
-        setResultCount(data.resultCount ?? data.results.length);
         setHintError(false);
 
         if (data.results.length === 0) {
-          setHint(
-            extended
-              ? "No matches yet. Try fewer words (e.g. \"kellogg squares\") or add the food manually."
-              : "No matches in your database. Add the food with + Add."
-          );
-        } else if (data.offSkipped && extended) {
-          setHint(
-            `${data.results.length} results — branded search timed out; showing local matches.`
-          );
+          setHint("No matches in the food database.");
         } else {
-          setHint(
-            extended
-              ? `${data.results.length} result${data.results.length === 1 ? "" : "s"} — best matches first`
-              : `${data.results.length} in your database`
-          );
+          setHint(`${data.results.length} result${data.results.length === 1 ? "" : "s"} — best matches first`);
         }
       } catch (err) {
         if (gen !== requestGen.current) return;
         if (err instanceof Error && err.name === "AbortError") return;
-        setResults((prev) => (prev.length > 0 ? prev : []));
+        setResults([]);
         setHint(err instanceof Error ? err.message : "Could not search foods.");
         setHintError(true);
       } finally {
@@ -117,43 +94,15 @@ export function FoodSearchPanel({
     }, 280);
 
     return () => clearTimeout(timer);
-  }, [query, extended]);
+  }, [query]);
 
   const pickIngredient = useCallback(
-    async (hit: FoodSearchHit) => {
-      if (!onSelect) return;
-
-      if (isCatalogHit(hit)) {
-        onSelect(hitToCatalogItem(hit));
-        setQuery("");
-        setResults([]);
-        return;
-      }
-
-      if (!needsImport(hit)) return;
-
-      const key = hitKey(hit);
-      setImportingKey(key);
-      try {
-        const data = await apiFetch<{ ingredient?: unknown }>("/ingredients.php/import", {
-          method: "POST",
-          body: { foodCode: hit.foodCode },
-        });
-        const ingredient = apiIngredientToCatalogItem(data.ingredient);
-        if (ingredient) {
-          onSelect(ingredient);
-          setQuery("");
-          setResults([]);
-        } else {
-          setHint("Could not load the food after import.");
-          setHintError(true);
-        }
-      } catch (err) {
-        setHint(err instanceof Error ? err.message : "Could not add food.");
-        setHintError(true);
-      } finally {
-        setImportingKey(null);
-      }
+    (hit: FoodSearchHit) => {
+      if (!onSelect || !isCatalogHit(hit)) return;
+      onSelect(hitToCatalogItem(hit));
+      setQuery("");
+      setResults([]);
+      setShowManual(false);
     },
     [onSelect]
   );
@@ -165,7 +114,7 @@ export function FoodSearchPanel({
         return;
       }
       if (selectMode && onSelect) {
-        void pickIngredient(hit);
+        pickIngredient(hit);
       }
     },
     [onEditFood, onSelect, pickIngredient, selectMode]
@@ -180,12 +129,15 @@ export function FoodSearchPanel({
       ]}
     >
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-      <MutedText style={styles.subtitle}>{subtitle ?? defaultSubtitle}</MutedText>
+      <MutedText style={styles.subtitle}>{subtitle}</MutedText>
 
       <TextInput
         value={query}
-        onChangeText={setQuery}
-        placeholder={extended ? "e.g. kellogg squares, chicken breast" : "e.g. chicken breast, oats"}
+        onChangeText={(q) => {
+          setQuery(q);
+          setShowManual(false);
+        }}
+        placeholder="e.g. skimmed milk, chicken breast"
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -199,7 +151,7 @@ export function FoodSearchPanel({
       {loading ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={colors.accent} />
-          <MutedText>{results.length > 0 ? "Updating results…" : "Searching…"}</MutedText>
+          <MutedText>{results.length > 0 ? "Updating…" : "Searching…"}</MutedText>
         </View>
       ) : null}
 
@@ -211,55 +163,78 @@ export function FoodSearchPanel({
           ]}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator
         >
-          {results.map((food) => {
-            const key = hitKey(food);
-            const busy = importingKey === key;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => handlePress(food)}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.resultRow,
-                  { borderBottomColor: colors.border },
-                  pressed && { backgroundColor: colors.ghostBg },
-                ]}
-              >
-                <View style={styles.resultMain}>
-                  <Text style={[styles.resultName, { color: colors.text }]} numberOfLines={2}>
-                    {food.name}
-                  </Text>
-                  <Text style={[styles.resultMeta, { color: colors.muted }]} numberOfLines={1}>
-                    {formatFoodMacros(food)}
-                  </Text>
-                </View>
-                <View style={styles.resultAside}>
-                  <View style={[styles.badge, { borderColor: colors.border }]}>
-                    <Text style={[styles.badgeText, { color: colors.muted }]}>
-                      {sourceLabel(food.source)}
-                    </Text>
-                  </View>
-                  {busy ? (
-                    <ActivityIndicator size="small" color={colors.accent} />
-                  ) : isCatalogHit(food) && onEditFood ? (
-                    <Text style={[styles.useText, { color: colors.accent }]}>Edit</Text>
-                  ) : selectMode ? (
-                    <Text style={[styles.useText, { color: colors.accent }]}>
-                      {needsImport(food) ? "Add" : "Use"}
-                    </Text>
-                  ) : (
-                    <Text style={[styles.useText, { color: colors.accent }]}>Edit</Text>
-                  )}
-                </View>
-              </Pressable>
-            );
-          })}
+          {results.map((food) => (
+            <Pressable
+              key={hitKey(food)}
+              onPress={() => handlePress(food)}
+              style={({ pressed }) => [
+                styles.resultRow,
+                { borderBottomColor: colors.border },
+                pressed && { backgroundColor: colors.ghostBg },
+              ]}
+            >
+              <View style={styles.resultMain}>
+                <Text style={[styles.resultName, { color: colors.text }]} numberOfLines={2}>
+                  {food.name}
+                </Text>
+                <Text style={[styles.resultMeta, { color: colors.muted }]} numberOfLines={1}>
+                  {formatFoodMacros(food)}
+                </Text>
+              </View>
+              {selectMode ? (
+                <Text style={[styles.useText, { color: colors.accent }]}>Use</Text>
+              ) : onEditFood ? (
+                <Text style={[styles.useText, { color: colors.accent }]}>Edit</Text>
+              ) : null}
+            </Pressable>
+          ))}
         </ScrollView>
       ) : null}
 
       {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}
+
+      {allowManualSubmit && isActiveSearch && results.length === 0 && !loading ? (
+        showManual ? (
+          <ManualFoodSubmitForm
+            initialName={query.trim()}
+            compact
+            onCancel={() => setShowManual(false)}
+            onSubmitted={(msg) => {
+              setHint(msg);
+              setHintError(false);
+              setShowManual(false);
+            }}
+          />
+        ) : (
+          <Pressable onPress={() => setShowManual(true)} style={styles.manualLink}>
+            <Text style={[styles.manualLinkText, { color: colors.accent }]}>
+              Can't find "{query.trim()}"? Add it manually
+            </Text>
+          </Pressable>
+        )
+      ) : null}
+
+      {allowManualSubmit && !isActiveSearch ? (
+        <Pressable onPress={() => setShowManual((v) => !v)} style={styles.manualLink}>
+          <Text style={[styles.manualLinkText, { color: colors.accent }]}>
+            {showManual ? "Hide manual add form" : "Add a new food manually"}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {allowManualSubmit && showManual && (!isActiveSearch || results.length > 0) ? (
+        <ManualFoodSubmitForm
+          initialName={query.trim()}
+          compact
+          onCancel={() => setShowManual(false)}
+          onSubmitted={(msg) => {
+            setHint(msg);
+            setHintError(false);
+            setShowManual(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -299,13 +274,7 @@ const styles = StyleSheet.create({
   resultMain: { flex: 1, gap: 2, minWidth: 0 },
   resultName: { fontSize: 13, fontWeight: "600", lineHeight: 17 },
   resultMeta: { fontSize: 11, lineHeight: 14 },
-  resultAside: { alignItems: "flex-end", gap: 4, flexShrink: 0 },
-  badge: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 1,
-  },
-  badgeText: { fontSize: 9, fontWeight: "700" },
   useText: { fontSize: 12, fontWeight: "700" },
+  manualLink: { paddingVertical: 6 },
+  manualLinkText: { fontSize: 13, fontWeight: "700" },
 });

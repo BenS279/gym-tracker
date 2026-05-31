@@ -9,17 +9,16 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { apiFetch } from "../api/client";
 import {
-  apiIngredientToCatalogItem,
   hitKey,
   hitToCatalogItem,
   isCatalogHit,
-  needsImport,
-  searchFoodsProgressive,
+  searchFoods,
   type FoodSearchHit,
 } from "../lib/foodSearch";
 import type { IngredientCatalogItem } from "../lib/mealMacros";
+import { ManualFoodSubmitForm } from "./ManualFoodSubmitForm";
+import { MutedText } from "./MutedText";
 import { useColors } from "../theme/ThemeContext";
 
 interface InlineIngredientFieldProps {
@@ -43,8 +42,8 @@ export function InlineIngredientField({
   const [query, setQuery] = useState(ingredientName);
   const [results, setResults] = useState<FoodSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [importingKey, setImportingKey] = useState<string | null>(null);
+  const [showManual, setShowManual] = useState(false);
+  const [hint, setHint] = useState("");
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -55,6 +54,8 @@ export function InlineIngredientField({
     if (!active) {
       setResults([]);
       setLoading(false);
+      setShowManual(false);
+      setHint("");
       return;
     }
 
@@ -62,7 +63,6 @@ export function InlineIngredientField({
     if (q.length < 2) {
       setResults([]);
       setLoading(false);
-      setLoadingMore(false);
       return;
     }
 
@@ -70,27 +70,14 @@ export function InlineIngredientField({
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await searchFoodsProgressive(q, true, {
-          onLocalResults: (localHits) => {
-            if (id !== requestId.current) return;
-            setResults(localHits);
-            setLoading(false);
-            setLoadingMore(true);
-          },
-          onExtendedResults: (merged) => {
-            if (id !== requestId.current) return;
-            setResults(merged);
-          },
-        });
+        const data = await searchFoods(q);
         if (id !== requestId.current) return;
         setResults(data.results);
+        setHint(data.results.length === 0 ? "Not in database yet." : "");
       } catch {
         if (id === requestId.current) setResults([]);
       } finally {
-        if (id === requestId.current) {
-          setLoading(false);
-          setLoadingMore(false);
-        }
+        if (id === requestId.current) setLoading(false);
       }
     }, 200);
 
@@ -98,29 +85,10 @@ export function InlineIngredientField({
   }, [active, query]);
 
   const pickHit = useCallback(
-    async (hit: FoodSearchHit) => {
-      if (isCatalogHit(hit)) {
-        onSelect(hitToCatalogItem(hit));
-        onClose();
-        return;
-      }
-      if (!needsImport(hit)) return;
-
-      const key = hitKey(hit);
-      setImportingKey(key);
-      try {
-        const data = await apiFetch<{ ingredient?: unknown }>("/ingredients.php/import", {
-          method: "POST",
-          body: { foodCode: hit.foodCode },
-        });
-        const ingredient = apiIngredientToCatalogItem(data.ingredient);
-        if (ingredient) {
-          onSelect(ingredient);
-          onClose();
-        }
-      } finally {
-        setImportingKey(null);
-      }
+    (hit: FoodSearchHit) => {
+      if (!isCatalogHit(hit)) return;
+      onSelect(hitToCatalogItem(hit));
+      onClose();
     },
     [onClose, onSelect]
   );
@@ -151,13 +119,19 @@ export function InlineIngredientField({
     );
   }
 
+  const q = query.trim();
+  const canSearch = q.length >= 2;
+
   return (
     <View style={styles.editor}>
       <TextInput
         value={query}
-        onChangeText={setQuery}
+        onChangeText={(t) => {
+          setQuery(t);
+          setShowManual(false);
+        }}
         autoFocus
-        placeholder="Type to search…"
+        placeholder="Search food database…"
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -171,37 +145,48 @@ export function InlineIngredientField({
           },
         ]}
       />
-      {loading || loadingMore ? (
-        <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} />
-      ) : null}
+      {loading ? <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} /> : null}
+      {hint && !loading ? <MutedText>{hint}</MutedText> : null}
       {results.length > 0 ? (
         <ScrollView
           style={[styles.results, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
           nestedScrollEnabled
           keyboardShouldPersistTaps="handled"
         >
-          {results.slice(0, 6).map((hit) => {
-            const key = hitKey(hit);
-            const busy = importingKey === key;
-            return (
-              <Pressable
-                key={key}
-                onPress={() => void pickHit(hit)}
-                disabled={busy}
-                style={({ pressed }) => [
-                  styles.resultRow,
-                  { borderBottomColor: colors.border },
-                  pressed && { backgroundColor: colors.ghostBg },
-                ]}
-              >
-                <Text style={[styles.resultName, { color: colors.text }]} numberOfLines={1}>
-                  {hit.name}
-                </Text>
-                {busy ? <ActivityIndicator size="small" color={colors.accent} /> : null}
-              </Pressable>
-            );
-          })}
+          {results.slice(0, 8).map((hit) => (
+            <Pressable
+              key={hitKey(hit)}
+              onPress={() => pickHit(hit)}
+              style={({ pressed }) => [
+                styles.resultRow,
+                { borderBottomColor: colors.border },
+                pressed && { backgroundColor: colors.ghostBg },
+              ]}
+            >
+              <Text style={[styles.resultName, { color: colors.text }]} numberOfLines={1}>
+                {hit.name}
+              </Text>
+            </Pressable>
+          ))}
         </ScrollView>
+      ) : null}
+
+      {canSearch && !loading && results.length === 0 && !showManual ? (
+        <Pressable onPress={() => setShowManual(true)}>
+          <Text style={[styles.manualBtn, { color: colors.accent }]}>Add "{q}" manually</Text>
+        </Pressable>
+      ) : null}
+
+      {showManual ? (
+        <ManualFoodSubmitForm
+          initialName={q}
+          compact
+          onCancel={() => setShowManual(false)}
+          onSubmitted={(msg) => {
+            setHint(msg);
+            setShowManual(false);
+          }}
+        />
       ) : null}
     </View>
   );
@@ -222,7 +207,7 @@ const styles = StyleSheet.create({
   },
   nameText: { flex: 1, fontWeight: "500" },
   editIcon: { flexShrink: 0, opacity: 0.95 },
-  editor: { flex: 1, minWidth: 0, gap: 4, zIndex: 2 },
+  editor: { flex: 1, minWidth: 0, gap: 6, zIndex: 2 },
   input: {
     borderWidth: 1,
     borderRadius: 8,
@@ -232,18 +217,15 @@ const styles = StyleSheet.create({
   },
   spinner: { alignSelf: "flex-start" },
   results: {
-    maxHeight: 120,
+    maxHeight: 140,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 8,
   },
   resultRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
     paddingHorizontal: 8,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 6,
   },
-  resultName: { flex: 1, fontSize: 13, fontWeight: "600" },
+  resultName: { fontSize: 13, fontWeight: "600" },
+  manualBtn: { fontSize: 12, fontWeight: "700" },
 });

@@ -13,6 +13,7 @@ import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js"
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
 import { adminActivityRoutes } from "./activity.js";
+import { adminIngredientSubmissionsRoutes } from "./ingredient-submissions.js";
 import { adminIngredientsRoutes } from "./ingredients.js";
 import { adminUsersRoutes } from "./users.js";
 
@@ -136,5 +137,6 @@ const protectedAdmin = new Hono();
 protectedAdmin.use("*", adminAuthMiddleware);
 protectedAdmin.route("/users", adminUsersRoutes);
 protectedAdmin.route("/ingredients", adminIngredientsRoutes);
+protectedAdmin.route("/ingredient-submissions", adminIngredientSubmissionsRoutes);
 protectedAdmin.route("/activity", adminActivityRoutes);
 adminRoutes.route("/", protectedAdmin);

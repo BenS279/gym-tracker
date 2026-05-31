@@ -10,11 +10,11 @@ interface UkFoodRegisterPanelProps {
 export function UkFoodRegisterPanel({ onEditFood, onImported }: UkFoodRegisterPanelProps) {
   return (
     <FoodSearchPanel
-      variant="meal"
       onSelect={onImported}
       onEditFood={onEditFood}
       title="Search foods"
-      subtitle="Your foods first, then CoFID and Open Food Facts. Tap Add to import a branded product."
+      subtitle="Search the food database. Submit a new food if you cannot find it."
+      allowManualSubmit
     />
   );
 }
