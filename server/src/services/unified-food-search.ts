@@ -90,13 +90,6 @@ const MAX_RESULTS = 12;
 
 const OFF_TIMEOUT_MS = 5_000;
 
-const CATALOG_STRONG_COUNT = 3;
-
-const CATALOG_STRONG_SCORE = 200;
-
-const MERGED_STRONG_SCORE = 400;
-
-
 
 function nameKey(name: string): string {
 
@@ -342,18 +335,6 @@ function detectStage(hits: UnifiedFoodSearchHit[]): UnifiedFoodSearchResponse["s
 
 
 
-function isCatalogStrongEnough(catalog: CatalogHit[]): boolean {
-
-  if (catalog.length >= CATALOG_STRONG_COUNT) return true;
-
-  const top = catalog[0]?.matchScore ?? 0;
-
-  return catalog.length >= 1 && top >= CATALOG_STRONG_SCORE;
-
-}
-
-
-
 function registerHitsFromRows(
 
   catalog: CatalogHit[],
@@ -432,16 +413,6 @@ export async function searchUnifiedFoods(
 
 
 
-  if (isCatalogStrongEnough(catalog)) {
-
-    const results = mergeAndRank(catalog, [], []);
-
-    return { results, stage: "catalog", offSkipped: false };
-
-  }
-
-
-
   const registerRows = await searchLocalFoodRegister(q, 8).catch(
 
     () => [] as FoodRegisterSearchResult[]
@@ -452,27 +423,13 @@ export async function searchUnifiedFoods(
 
 
 
-  const mergedLocal = mergeAndRank(catalog, register, []);
-
-  const topScore = mergedLocal[0]?.matchScore ?? 0;
-
-  const needOff = mergedLocal.length < MAX_RESULTS && topScore < MERGED_STRONG_SCORE;
-
-
-
   let off: RegisterFoodSearchHit[] = [];
 
   let offSkipped = false;
 
+  off = await searchOffWithTimeout(q, 10);
 
-
-  if (needOff) {
-
-    off = await searchOffWithTimeout(q, 5);
-
-    offSkipped = off.length === 0;
-
-  }
+  offSkipped = off.length === 0;
 
 
 

@@ -127,33 +127,64 @@ export function hitKey(hit: FoodSearchHit): string {
   return hit.foodCode ?? hit.name;
 }
 
-const LOCAL_HITS_ENOUGH = 3;
-
 export interface FoodSearchApiResponse {
   results: FoodSearchHit[];
   offSkipped?: boolean;
 }
 
-/** Your catalog first; CoFID / Open Food Facts only when local hits are thin. */
+/** Local catalog hits first, then additional CoFID / OFF hits from extended search. */
+export function mergeSearchResults(local: FoodSearchHit[], extended: FoodSearchHit[]): FoodSearchHit[] {
+  const seen = new Set<string>();
+  const out: FoodSearchHit[] = [];
+  for (const hit of local) {
+    const key = hitKey(hit);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(hit);
+  }
+  for (const hit of extended) {
+    const key = hitKey(hit);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(hit);
+  }
+  return out;
+}
+
+/** Local catalog first, then CoFID / Open Food Facts (streams local hits before extended finishes). */
 export async function searchFoodsProgressive(
   q: string,
   extended: boolean,
-  onLocalResults?: (results: FoodSearchHit[]) => void
+  callbacks?: {
+    onLocalResults?: (results: FoodSearchHit[]) => void;
+    onExtendedResults?: (results: FoodSearchHit[], offSkipped?: boolean) => void;
+  }
 ): Promise<FoodSearchApiResponse> {
   const enc = encodeURIComponent(q);
-  const local = await apiFetch<FoodSearchApiResponse>(`/ingredients.php/search?q=${enc}`);
-  const localResults = Array.isArray(local.results) ? local.results : [];
-  onLocalResults?.(localResults);
+  const localUrl = `/ingredients.php/search?q=${enc}`;
+  const extendedUrl = `/ingredients.php/search?q=${enc}&extended=1`;
 
-  if (!extended || localResults.length >= LOCAL_HITS_ENOUGH) {
+  if (!extended) {
+    const local = await apiFetch<FoodSearchApiResponse>(localUrl);
+    const localResults = Array.isArray(local.results) ? local.results : [];
+    callbacks?.onLocalResults?.(localResults);
     return { results: localResults, offSkipped: local.offSkipped };
   }
 
-  const full = await apiFetch<FoodSearchApiResponse>(
-    `/ingredients.php/search?q=${enc}&extended=1`
-  );
+  const localPromise = apiFetch<FoodSearchApiResponse>(localUrl);
+  const extendedPromise = apiFetch<FoodSearchApiResponse>(extendedUrl);
+
+  const local = await localPromise;
+  const localResults = Array.isArray(local.results) ? local.results : [];
+  callbacks?.onLocalResults?.(localResults);
+
+  const full = await extendedPromise;
+  const extendedResults = Array.isArray(full.results) ? full.results : [];
+  const merged = mergeSearchResults(localResults, extendedResults);
+  callbacks?.onExtendedResults?.(merged, full.offSkipped);
+
   return {
-    results: Array.isArray(full.results) ? full.results : localResults,
+    results: merged,
     offSkipped: full.offSkipped,
   };
 }

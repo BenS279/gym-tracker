@@ -10,7 +10,7 @@ import {
   resolveItemServingForSave,
 } from "../../lib/inferIngredientServing";
 import { apiIngredientToCatalogItem } from "../../lib/foodSearch";
-import { formatMacrosPerItemLine } from "../../lib/ingredientServings";
+import { formatMacrosPerItemLine, normalizeIngredient } from "../../lib/ingredientServings";
 import { Card } from "../Card";
 import { FormInput } from "../FormInput";
 import { MutedText } from "../MutedText";
@@ -515,13 +515,17 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
         }
       />
       <MutedText style={styles.intro}>
-        Search your foods below, or add manually with + Add.
+        Search your foods and Open Food Facts below, or add manually with + Add.
       </MutedText>
 
       <UkFoodRegisterPanel
         onEditFood={(id) => {
           const food = foods.find((f) => f.id === id);
           if (food) startEdit(food);
+        }}
+        onImported={async () => {
+          await load();
+          onSaved("Food added to your database.");
         }}
       />
 

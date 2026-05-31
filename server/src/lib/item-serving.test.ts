@@ -104,4 +104,45 @@ const marsNameOnly = parseItemServing({
 assert.equal(marsNameOnly.trackMode, "items");
 assert.ok(marsNameOnly.gramsPerItem != null && marsNameOnly.gramsPerItem > 0);
 
+const cherryBakewellPack = parseItemServing({
+  productName: "Mr Kipling Cherry Bakewells 6 Pack",
+  servingSize: "Per bakewell (47g)",
+  servingQuantity: 47,
+  productQuantity: 6,
+  nutriments: { "energy-kcal_100g": 423, "energy-kcal_serving": 199 },
+  macrosPer100g: { kcalPer100g: 423, proteinPer100g: 5, carbsPer100g: 55, fatPer100g: 18 },
+});
+assert.equal(cherryBakewellPack.trackMode, "items");
+assert.equal(cherryBakewellPack.gramsPerItem, 47);
+assert.equal(cherryBakewellPack.itemLabel, "cake");
+
+const cherryBakewell = parseItemServing({
+  productName: "Mr Kipling Cherry Bakewell",
+  servingSize: "47 g",
+  servingQuantity: 47,
+  nutriments: { "energy-kcal_100g": 420, "energy-kcal_serving": 198 },
+  macrosPer100g: { kcalPer100g: 420, proteinPer100g: 5, carbsPer100g: 55, fatPer100g: 18 },
+});
+assert.equal(cherryBakewell.trackMode, "items");
+assert.equal(cherryBakewell.gramsPerItem, 47);
+assert.equal(cherryBakewell.itemLabel, "cake");
+
+const cakeMix = parseItemServing({
+  productName: "Betty Crocker cake mix",
+  servingSize: "100 g",
+  servingQuantity: 100,
+  macrosPer100g: { kcalPer100g: 380, proteinPer100g: 5, carbsPer100g: 80, fatPer100g: 4 },
+});
+assert.equal(cakeMix.trackMode, "grams");
+
+const sausageRoll = parseItemServing({
+  productName: "Greggs sausage roll",
+  servingSize: "103 g",
+  servingQuantity: 103,
+  nutriments: { "energy-kcal_100g": 320, "energy-kcal_serving": 330 },
+  macrosPer100g: { kcalPer100g: 320, proteinPer100g: 9, carbsPer100g: 28, fatPer100g: 18 },
+});
+assert.equal(sausageRoll.trackMode, "items");
+assert.equal(sausageRoll.itemLabel, "pastry");
+
 console.log("item-serving tests passed");

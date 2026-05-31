@@ -70,11 +70,17 @@ export function InlineIngredientField({
     setLoading(true);
     const timer = setTimeout(async () => {
       try {
-        const data = await searchFoodsProgressive(q, true, (localHits) => {
-          if (id !== requestId.current) return;
-          setResults(localHits);
-          setLoading(false);
-          if (localHits.length < 3) setLoadingMore(true);
+        const data = await searchFoodsProgressive(q, true, {
+          onLocalResults: (localHits) => {
+            if (id !== requestId.current) return;
+            setResults(localHits);
+            setLoading(false);
+            setLoadingMore(true);
+          },
+          onExtendedResults: (merged) => {
+            if (id !== requestId.current) return;
+            setResults(merged);
+          },
         });
         if (id !== requestId.current) return;
         setResults(data.results);

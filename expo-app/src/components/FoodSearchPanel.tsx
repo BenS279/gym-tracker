@@ -47,7 +47,7 @@ export function FoodSearchPanel({
   const colors = useColors();
   const extended = variant === "meal";
   const defaultSubtitle = extended
-    ? "Your foods load first; CoFID & Open Food Facts only when needed."
+    ? "Your foods appear first; more results load from CoFID and Open Food Facts."
     : "Searches your food database. Add new foods with + Add.";
 
   const [query, setQuery] = useState("");
@@ -79,11 +79,17 @@ export function FoodSearchPanel({
 
     const timer = setTimeout(async () => {
       try {
-        const data = await searchFoodsProgressive(q, extended, (localHits) => {
-          if (id !== requestId.current) return;
-          setResults(localHits);
-          setLoading(false);
-          if (extended && localHits.length < 3) setLoadingMore(true);
+        const data = await searchFoodsProgressive(q, extended, {
+          onLocalResults: (localHits) => {
+            if (id !== requestId.current) return;
+            setResults(localHits);
+            setLoading(false);
+            if (extended) setLoadingMore(true);
+          },
+          onExtendedResults: (merged) => {
+            if (id !== requestId.current) return;
+            setResults(merged);
+          },
         });
         if (id !== requestId.current) return;
 
@@ -157,12 +163,12 @@ export function FoodSearchPanel({
 
   const handlePress = useCallback(
     (hit: FoodSearchHit) => {
-      if (selectMode && onSelect) {
-        void pickIngredient(hit);
-        return;
-      }
       if (isCatalogHit(hit) && onEditFood) {
         onEditFood(hit.id);
+        return;
+      }
+      if (selectMode && onSelect) {
+        void pickIngredient(hit);
       }
     },
     [onEditFood, onSelect, pickIngredient, selectMode]
@@ -193,10 +199,10 @@ export function FoodSearchPanel({
         ]}
       />
 
-      {loading || loadingMore ? (
+      {loading && results.length === 0 ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={colors.accent} />
-          <MutedText>{loadingMore && !loading ? "Searching more sources…" : "Searching…"}</MutedText>
+          <MutedText>Searching…</MutedText>
         </View>
       ) : null}
 
@@ -240,6 +246,8 @@ export function FoodSearchPanel({
                   </View>
                   {busy ? (
                     <ActivityIndicator size="small" color={colors.accent} />
+                  ) : isCatalogHit(food) && onEditFood ? (
+                    <Text style={[styles.useText, { color: colors.accent }]}>Edit</Text>
                   ) : selectMode ? (
                     <Text style={[styles.useText, { color: colors.accent }]}>
                       {needsImport(food) ? "Add" : "Use"}
@@ -252,6 +260,13 @@ export function FoodSearchPanel({
             );
           })}
         </ScrollView>
+      ) : null}
+
+      {loadingMore ? (
+        <View style={styles.loadingRow}>
+          <ActivityIndicator size="small" color={colors.accent} />
+          <MutedText>Loading more foods from CoFID & Open Food Facts…</MutedText>
+        </View>
       ) : null}
 
       {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}

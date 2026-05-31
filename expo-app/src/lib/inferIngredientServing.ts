@@ -2,6 +2,12 @@
  * Client mirror of server/src/lib/item-serving.ts — keep classification rules in sync.
  */
 
+import {
+  guessItemLabel as guessPackagedItemLabel,
+  isPackagedUnitFoodName as matchesPackagedUnitPattern,
+  typicalPackagedPortionGrams as typicalPackagedPortion,
+} from "./packagedUnitPatterns";
+
 export function parseGramsFromText(text: string): number | null {
   const match = String(text).match(/(\d+(?:[.,]\d+)?)\s*g\b/i);
   if (!match) return null;
@@ -16,6 +22,12 @@ export function isCerealProduct(productName: string): boolean {
     /\bcereal\b/.test(name) ||
     /\bcharms\b/.test(name) ||
     /\bcornflake/.test(name) ||
+    /\bshreddies\b/.test(name) ||
+    /\bfrosties\b/.test(name) ||
+    /\bweetabix\b/.test(name) ||
+    /\bmuesli\b/.test(name) ||
+    /\bgranola\b/.test(name) ||
+    /\bporridge\b/.test(name) ||
     /\b(rice\s*krispies|coco\s*pop|cheerio)/.test(name) ||
     /\b\w+\s*flakes?\b/.test(name) ||
     /\b\w+\s*loops?\b/.test(name)
@@ -24,6 +36,11 @@ export function isCerealProduct(productName: string): boolean {
 
 export function isFreshProduce(productName: string): boolean {
   const name = productName.toLowerCase();
+  if (matchesPackagedUnitPattern(productName)) return false;
+  if (/\b(bakewells?|black\s*forest|cherry\s*(pie|tart|cake|bake|gateau|bakewell)|apple\s*pie|fruit\s*pie)\b/.test(name)) {
+    return false;
+  }
+  if (/\bcherry\b/.test(name) && /\bbakewells?\b/.test(name)) return false;
   return (
     /\bbanana/.test(name) ||
     /\bapple/.test(name) ||
@@ -46,28 +63,24 @@ export function isWeighableIngredient(productName: string): boolean {
     /\bmilk\b/,
     /\bwhey\b/,
     /\bprotein\s+powder\b/,
+    /\bbread\b/,
+    /\bloaf\b/,
   ];
   return patterns.some((pattern) => pattern.test(name));
 }
 
-function isPackagedUnitCore(productName: string): boolean {
-  const name = productName.toLowerCase();
-  if (/\b(bar|squares?|protein\s+bar)\b/.test(name)) return true;
-  if (/\b(mars|snickers|twix|bounty|yorkie|galaxy|kinder)\b/.test(name)) return true;
-  if (/\b(hula\s*hoops?|walkers|pringles?|crisps?|crisp\b)/.test(name)) return true;
-  if (/\b(grenade|fulfil|nakd|trek|clif)\b/.test(name)) return true;
-  return /\b(biscuit|cookie|chocolate|can|bottle|sachet|pot|yoghurt|yogurt)\b/.test(name);
-}
-
 export function shouldTrackPer100g(productName: string): boolean {
-  if (isCerealProduct(productName) || isFreshProduce(productName)) return true;
-  if (isPackagedUnitCore(productName)) return false;
+  if (isCerealProduct(productName)) return true;
+  if (matchesPackagedUnitPattern(productName)) return false;
+  if (isFreshProduce(productName)) return true;
   return isWeighableIngredient(productName);
 }
 
 export function isPackagedUnitFoodName(productName: string): boolean {
-  if (isCerealProduct(productName) || isFreshProduce(productName)) return false;
-  return isPackagedUnitCore(productName);
+  if (isCerealProduct(productName)) return false;
+  if (matchesPackagedUnitPattern(productName)) return true;
+  if (isFreshProduce(productName)) return false;
+  return false;
 }
 
 export function isBulkIngredientName(productName: string): boolean {
@@ -83,16 +96,7 @@ function isReferenceServingGrams(grams: number): boolean {
 }
 
 export function typicalPackagedPortionGrams(productName: string): number | null {
-  const name = productName.toLowerCase();
-  if (/\b(crisps?|crisp\b|hoop)\b/.test(name)) return 25;
-  if (/\bprotein\s+bar\b/.test(name)) return 60;
-  if (/\b(mars|snickers|twix|chocolate)\b/.test(name)) return 51;
-  if (/\b(biscuit|cookie)\b/.test(name)) return 15;
-  if (/\b(yoghurt|yogurt)\b/.test(name) && /\b(pot|tub)\b/.test(name)) return 150;
-  if (/\bbar\b/.test(name)) return 45;
-  if (/\bcan\b/.test(name)) return 330;
-  if (/\bbottle\b/.test(name)) return 250;
-  return null;
+  return typicalPackagedPortion(productName);
 }
 
 export function defaultGramsForItemLabel(label: string): number {
@@ -100,19 +104,34 @@ export function defaultGramsForItemLabel(label: string): number {
   if (l === "bag") return 25;
   if (l === "bar") return 45;
   if (l === "biscuit" || l === "cookie") return 15;
+  if (l === "cake" || l === "pastry") return 40;
+  if (l === "sandwich" || l === "pizza") return 180;
+  if (l === "piece") return 30;
   if (l === "can") return 330;
   if (l === "bottle") return 250;
   if (l === "egg") return 50;
   if (l === "pot") return 150;
+  if (l === "lolly") return 90;
   return 40;
 }
 
 function isReasonableUnitPortionGrams(grams: number, productName: string): boolean {
-  if (grams < 8 || grams > 500) return false;
-  if (isReferenceServingGrams(grams)) return false;
+  if (grams < 8) return false;
   const name = productName.toLowerCase();
+  const packaged = matchesPackagedUnitPattern(productName);
+  if (isReferenceServingGrams(grams) && !packaged) return false;
+  if (grams > 120 && !packaged) return false;
   if (/\b(bag|crisp|hoop|bar|protein|mars|chocolate)\b/.test(name)) {
     return grams >= 12 && grams <= 80;
+  }
+  if (/\b(sandwich|wrap|burger|panini|toastie|burrito|taco)\b/.test(name)) {
+    return grams >= 80 && grams <= 350;
+  }
+  if (/\b(pizza)\b/.test(name)) {
+    return grams >= 150 && grams <= 500;
+  }
+  if (/\b(pot\s*noodle|cup\s*noodle|cup\s*soup|sausage\s*roll|pork\s*pie|pasty)\b/.test(name)) {
+    return grams >= 50 && grams <= 200;
   }
   if (/\b(can|bottle|pot)\b/.test(name)) {
     return grams >= 100 && grams <= 500;
@@ -121,16 +140,7 @@ function isReasonableUnitPortionGrams(grams: number, productName: string): boole
 }
 
 export function guessItemLabel(productName: string): string {
-  const name = productName.toLowerCase();
-  if (/\b(hoops?|crisps?|crisp\b)\b/.test(name)) return "bag";
-  if (/\b(bar|squares?|protein\s+bar|mars|snickers)\b/.test(name)) return "bar";
-  if (/\bbiscuit/.test(name)) return "biscuit";
-  if (/\bcookie/.test(name)) return "cookie";
-  if (/\bcan\b/.test(name)) return "can";
-  if (/\bbottle\b/.test(name)) return "bottle";
-  if (/\b(pot|tub)\b/.test(name)) return "pot";
-  if (/\b(yoghurt|yogurt)\b/.test(name)) return "pot";
-  return "item";
+  return guessPackagedItemLabel(productName);
 }
 
 /** Grams for one unit — never requires user input when item mode is chosen. */
@@ -180,44 +190,24 @@ export function reconcileStoredServing(input: {
       String(input.itemLabel || "")
         .trim()
         .slice(0, 40) || guessItemLabel(name);
-    const grams = resolveAutoGramsPerItem(
-      name,
-      input.gramsPerItem != null && Number(input.gramsPerItem) > 0
-        ? Number(input.gramsPerItem)
-        : null,
-      label
-    );
-    return {
-      trackMode: "items",
-      gramsPerItem: grams,
-      itemLabel: label,
-    };
+    const grams = resolveAutoGramsPerItem(name, input.gramsPerItem ?? null, label);
+    return { trackMode: "items", gramsPerItem: grams, itemLabel: label };
   }
 
   if (shouldTrackPer100g(name)) {
     return { trackMode: "grams", gramsPerItem: 0, itemLabel: "" };
   }
 
-  const storedGrams =
-    input.gramsPerItem != null && Number(input.gramsPerItem) > 0
-      ? Number(input.gramsPerItem)
-      : null;
-  const grams = storedGrams ?? typicalPackagedPortionGrams(name);
-
-  if (
-    grams != null &&
-    isPackagedUnitFoodName(name) &&
-    isReasonableUnitPortionGrams(grams, name)
-  ) {
-    return {
-      trackMode: "items",
-      gramsPerItem: Math.round(grams * 10) / 10,
-      itemLabel: String(input.itemLabel || "").trim().slice(0, 40) || guessItemLabel(name),
-    };
+  if (isPackagedUnitFoodName(name)) {
+    const label = guessItemLabel(name);
+    const grams = resolveAutoGramsPerItem(name, input.gramsPerItem ?? null, label);
+    return { trackMode: "items", gramsPerItem: grams, itemLabel: label };
   }
 
+  const storedGrams = input.gramsPerItem != null ? Number(input.gramsPerItem) : null;
   if (
     storedGrams != null &&
+    storedGrams > 0 &&
     isReasonableUnitPortionGrams(storedGrams, name)
   ) {
     return {
