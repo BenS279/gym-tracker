@@ -1,9 +1,12 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, View } from "react-native";
-import React, { useEffect } from "react";
+import { ActivityIndicator, Platform, View } from "react-native";
+import React, { useEffect, useMemo } from "react";
 import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { WebViewportSync } from "../src/components/WebViewportSync";
+import { readWebSafeAreaInsets } from "../src/lib/webPwa";
 import { PRESETS } from "../src/theme/colors";
 import { AuthProvider, useAuth } from "../src/theme/AuthContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
@@ -74,10 +77,20 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function webSafeAreaMetrics() {
+  if (Platform.OS !== "web" || typeof window === "undefined") return undefined;
+  const insets = readWebSafeAreaInsets();
+  return {
+    frame: { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight },
+    insets,
+  };
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     ...Ionicons.font,
   });
+  const initialMetrics = useMemo(() => webSafeAreaMetrics(), []);
 
   if (!fontsLoaded) {
     return (
@@ -95,14 +108,17 @@ export default function RootLayout() {
   }
 
   return (
-    <AuthProvider>
-      <ThemeProvider>
-        <UnitsProvider>
-          <AuthGate>
-            <ThemedApp />
-          </AuthGate>
-        </UnitsProvider>
-      </ThemeProvider>
-    </AuthProvider>
+    <SafeAreaProvider initialMetrics={initialMetrics}>
+      <WebViewportSync />
+      <AuthProvider>
+        <ThemeProvider>
+          <UnitsProvider>
+            <AuthGate>
+              <ThemedApp />
+            </AuthGate>
+          </UnitsProvider>
+        </ThemeProvider>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

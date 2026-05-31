@@ -1,8 +1,9 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import { useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isStandalonePwa, readWebSafeAreaInsets } from "../lib/webPwa";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -27,7 +28,20 @@ export function AppTabBar() {
   const router = useRouter();
   const segments = useSegments();
   const active = activeTabFromSegments(segments as string[]);
-  const bottomPad = Math.max(insets.bottom, 8);
+  const webStandalone = Platform.OS === "web" && isStandalonePwa();
+  const webBottom =
+    Platform.OS === "web" ? Math.max(readWebSafeAreaInsets().bottom, insets.bottom) : insets.bottom;
+  const bottomPad = Math.max(webStandalone ? webBottom : insets.bottom, 8);
+
+  const webBarStyle: ViewStyle | undefined = webStandalone
+    ? {
+        position: "fixed",
+        bottom: 0,
+        left: 0,
+        right: 0,
+        zIndex: 100,
+      }
+    : undefined;
 
   return (
     <View
@@ -39,6 +53,7 @@ export function AppTabBar() {
           paddingBottom: bottomPad,
           shadowColor: colors.shadow,
         },
+        webBarStyle,
       ]}
     >
       {TABS.map((tab) => {

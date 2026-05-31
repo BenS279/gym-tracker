@@ -1,7 +1,8 @@
 import React from "react";
-import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Platform, ScrollView, StyleSheet, View, ViewStyle } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppTabBar } from "./AppTabBar";
+import { isStandalonePwa, readWebSafeAreaInsets, webTabBarClearance } from "../lib/webPwa";
 import { useColors } from "../theme/ThemeContext";
 import { radialPageBackground } from "../theme/legacyStyles";
 
@@ -25,6 +26,13 @@ export function Screen({
   maxWidth = 560,
 }: ScreenProps) {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const webStandalone = Platform.OS === "web" && isStandalonePwa();
+  const bottomInset =
+    Platform.OS === "web"
+      ? Math.max(readWebSafeAreaInsets().bottom, insets.bottom)
+      : insets.bottom;
+  const scrollBottomPad = webStandalone ? webTabBarClearance(bottomInset) : 20;
 
   const innerStyle: ViewStyle = centered
     ? { maxWidth, width: "100%", alignSelf: "center", gap: 22 }
@@ -33,7 +41,12 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={[styles.scrollContent, innerStyle, contentStyle]}
+      contentContainerStyle={[
+        styles.scrollContent,
+        { paddingBottom: scrollBottomPad },
+        innerStyle,
+        contentStyle,
+      ]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
@@ -45,10 +58,15 @@ export function Screen({
 
   return (
     <SafeAreaView
-      style={[styles.safe, radialPageBackground(colors.bg, colors.gradientStart), style]}
+      style={[
+        styles.safe,
+        radialPageBackground(colors.bg, colors.gradientStart),
+        Platform.OS === "web" ? styles.safeWeb : null,
+        style,
+      ]}
       edges={["top", "left", "right"]}
     >
-      <View style={styles.page}>
+      <View style={[styles.page, Platform.OS === "web" ? styles.pageWeb : null]}>
         {body}
         <AppTabBar />
       </View>
@@ -68,5 +86,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 20,
+  },
+  safeWeb: {
+    flex: 1,
+  },
+  pageWeb: {
+    flex: 1,
   },
 });
