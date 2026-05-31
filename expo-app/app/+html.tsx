@@ -5,6 +5,45 @@ import type { PropsWithChildren } from "react";
 const basePath = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
 const prefix = basePath ? (basePath.startsWith("/") ? basePath : `/${basePath}`) : "";
 
+/**
+ * Must load AFTER ScrollViewStyleReset — Expo injects `#root,body,html{height:100%}` which
+ * breaks iOS home-screen layout (black band under the tab bar) unless we override it.
+ */
+const PWA_VIEWPORT_CSS = `
+  html, body, #root {
+    height: 100dvh !important;
+    min-height: 100dvh !important;
+    max-height: 100dvh !important;
+    width: 100% !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+  html {
+    height: -webkit-fill-available !important;
+    min-height: -webkit-fill-available !important;
+  }
+  body {
+    background-color: #0b0f19 !important;
+  }
+  #root {
+    display: flex !important;
+    flex-direction: column !important;
+    flex: 1 !important;
+  }
+  /* Home-screen app: pin root to visible viewport (no extra body below) */
+  html.ios-standalone #root {
+    position: fixed !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+`;
+
 export default function Root({ children }: PropsWithChildren) {
   return (
     <html lang="en">
@@ -22,44 +61,13 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="theme-color" content="#0b0f19" />
         <link rel="manifest" href={`${prefix}/manifest.json`} />
         <link rel="apple-touch-icon" href={`${prefix}/favicon.ico`} />
-        <style
+        <script
           dangerouslySetInnerHTML={{
-            __html: `
-              html {
-                height: 100%;
-                height: 100dvh;
-                height: -webkit-fill-available;
-              }
-              body {
-                margin: 0;
-                overflow: hidden;
-                background-color: #0b0f19;
-                height: 100%;
-                height: 100dvh;
-                height: -webkit-fill-available;
-                min-height: 100dvh;
-                min-height: -webkit-fill-available;
-              }
-              /* Expo static root — fill visible viewport (fixes iOS PWA gap under tab bar) */
-              body > div,
-              #root,
-              #__next {
-                display: flex;
-                flex-direction: column;
-                flex: 1;
-                min-height: 100%;
-                min-height: 100dvh;
-                min-height: -webkit-fill-available;
-                width: 100%;
-                height: 100%;
-                height: 100dvh;
-                height: -webkit-fill-available;
-                box-sizing: border-box;
-              }
-            `,
+            __html: `(function(){try{var s=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone; if(s)document.documentElement.classList.add("ios-standalone");}catch(e){}})();`,
           }}
         />
         <ScrollViewStyleReset />
+        <style id="pwa-viewport-fix" dangerouslySetInnerHTML={{ __html: PWA_VIEWPORT_CSS }} />
       </head>
       <body>{children}</body>
     </html>

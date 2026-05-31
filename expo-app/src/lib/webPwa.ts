@@ -8,7 +8,7 @@ export function isStandalonePwa(): boolean {
   return window.matchMedia("(display-mode: standalone)").matches;
 }
 
-/** Read safe-area insets from CSS env() (reliable in iOS standalone with viewport-fit=cover). */
+/** Read safe-area insets from CSS env() (needs viewport-fit=cover). */
 export function readWebSafeAreaInsets(): {
   top: number;
   right: number;
@@ -31,9 +31,4 @@ export function readWebSafeAreaInsets(): {
   const left = parseFloat(s.paddingLeft) || 0;
   document.documentElement.removeChild(el);
   return { top, right, bottom, left };
-}
-
-/** Space to reserve above the home indicator when the tab bar is position:fixed on web. */
-export function webTabBarClearance(bottomInset: number): number {
-  return 74 + Math.max(bottomInset, 8);
 }

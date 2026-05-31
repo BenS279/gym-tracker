@@ -2,9 +2,11 @@ import React from "react";
 import { Platform, ScrollView, StyleSheet, View, ViewStyle } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppTabBar } from "./AppTabBar";
-import { isStandalonePwa, readWebSafeAreaInsets, webTabBarClearance } from "../lib/webPwa";
 import { useColors } from "../theme/ThemeContext";
 import { radialPageBackground } from "../theme/legacyStyles";
+
+/** Tab bar content + top padding (matches AppTabBar layout). */
+const TAB_BAR_BODY_HEIGHT = 74;
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -27,12 +29,10 @@ export function Screen({
 }: ScreenProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const webStandalone = Platform.OS === "web" && isStandalonePwa();
-  const bottomInset =
+  const scrollBottomPad =
     Platform.OS === "web"
-      ? Math.max(readWebSafeAreaInsets().bottom, insets.bottom)
-      : insets.bottom;
-  const scrollBottomPad = webStandalone ? webTabBarClearance(bottomInset) : 20;
+      ? 20 + TAB_BAR_BODY_HEIGHT + Math.max(insets.bottom, 8)
+      : 20;
 
   const innerStyle: ViewStyle = centered
     ? { maxWidth, width: "100%", alignSelf: "center", gap: 22 }
@@ -58,15 +58,10 @@ export function Screen({
 
   return (
     <SafeAreaView
-      style={[
-        styles.safe,
-        radialPageBackground(colors.bg, colors.gradientStart),
-        Platform.OS === "web" ? styles.safeWeb : null,
-        style,
-      ]}
+      style={[styles.safe, radialPageBackground(colors.bg, colors.gradientStart), style]}
       edges={["top", "left", "right"]}
     >
-      <View style={[styles.page, Platform.OS === "web" ? styles.pageWeb : null]}>
+      <View style={styles.page}>
         {body}
         <AppTabBar />
       </View>
@@ -86,11 +81,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 14,
     paddingBottom: 20,
-  },
-  safeWeb: {
-    flex: 1,
-  },
-  pageWeb: {
-    flex: 1,
   },
 });
