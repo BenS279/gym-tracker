@@ -42,6 +42,11 @@ export function sanitizeFoodPayload(
       ? Number(body.gramsPerItem)
       : null;
   const itemLabel = body.itemLabel != null ? String(body.itemLabel).trim() : null;
+
+  if (trackMode === "items" && (rawGrams == null || rawGrams <= 0)) {
+    jsonError(400, "Grams per item is required when tracking by individual items.");
+  }
+
   const serving = resolveServingAtSave({
     name,
     trackMode,

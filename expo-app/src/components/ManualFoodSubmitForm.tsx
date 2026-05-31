@@ -1,12 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { apiFetch } from "../api/client";
 import { apiIngredientToCatalogItem } from "../lib/foodSearch";
 import type { IngredientCatalogItem } from "../lib/mealMacros";
-import {
-  formatAutoServingHint,
-  inferTrackModeFromName,
-} from "../lib/inferIngredientServing";
 import { formatMacrosPerItemLine } from "../lib/ingredientServings";
 import { FormInput } from "./FormInput";
 import { MutedText } from "./MutedText";
@@ -32,18 +28,16 @@ export function ManualFoodSubmitForm({
   const [protein, setProtein] = useState("");
   const [carbs, setCarbs] = useState("");
   const [fat, setFat] = useState("");
-  const [trackAsItem, setTrackAsItem] = useState(() => inferTrackModeFromName(initialName).trackMode === "items");
-  const [trackManual, setTrackManual] = useState(false);
+  const [trackAsItem, setTrackAsItem] = useState(false);
+  const [gramsPerItem, setGramsPerItem] = useState("");
+  const [itemLabel, setItemLabel] = useState("item");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const itemServingHint = useMemo(() => {
-    if (!trackAsItem || !name.trim()) return null;
-    return formatAutoServingHint(name);
-  }, [name, trackAsItem]);
-
   const perItemPreview = useMemo(() => {
     if (!trackAsItem || !name.trim()) return null;
+    const g = Number(gramsPerItem);
+    if (!Number.isFinite(g) || g <= 0) return null;
     const k = Number(kcal);
     const p = Number(protein);
     const c = Number(carbs);
@@ -52,12 +46,14 @@ export function ManualFoodSubmitForm({
     return formatMacrosPerItemLine({
       name,
       trackMode: "items",
+      gramsPerItem: g,
+      itemLabel: itemLabel.trim() || "item",
       kcalPer100g: k,
       proteinPer100g: p,
       carbsPer100g: c,
       fatPer100g: f,
     });
-  }, [name, trackAsItem, kcal, protein, carbs, fat]);
+  }, [name, trackAsItem, gramsPerItem, itemLabel, kcal, protein, carbs, fat]);
 
   async function onSubmit() {
     const trimmed = name.trim();
@@ -65,25 +61,34 @@ export function ManualFoodSubmitForm({
       setError("Enter a food name.");
       return;
     }
+    if (trackAsItem) {
+      const g = Number(gramsPerItem);
+      if (!Number.isFinite(g) || g <= 0) {
+        setError("Enter grams per item when tracking by individual items.");
+        return;
+      }
+    }
     setSaving(true);
     setError("");
     try {
-      const inferred = inferTrackModeFromName(trimmed);
-      const trackMode = trackManual || trackAsItem ? "items" : inferred.trackMode;
-      const useItems = trackAsItem || trackMode === "items";
+      const body: Record<string, unknown> = {
+        name: trimmed,
+        kcalPer100g: Number(kcal) || 0,
+        proteinPer100g: Number(protein) || 0,
+        carbsPer100g: Number(carbs) || 0,
+        fatPer100g: Number(fat) || 0,
+        trackMode: trackAsItem ? "items" : "grams",
+      };
+      if (trackAsItem) {
+        body.gramsPerItem = Number(gramsPerItem);
+        body.itemLabel = itemLabel.trim() || "item";
+      }
       const data = await apiFetch<{
         message?: string;
         ingredient?: unknown;
       }>("/ingredients.php/submit", {
         method: "POST",
-        body: {
-          name: trimmed,
-          kcalPer100g: Number(kcal) || 0,
-          proteinPer100g: Number(protein) || 0,
-          carbsPer100g: Number(carbs) || 0,
-          fatPer100g: Number(fat) || 0,
-          trackMode: useItems ? "items" : "grams",
-        },
+        body,
       });
       const ingredient = apiIngredientToCatalogItem(data.ingredient);
       onSubmitted(
@@ -97,7 +102,8 @@ export function ManualFoodSubmitForm({
       setCarbs("");
       setFat("");
       setTrackAsItem(false);
-      setTrackManual(false);
+      setGramsPerItem("");
+      setItemLabel("item");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit food.");
     } finally {
@@ -112,12 +118,7 @@ export function ManualFoodSubmitForm({
         Enter the details below. You can add it to your meal plan straight away. Everyone else will see it after admin approval.
       </MutedText>
 
-      <FormInput label="Food name" value={name} onChangeText={(v) => {
-        setName(v);
-        if (!trackManual) {
-          setTrackAsItem(inferTrackModeFromName(v).trackMode === "items");
-        }
-      }} placeholder="e.g. Skimmed milk" />
+      <FormInput label="Food name" value={name} onChangeText={setName} placeholder="e.g. Skimmed milk" />
 
       <MutedText>Macros per 100g (used for meal calculations)</MutedText>
       <View style={styles.macroRow}>
@@ -134,19 +135,28 @@ export function ManualFoodSubmitForm({
         </View>
         <Switch
           value={trackAsItem}
-          onValueChange={(v) => {
-            setTrackAsItem(v);
-            setTrackManual(true);
-          }}
+          onValueChange={setTrackAsItem}
           trackColor={{ false: colors.border, true: colors.accent }}
         />
       </View>
 
       {trackAsItem ? (
         <View style={styles.itemHint}>
-          {itemServingHint ? <MutedText>{itemServingHint}</MutedText> : null}
+          <FormInput
+            label="Grams per item"
+            value={gramsPerItem}
+            onChangeText={setGramsPerItem}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 36"
+          />
+          <FormInput
+            label="Item label"
+            value={itemLabel}
+            onChangeText={setItemLabel}
+            placeholder="bar, pot, slice…"
+          />
           {perItemPreview ? <MutedText>{perItemPreview}</MutedText> : (
-            <MutedText>Enter macros per 100g — we estimate calories per item from the food name.</MutedText>
+            <MutedText>Enter macros per 100g and grams per item to preview calories per item.</MutedText>
           )}
         </View>
       ) : (

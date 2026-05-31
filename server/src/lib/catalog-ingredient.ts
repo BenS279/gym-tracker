@@ -1,9 +1,3 @@
-import {
-  guessItemLabel,
-  isPackagedUnitFoodName,
-  resolveAutoGramsPerItem,
-} from "./item-serving.js";
-
 export interface CatalogIngredientShape {
   id: number;
   name: string;
@@ -60,10 +54,7 @@ function perItemMacros(
   };
 }
 
-/**
- * Trust what is stored in the catalog. Only infer grams when track_mode=items but
- * grams_per_item is missing (legacy rows). Never downgrade items → grams on read.
- */
+/** Trust only what is stored in ingredient_catalog — no name-based serving guesses. */
 export function ingredientFromCatalogRow(row: CatalogRowLike): CatalogIngredientShape {
   const base = {
     id: row.id,
@@ -75,49 +66,29 @@ export function ingredientFromCatalogRow(row: CatalogRowLike): CatalogIngredient
   };
 
   const storedMode = (row.track_mode ?? row.trackMode) === "items" ? "items" : "grams";
-  if (storedMode !== "items") {
-    if (isPackagedUnitFoodName(base.name)) {
-      const itemLabel = guessItemLabel(base.name);
-      const gramsPerItem = resolveAutoGramsPerItem(base.name, null, itemLabel);
-      return {
-        ...base,
-        trackMode: "items",
-        gramsPerItem,
-        itemLabel,
-        ...perItemMacros(
-          base.kcalPer100g,
-          base.proteinPer100g,
-          base.carbsPer100g,
-          base.fatPer100g,
-          gramsPerItem
-        ),
-      };
-    }
-    return { ...base, trackMode: "grams", gramsPerItem: null, itemLabel: null };
-  }
-
   const storedGramsRaw = row.grams_per_item ?? row.gramsPerItem;
   const storedGrams =
     storedGramsRaw != null && Number(storedGramsRaw) > 0 ? Number(storedGramsRaw) : null;
   const itemLabel =
     String(row.item_label ?? row.itemLabel ?? "")
       .trim()
-      .slice(0, 40) || guessItemLabel(base.name);
+      .slice(0, 40) || "item";
 
-  const gramsPerItem =
-    storedGrams ?? resolveAutoGramsPerItem(base.name, null, itemLabel);
+  if (storedMode === "items" && storedGrams != null) {
+    return {
+      ...base,
+      trackMode: "items",
+      gramsPerItem: storedGrams,
+      itemLabel,
+      ...perItemMacros(
+        base.kcalPer100g,
+        base.proteinPer100g,
+        base.carbsPer100g,
+        base.fatPer100g,
+        storedGrams
+      ),
+    };
+  }
 
-  return {
-    ...base,
-    trackMode: "items",
-    gramsPerItem,
-    itemLabel,
-    ...perItemMacros(
-      base.kcalPer100g,
-      base.proteinPer100g,
-      base.carbsPer100g,
-      base.fatPer100g,
-      gramsPerItem
-    ),
-  };
+  return { ...base, trackMode: "grams", gramsPerItem: null, itemLabel: null };
 }

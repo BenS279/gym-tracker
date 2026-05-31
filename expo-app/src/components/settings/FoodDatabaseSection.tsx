@@ -4,11 +4,6 @@ import { useFocusEffect } from "expo-router";
 import { Picker } from "@react-native-picker/picker";
 import { apiFetch } from "../../api/client";
 import { confirmAction } from "../../lib/confirm";
-import {
-  formatAutoServingHint,
-  inferTrackModeFromName,
-  resolveItemServingForSave,
-} from "../../lib/inferIngredientServing";
 import { apiIngredientToCatalogItem } from "../../lib/foodSearch";
 import { formatMacrosPerItemLine, normalizeIngredient } from "../../lib/ingredientServings";
 import { Card } from "../Card";
@@ -95,7 +90,8 @@ const emptyForm = {
   carbs: "",
   fat: "",
   trackMode: "grams" as "grams" | "items",
-  trackModeManual: false,
+  gramsPerItem: "",
+  itemLabel: "item",
 };
 
 function ListTextAction({
@@ -216,15 +212,13 @@ function FoodFormPanel({
   onCancel: () => void;
 }) {
   const colors = useColors();
-  const itemServingHint =
-    form.trackMode === "items" && form.name.trim()
-      ? formatAutoServingHint({ name: form.name, trackMode: "items" })
-      : null;
   const perItemPreview =
-    form.trackMode === "items" && form.name.trim()
+    form.trackMode === "items" && form.name.trim() && Number(form.gramsPerItem) > 0
       ? formatMacrosPerItemLine({
           name: form.name,
           trackMode: "items",
+          gramsPerItem: Number(form.gramsPerItem),
+          itemLabel: form.itemLabel.trim() || "item",
           kcalPer100g: Number(form.kcal) || 0,
           proteinPer100g: Number(form.protein) || 0,
           carbsPer100g: Number(form.carbs) || 0,
@@ -248,16 +242,7 @@ function FoodFormPanel({
       <FormInput
         label="Name"
         value={form.name}
-        onChangeText={(v) =>
-          setForm((f) => {
-            const inferred = inferTrackModeFromName(v);
-            const next = { ...f, name: v };
-            if (!f.trackModeManual) {
-              next.trackMode = inferred.trackMode;
-            }
-            return next;
-          })
-        }
+        onChangeText={(v) => setForm((f) => ({ ...f, name: v }))}
         placeholder="e.g. Chicken breast"
       />
 
@@ -301,13 +286,7 @@ function FoodFormPanel({
       <View style={[styles.picker, { borderColor: colors.border, backgroundColor: colors.inputBg }]}>
         <Picker
           selectedValue={form.trackMode}
-          onValueChange={(v) => {
-            setForm((f) => ({
-              ...f,
-              trackMode: v as "grams" | "items",
-              trackModeManual: true,
-            }));
-          }}
+          onValueChange={(v) => setForm((f) => ({ ...f, trackMode: v as "grams" | "items" }))}
           dropdownIconColor={colors.text}
           style={{ color: colors.text }}
         >
@@ -318,16 +297,24 @@ function FoodFormPanel({
 
       {form.trackMode === "items" ? (
         <View style={styles.itemAutoBlock}>
-          {itemServingHint ? (
-            <MutedText>{itemServingHint}</MutedText>
-          ) : (
-            <MutedText>Enter a food name to detect serving size.</MutedText>
-          )}
+          <FormInput
+            label="Grams per item"
+            value={form.gramsPerItem}
+            onChangeText={(v) => setForm((f) => ({ ...f, gramsPerItem: v }))}
+            keyboardType="decimal-pad"
+            placeholder="e.g. 36"
+          />
+          <FormInput
+            label="Item label"
+            value={form.itemLabel}
+            onChangeText={(v) => setForm((f) => ({ ...f, itemLabel: v }))}
+            placeholder="bar, pot, slice…"
+          />
           {perItemPreview ? (
             <MutedText>{perItemPreview}</MutedText>
-          ) : form.name.trim() ? (
-            <MutedText>Enter macros per 100g above — calories per item are calculated automatically.</MutedText>
-          ) : null}
+          ) : (
+            <MutedText>Enter grams per item and macros per 100g to preview calories per item.</MutedText>
+          )}
         </View>
       ) : null}
 
@@ -404,7 +391,8 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
       carbs: String(food.carbsPer100g ?? ""),
       fat: String(food.fatPer100g ?? ""),
       trackMode: food.trackMode === "items" ? "items" : "grams",
-      trackModeManual: true,
+      gramsPerItem: food.gramsPerItem != null ? String(food.gramsPerItem) : "",
+      itemLabel: food.itemLabel ?? "item",
     });
     setHint("");
     setHintError(false);
@@ -422,12 +410,12 @@ export function FoodDatabaseSection({ onSaved }: FoodDatabaseSectionProps) {
       itemLabel: null,
     };
     if (form.trackMode === "items") {
-      const serving = resolveItemServingForSave({
-        name: form.name.trim(),
-        trackMode: "items",
-      });
-      payload.gramsPerItem = serving.gramsPerItem;
-      payload.itemLabel = serving.itemLabel;
+      const g = Number(form.gramsPerItem);
+      if (!Number.isFinite(g) || g <= 0) {
+        throw new Error("Grams per item is required when tracking by individual items.");
+      }
+      payload.gramsPerItem = g;
+      payload.itemLabel = form.itemLabel.trim() || "item";
     }
     const editId = Number(form.editId);
     if (Number.isFinite(editId) && editId > 0) payload.id = editId;

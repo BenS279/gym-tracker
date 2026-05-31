@@ -1,17 +1,24 @@
-import { reconcileStoredServing } from "./inferIngredientServing";
+import type { IngredientCatalogItem } from "./mealMacros";
 
-interface MacroTotals {
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-}
+export type IngredientServing = Pick<
+  IngredientCatalogItem,
+  | "name"
+  | "trackMode"
+  | "gramsPerItem"
+  | "itemLabel"
+  | "kcalPer100g"
+  | "proteinPer100g"
+  | "carbsPer100g"
+  | "fatPer100g"
+  | "kcalPerItem"
+  | "proteinPerItem"
+  | "carbsPerItem"
+  | "fatPerItem"
+>;
 
-export interface IngredientServing {
-  name?: string;
-  trackMode?: "grams" | "items";
-  gramsPerItem?: number;
-  itemLabel?: string;
+export interface MealRow {
+  ingredientId: number;
+  weightGrams: number;
 }
 
 function toNumber(v: unknown): number {
@@ -19,35 +26,26 @@ function toNumber(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** Trust trackMode / gramsPerItem from the API — no client-side name guessing. */
 export function normalizeIngredient(ing: IngredientServing | null | undefined) {
   if (!ing || typeof ing !== "object") {
     return { trackMode: "grams" as const, gramsPerItem: 0, itemLabel: "" };
   }
-  const name = String(ing.name ?? "").trim();
-  const serving = reconcileStoredServing({
-    name,
-    trackMode: ing.trackMode === "items" ? "items" : "grams",
-    gramsPerItem: ing.gramsPerItem,
-    itemLabel: ing.itemLabel,
-  });
-  if (serving.trackMode === "items") {
-    return {
-      trackMode: "items" as const,
-      gramsPerItem: serving.gramsPerItem,
-      itemLabel: serving.itemLabel,
-    };
+
+  const trackMode = ing.trackMode === "items" ? "items" : "grams";
+  const gramsPerItem = toNumber(ing.gramsPerItem);
+  const itemLabel = String(ing.itemLabel ?? "").trim().slice(0, 40) || "item";
+
+  if (trackMode === "items" && gramsPerItem > 0) {
+    return { trackMode: "items" as const, gramsPerItem, itemLabel };
   }
+
   return { trackMode: "grams" as const, gramsPerItem: 0, itemLabel: "" };
 }
 
 export function isItemMode(ing: IngredientServing | null | undefined): boolean {
   const n = normalizeIngredient(ing);
   return n.trackMode === "items" && n.gramsPerItem > 0;
-}
-
-export interface MealRow {
-  ingredientId: number;
-  weightGrams: number;
 }
 
 export function effectiveGrams(row: MealRow | null | undefined): number {
@@ -88,78 +86,38 @@ export function formatQuantityDisplay(
   return `${formatQuantity(qty)} ${label}`;
 }
 
-export function amountColumnLabel(): string {
-  return "Amount";
-}
-
 export function defaultQuantityForNewRow(ing: IngredientServing | null | undefined): number {
   return isItemMode(ing) ? 1 : 100;
 }
 
-export function defaultWeightGramsForNewRow(
-  ing: IngredientServing | null | undefined
-): number {
+export function defaultWeightGramsForNewRow(ing: IngredientServing | null | undefined): number {
   return gramsFromQuantity(defaultQuantityForNewRow(ing), ing);
 }
 
-export function inputStep(_ing: IngredientServing | null | undefined): string {
-  return "1";
-}
-
-export interface MacroPer100gFields {
+export function formatMacrosPerItemLine(ing: {
+  name?: string;
+  trackMode?: string;
+  gramsPerItem?: number | null;
+  itemLabel?: string | null;
   kcalPer100g?: number;
   proteinPer100g?: number;
   carbsPer100g?: number;
   fatPer100g?: number;
-}
-
-/** Macros for one unit (bar, bag, etc.) derived from per-100g values and serving size. */
-export function macrosPerItem(
-  ing: (IngredientServing & MacroPer100gFields) | null | undefined
-): MacroTotals | null {
-  if (!isItemMode(ing)) return null;
-  const n = normalizeIngredient(ing);
-  const factor = n.gramsPerItem / 100;
-  return {
-    calories: toNumber(ing?.kcalPer100g) * factor,
-    protein: toNumber(ing?.proteinPer100g) * factor,
-    carbs: toNumber(ing?.carbsPer100g) * factor,
-    fat: toNumber(ing?.fatPer100g) * factor,
-  };
-}
-
-export function formatMacrosPerItemLine(
-  ing: (IngredientServing & MacroPer100gFields) | null | undefined
-): string | null {
-  const perItem = macrosPerItem(ing);
-  if (!perItem) return null;
-  const label = normalizeIngredient(ing).itemLabel || "item";
-  const grams = normalizeIngredient(ing).gramsPerItem;
-  return `Per 1 ${label} (${grams}g): ${Math.round(perItem.calories)} cal · P ${perItem.protein.toFixed(1)} · C ${perItem.carbs.toFixed(1)} · F ${perItem.fat.toFixed(1)}`;
-}
-
-/** Resolved item label when switching to item mode (serving weight is automatic). */
-export function suggestedItemLabel(name: string): string {
-  return reconcileStoredServing({ name, trackMode: "items" }).itemLabel;
-}
-
-export function sanitizeServingPayload(item: {
-  id?: unknown;
-  trackMode?: unknown;
-  gramsPerItem?: unknown;
-  itemLabel?: unknown;
-}) {
-  const id = Number(item?.id);
-  if (!Number.isFinite(id) || id <= 0) return null;
-
-  const trackMode = item?.trackMode === "items" ? "items" : "grams";
-  if (trackMode === "grams") {
-    return { id, trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
+  kcalPerItem?: number;
+  proteinPerItem?: number;
+  carbsPerItem?: number;
+  fatPerItem?: number;
+}): string | null {
+  if (ing.kcalPerItem != null) {
+    const label = ing.itemLabel ?? "item";
+    return `${Math.round(ing.kcalPerItem)} cal · P ${(ing.proteinPerItem ?? 0).toFixed(1)} · C ${(ing.carbsPerItem ?? 0).toFixed(1)} · F ${(ing.fatPerItem ?? 0).toFixed(1)} per ${label}`;
   }
-
-  const gramsPerItem = toNumber(item.gramsPerItem);
-  if (gramsPerItem <= 0) return null;
-
-  const itemLabel = String(item.itemLabel || "item").trim().slice(0, 40) || "item";
-  return { id, trackMode: "items" as const, gramsPerItem, itemLabel };
+  const n = normalizeIngredient(ing as IngredientServing);
+  if (n.trackMode !== "items" || n.gramsPerItem <= 0) return null;
+  const factor = n.gramsPerItem / 100;
+  const kcal = (ing.kcalPer100g ?? 0) * factor;
+  const p = (ing.proteinPer100g ?? 0) * factor;
+  const c = (ing.carbsPer100g ?? 0) * factor;
+  const f = (ing.fatPer100g ?? 0) * factor;
+  return `${Math.round(kcal)} cal · P ${p.toFixed(1)} · C ${c.toFixed(1)} · F ${f.toFixed(1)} per ${n.itemLabel}`;
 }

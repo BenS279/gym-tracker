@@ -1,7 +1,6 @@
 import { ensureIngredientCatalogFoodCode } from "../lib/ensure-catalog-schema.js";
 import { ingredientFromCatalogRow, type CatalogRowLike } from "../lib/catalog-ingredient.js";
-import { isPackagedUnitFoodName } from "../lib/item-serving.js";
-import { resolveServingAtSave, resolveServingFromPackage } from "../lib/serving-at-save.js";
+import { resolveServingFromPackage } from "../lib/serving-at-save.js";
 import { query } from "../db.js";
 import {
   foodRegisterResultFromOff,
@@ -88,14 +87,7 @@ function servingFromRegister(item: FoodRegisterSearchResult) {
       itemLabel: (item.itemLabel || "item").slice(0, 40),
     };
   }
-  const defaultMode =
-    item.trackMode === "items" || isPackagedUnitFoodName(item.name) ? "items" : "grams";
-  return resolveServingAtSave({
-    name: item.name,
-    trackMode: defaultMode,
-    gramsPerItem: item.gramsPerItem,
-    itemLabel: item.itemLabel,
-  });
+  return { trackMode: "grams" as const, gramsPerItem: null, itemLabel: null };
 }
 
 async function applyServingToCatalog(

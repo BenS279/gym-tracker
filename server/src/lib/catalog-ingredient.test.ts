@@ -18,7 +18,7 @@ assert.equal(mars.gramsPerItem, 51);
 assert.equal(mars.itemLabel, "bar");
 assert.ok(mars.kcalPerItem != null && mars.kcalPerItem > 0);
 
-const legacy = ingredientFromCatalogRow({
+const itemsWithoutGrams = ingredientFromCatalogRow({
   id: 2,
   name: "Mars Bar",
   kcal_per_100g: "450",
@@ -30,8 +30,23 @@ const legacy = ingredientFromCatalogRow({
   item_label: null,
 });
 
-assert.equal(legacy.trackMode, "items");
-assert.ok(legacy.gramsPerItem != null && legacy.gramsPerItem > 0);
+assert.equal(itemsWithoutGrams.trackMode, "grams");
+assert.equal(itemsWithoutGrams.gramsPerItem, null);
+
+const yogurt = ingredientFromCatalogRow({
+  id: 4,
+  name: "Arla Skyr Icelandic Style Yogurt",
+  kcal_per_100g: "63",
+  protein_per_100g: "11",
+  carbs_per_100g: "4",
+  fat_per_100g: "0",
+  track_mode: "grams",
+  grams_per_item: null,
+  item_label: null,
+});
+
+assert.equal(yogurt.trackMode, "grams");
+assert.equal(yogurt.gramsPerItem, null);
 
 const oats = ingredientFromCatalogRow({
   id: 3,

@@ -1,8 +1,4 @@
-import {
-  guessItemLabel,
-  parseItemServing,
-  resolveAutoGramsPerItem,
-} from "./item-serving.js";
+import { parseItemServing } from "./item-serving.js";
 
 export interface FrozenServing {
   trackMode: "grams" | "items";
@@ -11,8 +7,7 @@ export interface FrozenServing {
 }
 
 /**
- * Resolve serving once when the user saves or imports a food. Result is stored in DB
- * and must not be re-inferred on read.
+ * Store exactly what the admin or member chose — no product-name heuristics.
  */
 export function resolveServingAtSave(input: {
   name: string;
@@ -20,29 +15,31 @@ export function resolveServingAtSave(input: {
   gramsPerItem?: number | null;
   itemLabel?: string | null;
 }): FrozenServing {
-  const name = String(input.name ?? "").trim();
   if (input.trackMode !== "items") {
     return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
   }
 
-  const label =
-    String(input.itemLabel ?? "")
-      .trim()
-      .slice(0, 40) || guessItemLabel(name);
-  const rawGrams =
+  const gramsPerItem =
     input.gramsPerItem != null && Number(input.gramsPerItem) > 0
       ? Number(input.gramsPerItem)
       : null;
-  const gramsPerItem = resolveAutoGramsPerItem(name, rawGrams, label);
+  const itemLabel =
+    String(input.itemLabel ?? "")
+      .trim()
+      .slice(0, 40) || "item";
+
+  if (gramsPerItem == null) {
+    return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
+  }
 
   return {
     trackMode: "items",
     gramsPerItem,
-    itemLabel: label,
+    itemLabel,
   };
 }
 
-/** OFF / register import — use package serving data, not name heuristics alone. */
+/** Open Food Facts import — package data only, not name pattern matching. */
 export function resolveServingFromPackage(input: {
   productName: string;
   servingSize?: string | null;

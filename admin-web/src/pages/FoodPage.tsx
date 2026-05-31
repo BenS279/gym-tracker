@@ -112,7 +112,10 @@ export function FoodPage() {
     };
     if (trackMode === "items") {
       const g = Number(form.gramsPerItem);
-      if (Number.isFinite(g) && g > 0) body.gramsPerItem = g;
+      if (!Number.isFinite(g) || g <= 0) {
+        throw new Error("Grams per item is required when tracking by individual items.");
+      }
+      body.gramsPerItem = g;
       if (form.itemLabel.trim()) body.itemLabel = form.itemLabel.trim();
     }
     return body;
@@ -271,11 +274,12 @@ export function FoodPage() {
           {form.trackAsItem ? (
             <div className="stats-grid">
               <div className="field">
-                <label>Grams per item (optional)</label>
+                <label>Grams per item</label>
                 <input
                   value={form.gramsPerItem}
                   onChange={(e) => setForm({ ...form, gramsPerItem: e.target.value })}
-                  placeholder="Auto-detected from name if empty"
+                  placeholder="e.g. 150"
+                  required
                 />
               </div>
               <div className="field">
