@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { detectPackCount, parseItemServing } from "./item-serving.js";
+import {
+  detectPackCount,
+  inferServingFromProductName,
+  parseItemServing,
+} from "./item-serving.js";
 
 const macros = { kcalPer100g: 440, proteinPer100g: 4, carbsPer100g: 70, fatPer100g: 14 };
 
@@ -144,5 +148,20 @@ const sausageRoll = parseItemServing({
 });
 assert.equal(sausageRoll.trackMode, "items");
 assert.equal(sausageRoll.itemLabel, "pastry");
+
+const pitta = inferServingFromProductName("Wholemeal pitta bread");
+assert.equal(pitta.trackMode, "items");
+assert.ok(pitta.gramsPerItem != null && pitta.gramsPerItem >= 40 && pitta.gramsPerItem <= 80);
+
+const baconMedallions = inferServingFromProductName("Smoked bacon medallions");
+assert.equal(baconMedallions.trackMode, "items");
+assert.ok(
+  baconMedallions.gramsPerItem != null &&
+    baconMedallions.gramsPerItem >= 20 &&
+    baconMedallions.gramsPerItem <= 60
+);
+
+const slicedLoaf = inferServingFromProductName("Sliced white loaf");
+assert.equal(slicedLoaf.trackMode, "grams");
 
 console.log("item-serving tests passed");

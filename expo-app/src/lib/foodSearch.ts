@@ -132,21 +132,28 @@ export interface FoodSearchApiResponse {
   offSkipped?: boolean;
 }
 
-/** Local catalog hits first, then additional CoFID / OFF hits from extended search. */
+/** Your catalog first, then CoFID / Open Food Facts from extended search. */
 export function mergeSearchResults(local: FoodSearchHit[], extended: FoodSearchHit[]): FoodSearchHit[] {
   const seen = new Set<string>();
   const out: FoodSearchHit[] = [];
-  for (const hit of local) {
+  const add = (hit: FoodSearchHit) => {
     const key = hitKey(hit);
-    if (seen.has(key)) continue;
+    if (seen.has(key)) return;
     seen.add(key);
     out.push(hit);
+  };
+
+  for (const hit of local) {
+    if (hit.source === "catalog") add(hit);
   }
   for (const hit of extended) {
-    const key = hitKey(hit);
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(hit);
+    if (hit.source === "catalog") add(hit);
+  }
+  for (const hit of local) {
+    if (hit.source !== "catalog") add(hit);
+  }
+  for (const hit of extended) {
+    if (hit.source !== "catalog") add(hit);
   }
   return out;
 }

@@ -1,4 +1,8 @@
-import { resolveAutoGramsPerItem, guessItemLabel } from "./item-serving.js";
+import {
+  guessItemLabel,
+  isPackagedUnitFoodName,
+  resolveAutoGramsPerItem,
+} from "./item-serving.js";
 
 export interface CatalogIngredientShape {
   id: number;
@@ -72,6 +76,23 @@ export function ingredientFromCatalogRow(row: CatalogRowLike): CatalogIngredient
 
   const storedMode = (row.track_mode ?? row.trackMode) === "items" ? "items" : "grams";
   if (storedMode !== "items") {
+    if (isPackagedUnitFoodName(base.name)) {
+      const itemLabel = guessItemLabel(base.name);
+      const gramsPerItem = resolveAutoGramsPerItem(base.name, null, itemLabel);
+      return {
+        ...base,
+        trackMode: "items",
+        gramsPerItem,
+        itemLabel,
+        ...perItemMacros(
+          base.kcalPer100g,
+          base.proteinPer100g,
+          base.carbsPer100g,
+          base.fatPer100g,
+          gramsPerItem
+        ),
+      };
+    }
     return { ...base, trackMode: "grams", gramsPerItem: null, itemLabel: null };
   }
 

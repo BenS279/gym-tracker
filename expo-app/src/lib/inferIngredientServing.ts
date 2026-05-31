@@ -63,8 +63,7 @@ export function isWeighableIngredient(productName: string): boolean {
     /\bmilk\b/,
     /\bwhey\b/,
     /\bprotein\s+powder\b/,
-    /\bbread\b/,
-    /\bloaf\b/,
+    /\b(loaf|bloomer|sliced\s*bread|bread\s*slices?)\b/,
   ];
   return patterns.some((pattern) => pattern.test(name));
 }
@@ -135,6 +134,9 @@ function isReasonableUnitPortionGrams(grams: number, productName: string): boole
   }
   if (/\b(can|bottle|pot)\b/.test(name)) {
     return grams >= 100 && grams <= 500;
+  }
+  if (/\b(medallion|rashers?|bacon|pitta|pita|naan|bagel)\b/.test(name)) {
+    return grams >= 15 && grams <= 120;
   }
   return grams >= 8 && grams <= 120;
 }

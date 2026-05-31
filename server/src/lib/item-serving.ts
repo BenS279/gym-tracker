@@ -173,8 +173,7 @@ export function isWeighableIngredient(productName: string): boolean {
     /\bwhey\b/,
     /\bprotein\s+powder\b/,
     /\bpowder\b/,
-    /\bbread\b/,
-    /\bloaf\b/,
+    /\b(loaf|bloomer|sliced\s*bread|bread\s*slices?)\b/,
   ];
   return patterns.some((pattern) => pattern.test(name));
 }
@@ -199,6 +198,27 @@ export function isBulkIngredientName(productName: string): boolean {
 
 export function prefersItemCountName(productName: string): boolean {
   return isPackagedUnitFoodName(productName);
+}
+
+/** Name-only serving guess when saving/importing without package data. */
+export function inferServingFromProductName(productName: string): {
+  trackMode: "grams" | "items";
+  gramsPerItem: number | null;
+  itemLabel: string | null;
+} {
+  const name = String(productName || "").trim();
+  if (!name || shouldTrackPer100g(name)) {
+    return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
+  }
+  if (isPackagedUnitFoodName(name)) {
+    const itemLabel = guessItemLabel(name);
+    return {
+      trackMode: "items",
+      gramsPerItem: resolveAutoGramsPerItem(name, null, itemLabel),
+      itemLabel,
+    };
+  }
+  return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
 }
 
 export function isReferenceServingGrams(grams: number): boolean {
@@ -239,6 +259,9 @@ function isReasonableUnitPortionGrams(grams: number, productName: string): boole
   }
   if (/\b(can|bottle)\b/.test(name)) {
     return grams >= 200 && grams <= 500;
+  }
+  if (/\b(medallion|rashers?|bacon|pitta|pita|naan|bagel)\b/.test(name)) {
+    return grams >= 15 && grams <= 120;
   }
   return grams >= 8 && grams <= 90;
 }

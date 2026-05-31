@@ -14,7 +14,9 @@ async function columnExists(table: string, column: string): Promise<boolean> {
     [table, column]
   );
   const exists = res.rows.length > 0;
-  cache.set(key, exists);
+  // Only cache positive results so a later db:migrate is picked up without redeploy.
+  if (exists) cache.set(key, true);
+  else cache.delete(key);
   return exists;
 }
 
@@ -30,7 +32,8 @@ async function tableExists(table: string): Promise<boolean> {
     [table]
   );
   const exists = res.rows.length > 0;
-  cache.set(key, exists);
+  if (exists) cache.set(key, true);
+  else cache.delete(key);
   return exists;
 }
 

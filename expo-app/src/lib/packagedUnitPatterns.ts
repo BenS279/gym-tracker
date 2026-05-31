@@ -43,6 +43,7 @@ const PROTEIN_SNACK_BRANDS: RegExp[] = [
 
 const BAKERY_PASTRY: RegExp[] = [
   /\b(mr\s*kipling|gu\b|mcvitie|fox'?s|warburtons?|greggs?|ginsters?)\b/,
+  /\b(pitta|pita|naan|bagel|hot\s*cross\s*bun|bread\s*roll|bread\s*bun|bap\b|ciabatta\s*roll|focaccia\s*roll|tea\s*cake)\b/,
   /\b(biscuit|cookie|cracker|wafer|shortbread|hobnob|digestive|rich\s*tea|custard\s*cream|ginger\s*nut|jaffa|eccles|madeleine)\b/,
   /\b(brownie|blondie|rocky\s*road|eclair|profiterole|choux|bakewell|flapjack|wagon\s*wheel|mince\s*pie|scotch\s*egg)\b/,
   /\b(sausage\s*roll|pork\s*pie|cornish\s*pasty|pasty|steak\s*bake|cheese\s*straw)\b/,
@@ -53,6 +54,8 @@ const BAKERY_PASTRY: RegExp[] = [
 ];
 
 const MEAT_FISH_UNITS: RegExp[] = [
+  /\b(medallion|rashers?|bacon\s*slice|streaky\s*bacon|back\s*bacon)\b/,
+  /\b(bacon(?!\s*(bits|flavour|flavor|flavoured|seasoning|crisp|crumb|pieces)))\b/,
   /\b(nugget|goujon|fish\s*finger|fish\s*cake|fishcake|chicken\s*strip|chicken\s*kiev|kiev)\b/,
   /\b(samosa|spring\s*roll|dim\s*sum|gyoza|dumpling|onigiri|sushi\s*roll)\b/,
   /\b(pizza(?!\s*(base|dough|crust|mix)))\b/,
@@ -125,6 +128,8 @@ export function typicalPackagedPortionGrams(productName: string): number | null 
   if (/\b(jaffa|eccles|wagon|mince\s*pie)\b/.test(name)) return 40;
   if (/\b(cake|slice|tart|flapjack|pie|pastry|muffin|cupcake|brownie|scone|croissant)\b/.test(name)) return 40;
   if (/\b(sausage\s*roll|pork\s*pie|pasty|steak\s*bake|scotch\s*egg)\b/.test(name)) return 100;
+  if (/\b(pitta|pita|naan|bagel|bread\s*roll|bread\s*bun|bap)\b/.test(name)) return 60;
+  if (/\b(medallion|rashers?|bacon)\b/.test(name)) return 35;
   if (/\b(sandwich|wrap|burger|panini|toastie)\b/.test(name)) return 180;
   if (/\b(nugget|goujon|fish\s*finger|fish\s*cake)\b/.test(name)) return 30;
   if (/\b(pizza)\b/.test(name)) return 350;
@@ -145,6 +150,8 @@ export function guessItemLabel(productName: string): string {
   if (/\b(bakewells?|cake|slice|tart|flapjack|pie|pastry|muffin|cupcake|brownie|scone|jaffa|eccles)\b/.test(name)) return "cake";
   if (/\b(biscuit|cookie|cracker|wafer|shortbread)\b/.test(name)) return "biscuit";
   if (/\b(sausage\s*roll|pork\s*pie|pasty|steak\s*bake|scotch\s*egg)\b/.test(name)) return "pastry";
+  if (/\b(pitta|pita|naan|bagel|bread\s*roll|bread\s*bun|bap)\b/.test(name)) return "item";
+  if (/\b(medallion|rashers?|bacon)\b/.test(name)) return "piece";
   if (/\b(sandwich|wrap|burger|panini|toastie|burrito|taco|hot\s*dog)\b/.test(name)) return "sandwich";
   if (/\b(nugget|goujon|fish\s*finger|fish\s*cake|samosa|spring\s*roll)\b/.test(name)) return "piece";
   if (/\b(pizza)\b/.test(name)) return "pizza";

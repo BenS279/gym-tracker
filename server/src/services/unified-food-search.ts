@@ -86,7 +86,8 @@ const COFID_BOOST = 80;
 
 const OFF_BOOST = 0;
 
-const MAX_RESULTS = 12;
+const MAX_RESULTS = 24;
+const MAX_CATALOG_RESULTS = 16;
 
 const OFF_TIMEOUT_MS = 5_000;
 
@@ -283,30 +284,25 @@ function mergeAndRank(
 
 
 
-  const catalogBoosted = catalog.map((h) => ({
+  const catalogBoosted = catalog
+    .map((h) => ({
+      ...h,
+      matchScore: (h.matchScore ?? 0) + CATALOG_BOOST,
+    }))
+    .sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
 
-    ...h,
-
-    matchScore: (h.matchScore ?? 0) + CATALOG_BOOST,
-
-  }));
-
-
-
-  const all = [...catalogBoosted, ...register, ...off].sort(
-
+  const external = [...register, ...off].sort(
     (a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0)
-
   );
 
-
-
-  for (const hit of all) {
-
+  for (const hit of catalogBoosted) {
     tryAdd(hit);
+    if (merged.length >= MAX_CATALOG_RESULTS) break;
+  }
 
+  for (const hit of external) {
     if (merged.length >= MAX_RESULTS) break;
-
+    tryAdd(hit);
   }
 
 
@@ -399,7 +395,7 @@ export async function searchUnifiedFoods(
 
 
 
-  const catalog = await searchIngredientCatalog(q, 8);
+  const catalog = await searchIngredientCatalog(q, MAX_CATALOG_RESULTS);
 
 
 

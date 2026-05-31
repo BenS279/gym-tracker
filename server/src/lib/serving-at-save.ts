@@ -1,4 +1,9 @@
-import { parseItemServing, resolveAutoGramsPerItem, guessItemLabel } from "./item-serving.js";
+import {
+  guessItemLabel,
+  inferServingFromProductName,
+  parseItemServing,
+  resolveAutoGramsPerItem,
+} from "./item-serving.js";
 
 export interface FrozenServing {
   trackMode: "grams" | "items";
@@ -18,7 +23,7 @@ export function resolveServingAtSave(input: {
 }): FrozenServing {
   const name = String(input.name ?? "").trim();
   if (input.trackMode !== "items") {
-    return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
+    return inferServingFromProductName(name);
   }
 
   const label =
