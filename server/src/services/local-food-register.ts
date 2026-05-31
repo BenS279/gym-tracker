@@ -1,12 +1,14 @@
 import { query } from "../db.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
+import { coreSearchPhrase } from "../lib/food-search-tokens.js";
 import {
-  buildTokenAndWhere,
+  buildCoreTokenOrWhere,
+  buildSearchTokenWhere,
   normalizeSearchTokens,
 } from "../lib/food-search-sql.js";
 import { type ParsedOffProduct } from "./open-food-facts.js";
 
-const REGISTER_CANDIDATE_POOL = 200;
+const REGISTER_CANDIDATE_POOL = 400;
 
 export function foodRegisterResultFromOff(
   product: ParsedOffProduct
@@ -145,7 +147,7 @@ export async function searchLocalFoodRegister(
   let rows: LocalFoodRegisterRow[] = [];
 
   try {
-    const { whereSql, params } = buildTokenAndWhere("search_text", tokens);
+    const { whereSql, params } = buildSearchTokenWhere("search_text", tokens);
     const tokenRes = await query<LocalFoodRegisterRow>(
       `SELECT food_code, source, name, category,
               kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
@@ -157,8 +159,31 @@ export async function searchLocalFoodRegister(
     );
     rows = tokenRes.rows;
 
+    if (rows.length < 30) {
+      const relaxed = buildCoreTokenOrWhere("search_text", tokens, params.length + 1);
+      if (relaxed) {
+        const relaxedRes = await query<LocalFoodRegisterRow>(
+          `SELECT food_code, source, name, category,
+                  kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
+           FROM food_register
+           WHERE ${relaxed.whereSql}
+           ORDER BY LENGTH(name) ASC
+           LIMIT ${REGISTER_CANDIDATE_POOL}`,
+          [...params, ...relaxed.params]
+        );
+        const seenCodes = new Set(rows.map((r) => r.food_code));
+        for (const row of relaxedRes.rows) {
+          if (!seenCodes.has(row.food_code)) {
+            seenCodes.add(row.food_code);
+            rows.push(row);
+          }
+        }
+      }
+    }
+
     if (rows.length < 20) {
       try {
+        const ftsQuery = coreSearchPhrase(tokens) || q;
         const fts = await query<LocalFoodRegisterRow>(
           `SELECT food_code, source, name, category,
                   kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
@@ -166,7 +191,7 @@ export async function searchLocalFoodRegister(
            WHERE to_tsvector('english', search_text) @@ plainto_tsquery('english', $1)
            ORDER BY ts_rank(to_tsvector('english', search_text), plainto_tsquery('english', $1)) DESC
            LIMIT $2`,
-          [q, REGISTER_CANDIDATE_POOL]
+          [ftsQuery, REGISTER_CANDIDATE_POOL]
         );
         const seenCodes = new Set(rows.map((r) => r.food_code));
         for (const row of fts.rows) {

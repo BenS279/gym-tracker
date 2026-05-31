@@ -1,11 +1,13 @@
 /**
  * Broad, order-independent SQL matching for food name search.
- * Each token must appear somewhere in the name (not necessarily adjacent).
+ * Core tokens must all match; optional tokens (e.g. "bar") boost ranking only.
  */
 
+import { partitionSearchTokens } from "./food-search-tokens.js";
 import { normalizeSearchTokens } from "../services/open-food-facts.js";
 
 export { normalizeSearchTokens };
+export { partitionSearchTokens, OPTIONAL_SEARCH_TOKENS } from "./food-search-tokens.js";
 
 /** SQL expression: lowercased name with apostrophes removed for fuzzy brand match. */
 export function normalizedNameExpr(column: string): string {
@@ -16,6 +18,10 @@ function tokenVariants(token: string): string[] {
   const variants = new Set<string>([token]);
   if (token.length >= 4) variants.add(token.slice(0, -1));
   if (token.endsWith("s") && token.length > 3) variants.add(token.slice(0, -1));
+  if (token.endsWith("gs") && token.length > 5) {
+    variants.add(`${token.slice(0, -1)}g`);
+  }
+  if (token === "kellogs" || token === "kellog") variants.add("kellogg");
   return [...variants];
 }
 
@@ -25,15 +31,29 @@ export interface TokenWhereClause {
   nextParamIndex: number;
 }
 
+function tokenMatchSql(norm: string, token: string, idx: number): { sql: string; params: string[]; nextIdx: number } {
+  const orParts: string[] = [];
+  const params: string[] = [];
+  let i = idx;
+  for (const variant of tokenVariants(token)) {
+    params.push(`%${variant}%`);
+    orParts.push(`${norm} LIKE $${i}`);
+    i += 1;
+  }
+  return { sql: `(${orParts.join(" OR ")})`, params, nextIdx: i };
+}
+
 /**
- * (tok1 in name) AND (tok2 in name) … — each token may match a fuzzy variant.
+ * All core tokens must appear in the column. Optional tokens are ignored for SQL
+ * (so "kellogs squares bar" still finds "... Squares Original" without the word "bar").
  */
-export function buildTokenAndWhere(
+export function buildSearchTokenWhere(
   column: string,
   tokens: string[],
   startParamIndex = 1
 ): TokenWhereClause {
-  if (tokens.length === 0) {
+  const { core } = partitionSearchTokens(tokens);
+  if (core.length === 0) {
     return { whereSql: "FALSE", params: [], nextParamIndex: startParamIndex };
   }
 
@@ -42,14 +62,11 @@ export function buildTokenAndWhere(
   const params: string[] = [];
   let idx = startParamIndex;
 
-  for (const token of tokens) {
-    const orParts: string[] = [];
-    for (const variant of tokenVariants(token)) {
-      params.push(`%${variant}%`);
-      orParts.push(`${norm} LIKE $${idx}`);
-      idx += 1;
-    }
-    parts.push(`(${orParts.join(" OR ")})`);
+  for (const token of core) {
+    const m = tokenMatchSql(norm, token, idx);
+    parts.push(m.sql);
+    params.push(...m.params);
+    idx = m.nextIdx;
   }
 
   return {
@@ -59,29 +76,39 @@ export function buildTokenAndWhere(
   };
 }
 
-/** Optional broader fallback: at least half the tokens (for extra candidate rows). */
-export function buildTokenOrWhere(
+/** @deprecated Use buildSearchTokenWhere */
+export function buildTokenAndWhere(
+  column: string,
+  tokens: string[],
+  startParamIndex = 1
+): TokenWhereClause {
+  return buildSearchTokenWhere(column, tokens, startParamIndex);
+}
+
+/** Broader fallback when core AND returns very few rows (long queries). */
+export function buildCoreTokenOrWhere(
   column: string,
   tokens: string[],
   startParamIndex: number
 ): TokenWhereClause | null {
-  if (tokens.length < 3) return null;
+  const { core } = partitionSearchTokens(tokens);
+  if (core.length < 3) return null;
 
   const norm = normalizedNameExpr(column);
-  const parts: string[] = [];
+  const caseParts: string[] = [];
   const params: string[] = [];
   let idx = startParamIndex;
 
-  for (const token of tokens) {
-    const variant = tokenVariants(token)[0];
-    params.push(`%${variant}%`);
-    parts.push(`${norm} LIKE $${idx}`);
-    idx += 1;
+  for (const token of core) {
+    const m = tokenMatchSql(norm, token, idx);
+    caseParts.push(`CASE WHEN ${m.sql} THEN 1 ELSE 0 END`);
+    params.push(...m.params);
+    idx = m.nextIdx;
   }
 
-  const minMatch = Math.max(2, Math.ceil(tokens.length / 2));
+  const minMatch = Math.max(2, core.length - 1);
   return {
-    whereSql: `(${parts.map((p) => `CASE WHEN ${p} THEN 1 ELSE 0 END`).join(" + ")}) >= ${minMatch}`,
+    whereSql: `(${caseParts.join(" + ")}) >= ${minMatch}`,
     params,
     nextParamIndex: idx,
   };

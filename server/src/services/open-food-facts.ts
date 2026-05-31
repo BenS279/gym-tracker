@@ -1,3 +1,4 @@
+import { coreSearchPhrase, partitionSearchTokens } from "../lib/food-search-tokens.js";
 import {
   macrosForGrams,
   parseItemServing,
@@ -7,7 +8,7 @@ import {
 const OFF_SEARCH_HOST = "https://world.openfoodfacts.org";
 const OFF_PRODUCT_HOSTS = ["https://world.openfoodfacts.org", "https://uk.openfoodfacts.org"];
 const OFF_SEARCH_TIMEOUT_MS = 12_000;
-const OFF_PAGE_SIZE = "24";
+const OFF_PAGE_SIZE = "48";
 const OFF_SEARCH_FIELDS =
   "code,product_name,brands,nutriments,countries_tags,serving_size,serving_quantity,product_quantity,quantity";
 const OFF_PRODUCT_FIELDS = OFF_SEARCH_FIELDS;
@@ -99,14 +100,26 @@ function tokenMatches(hayRaw: string, token: string): boolean {
   return false;
 }
 
-function matchedTokenCount(hay: string, tokens: string[]): number {
-  return tokens.filter((token) => tokenMatches(hay, token)).length;
+function optionalOffTokenSatisfied(hay: string, token: string, core: string[]): boolean {
+  if (tokenMatches(hay, token)) return true;
+  if ((token === "bar" || token === "bars") && core.includes("squares")) {
+    return /\bsquares?\b/.test(hay);
+  }
+  return false;
 }
 
-function requiredTokenMatches(tokenCount: number): number {
-  if (tokenCount <= 1) return 1;
-  if (tokenCount === 2) return 2;
-  return Math.max(2, Math.ceil(tokenCount * 0.5));
+function matchedTokenCount(hay: string, tokens: string[]): number {
+  const { core, optional } = partitionSearchTokens(tokens);
+  let n = core.filter((token) => tokenMatches(hay, token)).length;
+  n += optional.filter((token) => optionalOffTokenSatisfied(hay, token, core)).length;
+  return n;
+}
+
+function requiredTokenMatches(tokens: string[]): number {
+  const { core } = partitionSearchTokens(tokens);
+  if (core.length <= 1) return 1;
+  if (core.length === 2) return 2;
+  return core.length;
 }
 
 export function buildProductLabel(product: OffProductRow): string {
@@ -202,12 +215,15 @@ export function scoreOffProduct(
   if (tokens.length === 0) return 0;
 
   const hay = normalizeHaystack(`${product.product_name || ""} ${product.brands || ""}`);
-  const matched = matchedTokenCount(hay, tokens);
-  const required = requiredTokenMatches(tokens.length);
-  if (matched < required) {
-    if (matched >= 1 && tokens.length >= 2) return matched * 35;
+  const { core } = partitionSearchTokens(tokens);
+  const coreMatched = core.filter((token) => tokenMatches(hay, token)).length;
+  const required = requiredTokenMatches(tokens);
+  if (coreMatched < required) {
+    if (coreMatched >= 1 && core.length >= 2) return coreMatched * 35;
     return 0;
   }
+
+  const matched = matchedTokenCount(hay, tokens);
 
   for (const noise of NOISE_PHRASES) {
     if (hay.includes(noise)) return 0;
@@ -324,30 +340,20 @@ export function pickBestMatches(
   limit = 5
 ): ParsedOffProduct[] {
   const sorted = scored
-    .filter((entry) => entry.score >= 80)
+    .filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score);
-
-  if (sorted.length === 0) {
-    const relaxed = scored
-      .filter((entry) => entry.score > 0)
-      .sort((a, b) => b.score - a.score);
-    const dedupedRelaxed = dedupeParsedProducts(relaxed.map((e) => e.product));
-    return dedupedRelaxed.slice(0, limit);
-  }
 
   const deduped = dedupeParsedProducts(sorted.map((entry) => entry.product));
   return deduped.slice(0, Math.max(1, limit));
 }
 
-export async function searchOpenFoodFacts(
-  query: string,
-  limit = 5
+async function fetchAndScoreOff(
+  searchTerms: string,
+  tokens: string[],
+  phrase: string,
+  limit: number
 ): Promise<ParsedOffProduct[]> {
-  const tokens = normalizeSearchTokens(query);
-  if (tokens.length === 0) return [];
-
-  const phrase = tokens.join(" ");
-  const products = await fetchOffSearch(query, false);
+  const products = await fetchOffSearch(searchTerms, false);
   if (products.length === 0) return [];
 
   const scored = products
@@ -359,6 +365,25 @@ export async function searchOpenFoodFacts(
     .filter((entry): entry is { product: ParsedOffProduct; score: number } => entry != null);
 
   return pickBestMatches(scored, limit);
+}
+
+export async function searchOpenFoodFacts(
+  query: string,
+  limit = 5
+): Promise<ParsedOffProduct[]> {
+  const tokens = normalizeSearchTokens(query);
+  if (tokens.length === 0) return [];
+
+  const phrase = tokens.join(" ");
+  const corePhrase = coreSearchPhrase(tokens);
+
+  const primary = await fetchAndScoreOff(query, tokens, phrase, limit);
+  if (corePhrase.length >= 2 && corePhrase !== query.trim().toLowerCase()) {
+    const secondary = await fetchAndScoreOff(corePhrase, tokens, phrase, limit);
+    return dedupeParsedProducts([...primary, ...secondary]).slice(0, limit);
+  }
+
+  return primary;
 }
 
 export async function fetchOpenFoodFactsProduct(

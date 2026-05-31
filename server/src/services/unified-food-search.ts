@@ -106,17 +106,14 @@ function offProductToHit(product: ParsedOffProduct, score: number): RegisterFood
   return hit;
 }
 
-async function searchOffWithTimeout(
-  query: string,
-  limit: number
-): Promise<RegisterFoodSearchHit[]> {
+async function searchOffWithTimeout(query: string, limit: number): Promise<RegisterFoodSearchHit[]> {
   const timeout = new Promise<RegisterFoodSearchHit[]>((resolve) => {
     setTimeout(() => resolve([]), OFF_TIMEOUT_MS);
   });
 
   const work = (async () => {
     const products = await searchOpenFoodFacts(query, limit);
-    return products.map((product, idx) => offProductToHit(product, 400 - idx * 3));
+    return products.map((product, idx) => offProductToHit(product, 400 - idx * 2));
   })();
 
   return Promise.race([work, timeout]);
@@ -219,7 +216,7 @@ export async function searchUnifiedFoods(
 
   let off: RegisterFoodSearchHit[] = [];
   let offSkipped = false;
-  off = await searchOffWithTimeout(q, 30);
+  off = await searchOffWithTimeout(q, 40);
   offSkipped = off.length === 0;
 
   const results = mergeAndRank(catalog, register, off);

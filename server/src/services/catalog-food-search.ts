@@ -2,7 +2,8 @@ import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import {
-  buildTokenAndWhere,
+  buildCoreTokenOrWhere,
+  buildSearchTokenWhere,
   normalizeSearchTokens,
 } from "../lib/food-search-sql.js";
 
@@ -37,7 +38,7 @@ interface CatalogRow {
   item_label: string | null;
 }
 
-const CANDIDATE_POOL = 200;
+const CANDIDATE_POOL = 300;
 
 function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
   const ing = ingredientFromCatalogRow(row);
@@ -72,7 +73,7 @@ export async function searchIngredientCatalog(
   if (tokens.length === 0) return [];
 
   const phrase = tokens.join(" ");
-  const { whereSql, params } = buildTokenAndWhere("name", tokens);
+  const { whereSql, params } = buildSearchTokenWhere("name", tokens);
 
   const res = await query<CatalogRow>(
     `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
@@ -84,7 +85,30 @@ export async function searchIngredientCatalog(
     params
   );
 
-  const scored = res.rows
+  let rows = res.rows;
+  if (rows.length < 15) {
+    const relaxed = buildCoreTokenOrWhere("name", tokens, params.length + 1);
+    if (relaxed) {
+      const relaxedRes = await query<CatalogRow>(
+        `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+                track_mode, grams_per_item, item_label
+         FROM ingredient_catalog
+         WHERE ${relaxed.whereSql}
+         ORDER BY LENGTH(name) ASC
+         LIMIT ${CANDIDATE_POOL}`,
+        [...params, ...relaxed.params]
+      );
+      const seen = new Set(rows.map((r) => r.id));
+      for (const row of relaxedRes.rows) {
+        if (!seen.has(row.id)) {
+          seen.add(row.id);
+          rows.push(row);
+        }
+      }
+    }
+  }
+
+  const scored = rows
     .map((row) => ({
       row,
       score: scoreFoodRegisterName(row.name, tokens, phrase),

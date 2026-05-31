@@ -17,8 +17,8 @@ const scores = names.map((name) => ({
   score: scoreFoodRegisterName(name, tokens, phrase),
 }));
 
-const matched = scores.filter((s) => s.score > 0);
-assert.ok(matched.length >= 3, `expected 3+ matches, got ${matched.length}`);
+const matched = scores.filter((s) => s.score > 100);
+assert.ok(matched.length >= 3, `expected 3+ strong matches, got ${matched.length}`);
 assert.ok(
   matched.some((s) => s.name.includes("Squares") && s.name.includes("Chocolate")),
   "chocolate squares should match"
