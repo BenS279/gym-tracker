@@ -22,25 +22,23 @@ Open http://localhost:3000/health
 
 ## Admin panel (Phase 1)
 
+The admin UI is a **separate static deploy** (`admin-web/`). The API serves JSON only — it does not host the admin SPA in production.
+
 1. Apply migrations: `npm run db:migrate` (adds roles, login events, audit log; promotes `dev` to admin).
-2. Build the admin UI: `npm run admin:build` (or `cd ../admin-web && npm install && npm run build`).
-3. Restart the API (`npm run dev`).
-4. Open the admin panel:
-   - **Direct (API server):** http://localhost:3000/admin/
-   - **Same URL as the Expo web app (dev):** http://localhost:8081/admin/ — Metro proxies `/admin` to the API (API must still be running on port 3000).
+2. **Local dev** (pick one):
+   - **Vite dev server:** `npm run admin:dev` → http://localhost:5174/admin/ (API must be running: `npm run dev`)
+   - **API serves static:** `npm run admin:build`, set `ADMIN_SERVE_STATIC=true` in `.env`, restart API → http://localhost:3000/admin/
+3. **Production:** `npm run admin:build:prod`, deploy `admin-web/dist/` to static hosting at `/admin`. See `../admin-web/README.md`.
 
    Sign in with your admin account (e.g. `dev` / `dev123` after `db:seed-dev`).
 
 | Path | Purpose |
 |------|---------|
-| `/admin/` | Admin SPA (dark UI, separate from the member app) |
-| `/admin/api/login` | Admin login (admin role only) |
-| `/admin/api/users` | User management |
-| `/admin/api/ingredients` | Global food catalog |
-| `/admin/api/activity` | Dashboard stats + recent logins |
+| `/admin/` | Admin SPA (local with `ADMIN_SERVE_STATIC=true`, or separate static host in prod) |
+| `/admin/api/*` | Admin JSON API (local, no `API_PATH_PREFIX`) |
+| `/api/admin/*` | Admin JSON API (production with `API_PATH_PREFIX=/api`) |
 
-With `API_PATH_PREFIX=/api` (production), use `/api/admin/*` for the API and set `VITE_ADMIN_API_BASE=/api/admin` when building the admin UI.
-
+Expo web dev proxies `/admin` to the Vite dev server when `npm run admin:dev` is running. Set `EXPO_PUBLIC_ADMIN_URL` in production if admin is on a different origin.
 ## Database commands
 
 | Command | Purpose |
@@ -86,10 +84,14 @@ After `npm run db:setup`, run **`npm run db:seed-food-register`** once to load ~
 
 ## Cloud deployment
 
-1. Set `DATABASE_URL` and `JWT_SECRET` in the host environment.
-2. Run `npm run db:setup` once against the empty database.
-3. Run `npm run db:create-user` for your first account.
-4. Deploy with `npm start`.
+1. Set `DATABASE_URL`, `JWT_SECRET`, and `API_PATH_PREFIX=/api` in the host environment.
+2. Do **not** set `ADMIN_SERVE_STATIC` in production.
+3. Run `npm run db:setup` once against the empty database.
+4. Run `npm run db:create-user` for your first account.
+5. Deploy with `npm start` (Node web service only).
+6. Deploy admin separately: `npm run admin:build:prod`, upload `admin-web/dist/` to a static site at `/admin`.
+
+See **Admin panel** above and `../admin-web/README.md`.
 
 ## Daily dev workflow
 

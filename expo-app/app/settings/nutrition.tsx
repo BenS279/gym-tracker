@@ -1,7 +1,6 @@
 import React from "react";
 import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
-import { adminPanelUrl } from "../../src/lib/adminPanelUrl";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useColors } from "../../src/theme/ThemeContext";
 import { MealsLinksSection } from "../../src/components/settings/MealsLinksSection";
@@ -11,7 +10,6 @@ import { SettingsSubScreen } from "../../src/components/settings/SettingsSubScre
 function AdminPanelLink() {
   const colors = useColors();
   const router = useRouter();
-  const url = adminPanelUrl();
 
   return (
     <View style={{ marginBottom: 16 }}>

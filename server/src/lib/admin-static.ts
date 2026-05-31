@@ -24,14 +24,23 @@ function resolveAdminDistDir(): string | null {
   return null;
 }
 
+function adminServeStaticEnabled(): boolean {
+  return process.env.ADMIN_SERVE_STATIC === "true";
+}
+
 /**
  * Serve admin SPA at /admin/ (register on root before the main API at /).
+ * Disabled in production — set ADMIN_SERVE_STATIC=true for local dev only.
  */
 export function mountAdminStatic(root: Hono): boolean {
+  if (!adminServeStaticEnabled()) {
+    return false;
+  }
+
   const distDir = resolveAdminDistDir();
   if (!distDir) {
     console.warn(
-      "Admin UI not built — run: cd admin-web && npm install && npm run build"
+      "ADMIN_SERVE_STATIC=true but admin UI not built — run: cd admin-web && npm install && npm run build"
     );
     return false;
   }

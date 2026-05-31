@@ -3,12 +3,12 @@ import { dbErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
 import {
   fetchUserAuthState,
+  fetchUserCredentialsByUsername,
   userAuthStateAllowsLogin,
 } from "../../lib/user-auth-state.js";
 import { createAuthToken } from "../../lib/jwt.js";
 import { jsonError, parseJsonBody } from "../../lib/http.js";
 import { verifyPassword } from "../../lib/password.js";
-import type { UserRole, UserStatus } from "../../lib/user-account.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { recordLoginEvent } from "../../services/login-events.js";
 import { adminActivityRoutes } from "./activity.js";
@@ -38,21 +38,7 @@ adminRoutes.post("/login", async (c) => {
       jsonError(400, "Username and password are required.");
     }
 
-    const res = await query<{
-      id: string;
-      username: string;
-      display_name: string;
-      password_hash: string;
-      role: UserRole;
-      status: UserStatus;
-      deleted_at: Date | null;
-      must_reset_password: boolean;
-    }>(
-      `SELECT id, username, display_name, password_hash, role, status, deleted_at, must_reset_password
-       FROM users WHERE username = $1 LIMIT 1`,
-      [username]
-    );
-    const user = res.rows[0];
+    const user = await fetchUserCredentialsByUsername(username);
     const passwordOk = user && verifyPassword(password, user.password_hash);
     const adminOk = Boolean(passwordOk && user?.role === "admin");
 

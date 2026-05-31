@@ -16,6 +16,7 @@
     "db:seed-cofid-catalog": "tsx scripts/seed-cofid-catalog.ts",
     "db:create-user": "tsx scripts/create-user.ts",
     "admin:build": "npm run build --prefix ../admin-web",
+    "admin:build:prod": "npm run build:prod --prefix ../admin-web",
     "admin:dev": "npm run dev --prefix ../admin-web"
   },
   "dependencies": {

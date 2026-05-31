@@ -6,7 +6,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "export:web": "npx expo export -p web",
+    "export:web:prod": "node ../scripts/export-web-prod.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.0.4",

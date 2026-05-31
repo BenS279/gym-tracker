@@ -8,5 +8,26 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `003_remove_gym_categories.sql` | Removed deprecated category columns |
 | `004_users_auth.sql` | Added users + migrated `default` → `dev` (one-time upgrade) |
 | `008_rest_day_meals.sql` | Rest day meal plans table (mirrors `training_day_meals`) |
+| `009_admin.sql` | User roles/status, `login_events`, `admin_audit_log` |
+| `010_user_password_coach_role.sql` | `must_reset_password` column, `coach` role |
 
-For a new cloud database, run only `postgres/init/` — do not run `004_users_auth.sql` unless upgrading an old single-user database.
+## Production upgrades (existing databases)
+
+If the API was deployed before admin auth or password-reset work, apply pending migrations **once** against production `DATABASE_URL`:
+
+```bash
+cd server
+export DATABASE_URL="postgresql://..."   # your production connection string
+npm run db:migrate
+```
+
+All files in `postgres/migrations/` are **idempotent** (`IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS`) and safe to re-run.
+
+Minimum for login + admin panel (if upgrading from `004_users_auth` only):
+
+1. `009_admin.sql` — roles, status columns, login/audit tables
+2. `010_user_password_coach_role.sql` — password reset flag, coach role
+
+Or apply the full chain in order via `npm run db:migrate`.
+
+For a new cloud database, run only `postgres/init/` via `npm run db:setup` — do not run `004_users_auth.sql` unless upgrading an old single-user database.

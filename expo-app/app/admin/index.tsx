@@ -8,33 +8,19 @@ export default function AdminPanelScreen() {
   const url = adminPanelUrl();
 
   useEffect(() => {
-    if (Platform.OS !== "web") {
-      Linking.openURL(url).finally(() => {
-        if (router.canGoBack()) {
-          router.back();
-        } else {
-          router.replace("/(tabs)");
-        }
-      });
+    if (Platform.OS === "web" && typeof window !== "undefined") {
+      window.location.replace(url);
+      return;
     }
-  }, [router, url]);
 
-  if (Platform.OS === "web") {
-    return (
-      <View style={{ flex: 1, backgroundColor: "#0f1419" }}>
-        <iframe
-          title="Gym Tracker Admin"
-          src={url}
-          style={{
-            border: "none",
-            width: "100%",
-            height: "100%",
-            display: "block",
-          }}
-        />
-      </View>
-    );
-  }
+    Linking.openURL(url).finally(() => {
+      if (router.canGoBack()) {
+        router.back();
+      } else {
+        router.replace("/(tabs)");
+      }
+    });
+  }, [router, url]);
 
   return (
     <View
@@ -48,7 +34,9 @@ export default function AdminPanelScreen() {
     >
       <ActivityIndicator color="#e8a317" size="large" />
       <Text style={{ color: "#8fa3b8", marginTop: 16, textAlign: "center" }}>
-        Opening admin panel in your browser…
+        {Platform.OS === "web"
+          ? "Redirecting to admin panel…"
+          : "Opening admin panel in your browser…"}
       </Text>
     </View>
   );

@@ -1,62 +1,129 @@
-# DigitalOcean App Platform — gym.sleeps.dev / api.gym.sleeps.dev
-# Component names must match your DO app (gym-tracker-server, gym-tracker-expo-app).
+# DigitalOcean App Platform — gym.sleeps.dev
+
+# Two components: API (web service) + member static (expo export includes admin at /admin/).
+
+
 
 name: gym-app
+
 region: lon
 
+
+
 databases:
+
   - name: gym-db
+
     engine: PG
+
     version: "16"
+
     production: false
 
+
+
 services:
+
   - name: gym-tracker-server
+
     github:
+
       repo: BenS279/gym-tracker
+
       branch: main
+
       deploy_on_push: true
+
     source_dir: /server
+
     build_command: npm ci
+
     run_command: npm start
+
     http_port: 3000
+
     instance_count: 1
+
     instance_size_slug: basic-xxs
+
     envs:
+
       - key: DATABASE_URL
+
         scope: RUN_TIME
+
         value: ${gym-db.DATABASE_URL}
+
       - key: JWT_SECRET
+
         scope: RUN_TIME
+
         type: SECRET
+
       - key: NODE_ENV
+
         scope: RUN_TIME
+
         value: production
+
       - key: API_PATH_PREFIX
+
         scope: RUN_TIME
+
         value: /api
+
     routes:
+
       - path: /api
+
         preserve_path_prefix: true
+
     health_check:
+
       http_path: /api/health
+
       initial_delay_seconds: 20
+
       period_seconds: 30
 
+
+
 static_sites:
+
   - name: gym-tracker-expo-app
+
     github:
+
       repo: BenS279/gym-tracker
+
       branch: main
+
       deploy_on_push: true
+
     source_dir: /expo-app
-    build_command: npm ci && npx expo export -p web
+
+    build_command: npm ci && cd ../admin-web && npm ci && cd .. && node scripts/export-web-prod.mjs
+
     output_dir: /dist
+
     environment_slug: node-js
+
     envs:
+
       - key: EXPO_PUBLIC_API_BASE_URL
+
         scope: BUILD_TIME
-        value: https://gym-app-e7j9z.ondigitalocean.app/api
+
+        value: https://gym.sleeps.dev/api
+
+      - key: EXPO_PUBLIC_ADMIN_URL
+
+        scope: BUILD_TIME
+
+        value: https://gym.sleeps.dev/admin/
+
     routes:
+
       - path: /
+
     catchall_document: index.html

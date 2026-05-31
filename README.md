@@ -65,12 +65,16 @@ npm run db:create-user -- yourusername yourpassword "Your Name"
 
 4. Deploy the server with `JWT_SECRET` set to a strong random value.
 5. Point the Expo/web build at your API URL via `EXPO_PUBLIC_API_BASE_URL`.
+6. Deploy member static (includes admin): from repo root, `npm run export:web:prod` → upload `expo-app/dist/`.
+
+See **`DEPLOY.md`** for the full gym.sleeps.dev checklist (API + member static with bundled admin).
 
 ## Project layout
 
 | Path | Purpose |
 |------|---------|
 | `expo-app/` | React Native / Expo client |
+| `admin-web/` | Admin panel (bundled into member static export at `/admin/`) |
 | `server/` | Hono API (TypeScript) |
 | `postgres/init/` | Idempotent schema SQL (auto-run by Docker) |
 | `postgres/seed-dev.sql` | Optional local test users |

@@ -146,7 +146,9 @@ if (!API_PREFIX) {
   root.route("/admin/api", adminApi);
 }
 
-mountAdminStatic(root);
+if (mountAdminStatic(root)) {
+  console.log("Admin UI static serving enabled (ADMIN_SERVE_STATIC=true)");
+}
 
 if (API_PREFIX) {
   root.route(API_PREFIX, api);

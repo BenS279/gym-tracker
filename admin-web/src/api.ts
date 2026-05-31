@@ -1,5 +1,7 @@
-/** Default /admin/api (integrated server). For API_PATH_PREFIX=/api builds: VITE_ADMIN_API_BASE=/api/admin */
-const API_BASE = import.meta.env.VITE_ADMIN_API_BASE ?? "/admin/api";
+/** Production static site: /api/admin. Local Node server: /admin/api */
+const API_BASE =
+  import.meta.env.VITE_ADMIN_API_BASE ??
+  (import.meta.env.PROD ? "/api/admin" : "/admin/api");
 
 const TOKEN_KEY = "gym_admin_token";
 

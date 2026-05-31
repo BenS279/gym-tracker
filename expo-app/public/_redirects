@@ -1,0 +1,4 @@
+# SPA fallback (Netlify / some static hosts).
+# Member routes → root index.html; admin client routes → /admin/index.html.
+/admin/*    /admin/index.html   200
+/*          /index.html         200

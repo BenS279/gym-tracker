@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   base: "/admin/",
   server: {
+    host: "0.0.0.0",
     port: 5174,
     proxy: {
       "/admin/api": {

@@ -1,0 +1,58 @@
+---
+description: Production deployment for gym.sleeps.dev — two DO components, bundled admin, build commands, migrations
+globs:
+  - DEPLOY.md
+  - .do/**
+  - server/**
+  - admin-web/**
+  - expo-app/**
+alwaysApply: false
+---
+
+# gym.sleeps.dev deployment
+
+## Architecture (Option A — bundled admin)
+
+Two DigitalOcean App Platform components on **one domain**:
+
+1. **API** — Node web service from `server/`, `API_PATH_PREFIX=/api` → JSON at `/api/*`
+2. **Member app** — static export from `expo-app/` → `/` **and** bundled admin SPA at `/admin/`
+
+Admin is built with `admin-web` (`npm run build:prod`), copied to `expo-app/public/admin/`, then included in `expo export`. No separate admin static component on DO.
+
+**Never** serve the admin SPA from the API in production. `ADMIN_SERVE_STATIC=true` is local dev only.
+
+## Build before deploy
+
+From repo root:
+
+```bash
+cd server && npm ci && npm run typecheck
+cd ../admin-web && npm ci && cd ..
+cd expo-app && npm ci && cd ..
+npm run export:web:prod
+```
+
+Or: `npm run admin:bundle` then `cd expo-app && EXPO_PUBLIC_API_BASE_URL=https://gym.sleeps.dev/api npm run export:web`
+
+Admin production build must use `VITE_ADMIN_API_BASE=/api/admin` (`npm run build:prod` / `admin:bundle`).
+
+## API environment (production)
+
+- `API_PATH_PREFIX=/api`
+- `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`
+- Do **not** set `ADMIN_SERVE_STATIC`
+
+## Database
+
+- Fresh DB: `npm run db:setup` once
+- Existing prod DB after schema changes: `npm run db:migrate` (includes `009_admin.sql`, `010_user_password_coach_role.sql`)
+- Migrations are idempotent; safe to re-run
+
+## Schema graceful fallback
+
+`server/src/lib/db-schema.ts` probes for optional columns/tables (`must_reset_password`, `login_events`) so login works before migrations are applied. Do not remove this pattern when adding optional schema.
+
+## Verify
+
+`node scripts/verify-deploy-ready.mjs --strict` before release. See root `DEPLOY.md` for full checklist.

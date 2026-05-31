@@ -9,22 +9,15 @@ import {
   slugUserId,
   validatePassword,
   type UserRole,
-  type UserStatus,
 } from "../lib/user-account.js";
-import { fetchUserAuthState, userAuthStateAllowsLogin } from "../lib/user-auth-state.js";
+import {
+  fetchUserAuthState,
+  fetchUserCredentialsByUsername,
+  userAuthStateAllowsLogin,
+} from "../lib/user-auth-state.js";
+import { usersHasMustResetPassword } from "../lib/db-schema.js";
 import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
-
-interface UserRow {
-  id: string;
-  username: string;
-  display_name: string;
-  password_hash: string;
-  role: UserRole;
-  status: UserStatus;
-  deleted_at: Date | null;
-  must_reset_password: boolean;
-}
 
 function publicAuthUser(user: {
   id: string;
@@ -56,12 +49,7 @@ authRoutes.post("/login", async (c) => {
       jsonError(400, "Username and password are required.");
     }
 
-    const res = await query<UserRow>(
-      `SELECT id, username, display_name, password_hash, role, status, deleted_at, must_reset_password
-       FROM users WHERE username = $1 LIMIT 1`,
-      [username]
-    );
-    const user = res.rows[0];
+    const user = await fetchUserCredentialsByUsername(username);
     const passwordOk = user && verifyPassword(password, user.password_hash);
 
     await recordLoginEvent(c, {
@@ -117,8 +105,11 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
       return c.json({ error: e instanceof Error ? e.message : "Invalid password." }, 400);
     }
 
+    const resetCol = (await usersHasMustResetPassword())
+      ? "must_reset_password"
+      : "FALSE AS must_reset_password";
     const res = await query<{ password_hash: string; must_reset_password: boolean }>(
-      `SELECT password_hash, must_reset_password FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT password_hash, ${resetCol} FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     );
     const row = res.rows[0];
@@ -133,10 +124,17 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
     }
 
     const passwordHash = hashPassword(newPassword);
-    await query(
-      `UPDATE users SET password_hash = $2, must_reset_password = FALSE, updated_at = NOW() WHERE id = $1`,
-      [userId, passwordHash]
-    );
+    if (await usersHasMustResetPassword()) {
+      await query(
+        `UPDATE users SET password_hash = $2, must_reset_password = FALSE, updated_at = NOW() WHERE id = $1`,
+        [userId, passwordHash]
+      );
+    } else {
+      await query(
+        `UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1`,
+        [userId, passwordHash]
+      );
+    }
 
     return c.json({ ok: true });
   } catch (err) {
@@ -205,6 +203,9 @@ authRoutes.post("/users", authMiddleware, async (c) => {
 authRoutes.get("/me", authMiddleware, async (c) => {
   const userId = getAuthUserId(c);
   try {
+    const resetCol = (await usersHasMustResetPassword())
+      ? "must_reset_password"
+      : "FALSE AS must_reset_password";
     const res = await query<{
       id: string;
       username: string;
@@ -212,7 +213,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
       role: UserRole;
       must_reset_password: boolean;
     }>(
-      `SELECT id, username, display_name, role, must_reset_password FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT id, username, display_name, role, ${resetCol} FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     );
     const user = res.rows[0];

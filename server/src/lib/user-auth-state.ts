@@ -1,4 +1,5 @@
 import { query } from "../db.js";
+import { usersHasMustResetPassword } from "./db-schema.js";
 import type { UserRole, UserStatus } from "./user-account.js";
 import { canUserLogin } from "./user-account.js";
 
@@ -12,6 +13,17 @@ export interface UserAuthState {
   mustResetPassword: boolean;
 }
 
+export interface UserCredentialsRow {
+  id: string;
+  username: string;
+  display_name: string;
+  password_hash: string;
+  role: UserRole;
+  status: UserStatus;
+  deleted_at: Date | null;
+  must_reset_password: boolean;
+}
+
 interface UserAuthRow {
   id: string;
   username: string;
@@ -22,9 +34,28 @@ interface UserAuthRow {
   must_reset_password: boolean;
 }
 
+async function mustResetPasswordSelect(): Promise<string> {
+  return (await usersHasMustResetPassword())
+    ? "must_reset_password"
+    : "FALSE AS must_reset_password";
+}
+
+export async function fetchUserCredentialsByUsername(
+  username: string
+): Promise<UserCredentialsRow | null> {
+  const resetCol = await mustResetPasswordSelect();
+  const res = await query<UserCredentialsRow>(
+    `SELECT id, username, display_name, password_hash, role, status, deleted_at, ${resetCol}
+     FROM users WHERE username = $1 LIMIT 1`,
+    [username]
+  );
+  return res.rows[0] ?? null;
+}
+
 export async function fetchUserAuthState(userId: string): Promise<UserAuthState | null> {
+  const resetCol = await mustResetPasswordSelect();
   const res = await query<UserAuthRow>(
-    `SELECT id, username, display_name, role, status, deleted_at, must_reset_password
+    `SELECT id, username, display_name, role, status, deleted_at, ${resetCol}
      FROM users WHERE id = $1 LIMIT 1`,
     [userId]
   );

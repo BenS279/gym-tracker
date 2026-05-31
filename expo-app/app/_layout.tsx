@@ -51,8 +51,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading) return;
     const onLogin = segments[0] === "login";
-    const onAdmin = segments[0] === "admin";
     const onResetPassword = segments[0] === "reset-password";
+    const onAdmin = segments[0] === "admin";
     if (!user && !onLogin && !onAdmin) {
       router.replace("/login");
     } else if (user?.mustResetPassword && !onResetPassword) {
