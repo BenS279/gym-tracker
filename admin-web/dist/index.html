@@ -5,7 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f1419" />
     <title>Gym Tracker Admin</title>
-    <script type="module" crossorigin src="/admin/assets/index-CeN6TIkl.js"></script>
+    <!-- React Router basename is /admin/ — /admin (no slash) renders a blank page on static hosts -->
+    <script>
+      (function () {
+        var p = location.pathname;
+        if (p === "/admin" || p === "/admin/index.html") {
+          location.replace("/admin/");
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/admin/assets/index-DSN4AbEe.js"></script>
     <link rel="stylesheet" crossorigin href="/admin/assets/index-CntNNNs3.css">
   </head>
   <body>

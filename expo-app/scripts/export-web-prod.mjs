@@ -31,6 +31,33 @@ execSync("node scripts/copy-admin.mjs --skip-build --dist-only", {
   stdio: "inherit",
 });
 
-execSync("node scripts/verify-dist-admin.mjs", { cwd: expoApp, stdio: "inherit" });
+const adminIndex = path.join(expoApp, "dist", "admin", "index.html");
+const rootIndex = path.join(expoApp, "dist", "index.html");
+if (!fs.existsSync(adminIndex)) {
+  console.error("dist/admin/index.html missing — admin bundle failed");
+  process.exit(1);
+}
+const adminHtml = fs.readFileSync(adminIndex, "utf8");
+const rootHtml = fs.existsSync(rootIndex) ? fs.readFileSync(rootIndex, "utf8") : "";
+if (!adminHtml.includes("Gym Tracker Admin")) {
+  console.error('dist/admin/index.html is not the admin SPA (missing "Gym Tracker Admin")');
+  process.exit(1);
+}
+if (adminHtml.includes("__EXPO_ROUTER_HYDRATE__")) {
+  console.error("dist/admin/index.html is the Expo member app — admin copy failed");
+  process.exit(1);
+}
+if (rootHtml && adminHtml === rootHtml) {
+  console.error("dist/admin/index.html is identical to dist/index.html");
+  process.exit(1);
+}
+const adminAssets = path.join(expoApp, "dist", "admin", "assets");
+if (!fs.existsSync(adminAssets) || !fs.readdirSync(adminAssets).some((f) => f.endsWith(".js"))) {
+  console.error("dist/admin/assets/*.js missing");
+  process.exit(1);
+}
+console.log(
+  `Admin bundle OK — admin ${fs.statSync(adminIndex).size}B, member ${rootHtml ? fs.statSync(rootIndex).size : 0}B`
+);
 
 console.log("Production export ready at expo-app/dist/");
