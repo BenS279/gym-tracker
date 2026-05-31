@@ -1,0 +1,200 @@
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiFetch } from "../api";
+
+interface UserDetail {
+  user: {
+    id: string;
+    username: string;
+    displayName: string;
+    role: string;
+    status: string;
+    createdAt: string;
+    lastLoginAt: string | null;
+    deletedAt: string | null;
+    blockedAt: string | null;
+    blockedReason: string | null;
+  };
+  stats: {
+    dailyLogCount: number;
+    workoutSessionCount: number;
+    hasRoadmap: boolean;
+  };
+}
+
+export function UserDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const [data, setData] = useState<UserDetail | null>(null);
+  const [error, setError] = useState("");
+  const [blockReason, setBlockReason] = useState("");
+  const [hardConfirm, setHardConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    setError("");
+    try {
+      const res = await apiFetch<UserDetail>(`/users/${id}`);
+      setData(res);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load user.");
+    }
+  }, [id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function patchStatus(status: "active" | "blocked") {
+    if (!id) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/status`, {
+        method: "PATCH",
+        body: { status, reason: blockReason || undefined },
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Action failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function softDelete() {
+    if (!id || !confirm("Soft-delete this user? They cannot log in until restored.")) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}`, { method: "DELETE" });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore() {
+    if (!id) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/restore`, { method: "POST" });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Restore failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hardDelete(e: FormEvent) {
+    e.preventDefault();
+    if (!id || !data) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}?hard=1`, {
+        method: "DELETE",
+        body: { confirmUsername: hardConfirm },
+      });
+      window.location.href = `${import.meta.env.BASE_URL}users`.replace(/\/+/g, "/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Hard delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!data) return <p className="muted">{error || "Loading…"}</p>;
+
+  const u = data.user;
+  const isDeleted = Boolean(u.deletedAt);
+  const isBlocked = u.status === "blocked";
+
+  return (
+    <>
+      <p>
+        <Link to="/users">← Users</Link>
+      </p>
+      <div className="page-header">
+        <h1>{u.displayName}</h1>
+        <span className="muted">@{u.username}</span>
+      </div>
+      {error ? <p className="error">{error}</p> : null}
+
+      <div className="card">
+        <h2>Account</h2>
+        <p>
+          Status: <strong>{isDeleted ? "deleted" : u.status}</strong> · Role: {u.role}
+        </p>
+        <p className="muted">Created {new Date(u.createdAt).toLocaleString()}</p>
+        <p className="muted">
+          Last login {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"}
+        </p>
+        {u.blockedReason ? <p className="muted">Block reason: {u.blockedReason}</p> : null}
+      </div>
+
+      <div className="card">
+        <h2>Usage</h2>
+        <p>Daily logs: {data.stats.dailyLogCount}</p>
+        <p>Workout sessions: {data.stats.workoutSessionCount}</p>
+        <p>Coaching roadmap: {data.stats.hasRoadmap ? "yes" : "no"}</p>
+      </div>
+
+      <div className="card">
+        <h2>Actions</h2>
+        {!isDeleted ? (
+          <>
+            {isBlocked ? (
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => patchStatus("active")}
+              >
+                Unblock
+              </button>
+            ) : (
+              <>
+                <div className="field">
+                  <label>Block reason (optional)</label>
+                  <input value={blockReason} onChange={(e) => setBlockReason(e.target.value)} />
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-danger"
+                  disabled={busy}
+                  onClick={() => patchStatus("blocked")}
+                >
+                  Block user
+                </button>
+              </>
+            )}
+            <div className="actions">
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={softDelete}>
+                Soft delete
+              </button>
+            </div>
+          </>
+        ) : (
+          <button type="button" className="btn" disabled={busy} onClick={restore}>
+            Restore account
+          </button>
+        )}
+
+        <form className="card" style={{ marginTop: "1rem", borderColor: "var(--danger)" }} onSubmit={hardDelete}>
+          <h3 style={{ color: "var(--danger)" }}>Hard delete</h3>
+          <p className="muted">
+            Permanently removes this account and all user data. Cannot be undone.
+          </p>
+          <div className="field">
+            <label>Type username to confirm: {u.username}</label>
+            <input value={hardConfirm} onChange={(e) => setHardConfirm(e.target.value)} required />
+          </div>
+          <button type="submit" className="btn btn-danger" disabled={busy || hardConfirm !== u.username}>
+            Hard delete forever
+          </button>
+        </form>
+      </div>
+    </>
+  );
+}

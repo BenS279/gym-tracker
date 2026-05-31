@@ -2,12 +2,18 @@ import { createMiddleware } from "hono/factory";
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { verifyAuthToken } from "../lib/jwt.js";
+import type { UserRole } from "../lib/user-account.js";
+import {
+  fetchUserAuthState,
+  userAuthStateAllowsLogin,
+} from "../lib/user-auth-state.js";
 
 declare module "hono" {
   interface ContextVariableMap {
     userId: string;
     username: string;
     displayName: string;
+    role: UserRole;
   }
 }
 
@@ -19,6 +25,10 @@ export function getAuthUserId(c: Context): string {
   return userId;
 }
 
+export function getAuthRole(c: Context): UserRole {
+  return c.get("role") ?? "user";
+}
+
 export const authMiddleware = createMiddleware(async (c, next) => {
   const header = c.req.header("Authorization") ?? "";
   const match = header.match(/^Bearer\s+(.+)$/i);
@@ -28,11 +38,28 @@ export const authMiddleware = createMiddleware(async (c, next) => {
 
   try {
     const payload = await verifyAuthToken(match[1]);
-    c.set("userId", payload.sub);
-    c.set("username", payload.username);
-    c.set("displayName", payload.displayName);
+    const state = await fetchUserAuthState(payload.sub);
+    if (!state || !userAuthStateAllowsLogin(state)) {
+      const message =
+        state?.status === "blocked"
+          ? "This account is temporarily blocked."
+          : "This account is not available.";
+      return c.json({ error: message }, 403);
+    }
+    c.set("userId", state.id);
+    c.set("username", state.username);
+    c.set("displayName", state.displayName);
+    c.set("role", state.role);
     await next();
   } catch {
     return c.json({ error: "Unauthorized." }, 401);
   }
+});
+
+/** Member routes: catalog writes require admin role. */
+export const requireAdminRoleMiddleware = createMiddleware(async (c, next) => {
+  if (getAuthRole(c) !== "admin") {
+    return c.json({ error: "Admin access required." }, 403);
+  }
+  await next();
 });

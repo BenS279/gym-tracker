@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
-import { getAuthUserId } from "../middleware/auth.js";
+import { getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { resolveServingAtSave } from "../lib/serving-at-save.js";
@@ -116,6 +116,15 @@ function isUniqueViolation(err: unknown): boolean {
 }
 
 export const ingredientsRoutes = new Hono();
+
+ingredientsRoutes.use("/import", requireAdminRoleMiddleware);
+ingredientsRoutes.use("/", async (c, next) => {
+  const method = c.req.method;
+  if (method === "POST" || method === "PUT" || method === "DELETE") {
+    return requireAdminRoleMiddleware(c, next);
+  }
+  await next();
+});
 
 ingredientsRoutes.get("/", async (c) => {
   try {

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
+import { appCors } from "./lib/cors.js";
 import { HTTPException } from "hono/http-exception";
 import { dbErrorMessage } from "./config.js";
 import { query } from "./db.js";
@@ -22,6 +22,8 @@ import { workoutSessionsRoutes } from "./routes/workout-sessions.js";
 import { authRoutes } from "./routes/auth.js";
 import { clearDataRoutes } from "./routes/clear-data.js";
 import { authMiddleware } from "./middleware/auth.js";
+import { adminRoutes } from "./routes/admin/index.js";
+import { mountAdminStatic } from "./lib/admin-static.js";
 
 const REQUIRED_TABLES = [
   "daily_log",
@@ -45,20 +47,7 @@ const API_PREFIX = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
 
 const api = new Hono();
 
-api.use(
-  "*",
-  cors({
-    origin: (origin) => {
-      if (origin && /^https?:\/\//i.test(origin)) {
-        return origin;
-      }
-      return "*";
-    },
-    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowHeaders: ["Content-Type", "Authorization", "X-Dev-Date"],
-    maxAge: 86400,
-  })
-);
+api.use("*", appCors);
 
 api.onError((err, c) => {
   if (err instanceof HTTPException) {
@@ -141,9 +130,24 @@ for (const [path, routes] of phpRoutes) {
   mountProtectedRoute(path, routes);
 }
 
+if (API_PREFIX) {
+  api.route("/admin", adminRoutes);
+}
+
 api.all("*", (c) => c.json({ error: "Not found." }, 404));
 
 const root = new Hono();
+
+// Admin API before admin SPA — /admin/* would otherwise return HTML for /admin/api/*.
+if (!API_PREFIX) {
+  const adminApi = new Hono();
+  adminApi.use("*", appCors);
+  adminApi.route("/", adminRoutes);
+  root.route("/admin/api", adminApi);
+}
+
+mountAdminStatic(root);
+
 if (API_PREFIX) {
   root.route(API_PREFIX, api);
 } else {

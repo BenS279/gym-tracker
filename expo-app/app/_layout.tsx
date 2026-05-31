@@ -32,6 +32,7 @@ function ThemedApp() {
         <Stack.Screen name="supplements" />
         <Stack.Screen name="coaching-roadmap" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="admin" options={{ headerShown: false }} />
         <Stack.Screen name="workout-programs" />
         <Stack.Screen name="workout-program-editor" />
         <Stack.Screen name="rest-day-meals" />
@@ -49,7 +50,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading) return;
     const onLogin = segments[0] === "login";
-    if (!user && !onLogin) {
+    const onAdmin = segments[0] === "admin";
+    if (!user && !onLogin && !onAdmin) {
       router.replace("/login");
     } else if (user && onLogin) {
       router.replace("/(tabs)");

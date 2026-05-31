@@ -5,17 +5,23 @@ import { createAuthToken } from "../lib/jwt.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { jsonError, parseJsonBody } from "../lib/http.js";
 import {
-  DEV_ADMIN_USERNAME,
   normalizeUsername,
   slugUserId,
+  type UserRole,
+  type UserStatus,
 } from "../lib/user-account.js";
-import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
+import { userAuthStateAllowsLogin } from "../lib/user-auth-state.js";
+import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
+import { recordLoginEvent } from "../services/login-events.js";
 
 interface UserRow {
   id: string;
   username: string;
   display_name: string;
   password_hash: string;
+  role: UserRole;
+  status: UserStatus;
+  deleted_at: Date | null;
 }
 
 export const authRoutes = new Hono();
@@ -33,14 +39,40 @@ authRoutes.post("/login", async (c) => {
     }
 
     const res = await query<UserRow>(
-      `SELECT id, username, display_name, password_hash
+      `SELECT id, username, display_name, password_hash, role, status, deleted_at
        FROM users WHERE username = $1 LIMIT 1`,
       [username]
     );
     const user = res.rows[0];
-    if (!user || !verifyPassword(password, user.password_hash)) {
+    const passwordOk = user && verifyPassword(password, user.password_hash);
+
+    await recordLoginEvent(c, {
+      userId: user?.id ?? null,
+      username,
+      success: Boolean(passwordOk),
+    });
+
+    if (!passwordOk || !user) {
       return c.json({ error: "Invalid username or password." }, 401);
     }
+
+    const state = {
+      id: user.id,
+      username: user.username,
+      displayName: user.display_name,
+      role: user.role,
+      status: user.status,
+      deletedAt: user.deleted_at?.toISOString() ?? null,
+    };
+    if (!userAuthStateAllowsLogin(state)) {
+      const message =
+        user.status === "blocked"
+          ? "This account is temporarily blocked."
+          : "This account is not available.";
+      return c.json({ error: message }, 403);
+    }
+
+    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
 
     const token = await createAuthToken({
       id: user.id,
@@ -54,6 +86,7 @@ authRoutes.post("/login", async (c) => {
         id: user.id,
         username: user.username,
         displayName: user.display_name,
+        role: user.role,
       },
     });
   } catch (err) {
@@ -64,10 +97,10 @@ authRoutes.post("/login", async (c) => {
   }
 });
 
+/** @deprecated Use admin panel POST /admin/login */
 authRoutes.post("/users", authMiddleware, async (c) => {
-  const callerUsername = c.get("username");
-  if (callerUsername !== DEV_ADMIN_USERNAME) {
-    return c.json({ error: "Only the dev account can create users." }, 403);
+  if (getAuthRole(c) !== "admin") {
+    return c.json({ error: "Admin access required." }, 403);
   }
 
   try {
@@ -98,14 +131,14 @@ authRoutes.post("/users", authMiddleware, async (c) => {
     }
 
     await query(
-      `INSERT INTO users (id, username, display_name, password_hash)
-       VALUES ($1, $2, $3, $4)`,
+      `INSERT INTO users (id, username, display_name, password_hash, role, status)
+       VALUES ($1, $2, $3, $4, 'user', 'active')`,
       [id, username, displayName, passwordHash]
     );
 
     return c.json(
       {
-        user: { id, username, displayName },
+        user: { id, username, displayName, role: "user" },
       },
       201
     );
@@ -120,8 +153,13 @@ authRoutes.post("/users", authMiddleware, async (c) => {
 authRoutes.get("/me", authMiddleware, async (c) => {
   const userId = getAuthUserId(c);
   try {
-    const res = await query<{ id: string; username: string; display_name: string }>(
-      `SELECT id, username, display_name FROM users WHERE id = $1 LIMIT 1`,
+    const res = await query<{
+      id: string;
+      username: string;
+      display_name: string;
+      role: UserRole;
+    }>(
+      `SELECT id, username, display_name, role FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     );
     const user = res.rows[0];
@@ -133,6 +171,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
         id: user.id,
         username: user.username,
         displayName: user.display_name,
+        role: user.role,
       },
     });
   } catch (err) {

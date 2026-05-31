@@ -4,12 +4,13 @@
 
 BEGIN;
 
-INSERT INTO users (id, username, display_name, password_hash) VALUES
+INSERT INTO users (id, username, display_name, password_hash, role) VALUES
 (
   'dev',
   'dev',
   'Dev User',
-  'd15d5bd74d28b9bbbbb0f94786097115:11fab5607296d9a560dec828eb2875170cdad7f72c4374bb296ef9f3ef8d7ac685c5ad8b9cf5c325ef51c86dcb2b05af62228ce429f1d277298c0744f9566d65'
+  'd15d5bd74d28b9bbbbb0f94786097115:11fab5607296d9a560dec828eb2875170cdad7f72c4374bb296ef9f3ef8d7ac685c5ad8b9cf5c325ef51c86dcb2b05af62228ce429f1d277298c0744f9566d65',
+  'admin'
 ),
 (
   'ben',
