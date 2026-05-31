@@ -51,6 +51,8 @@ static_sites:
       branch: main
       deploy_on_push: true
     source_dir: /expo-app
+    # MUST use export:web:prod (bundles admin + verify). export:web alone omits dist/admin/.
+    # export:web:prod already runs verify-dist-admin.mjs; final gate is verify-deploy-ready --strict
     build_command: npm ci && cd ../admin-web && npm ci && cd ../expo-app && npm run export:web:prod && node ../scripts/verify-deploy-ready.mjs --strict
     output_dir: /dist
     environment_slug: node-js

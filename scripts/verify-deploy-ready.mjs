@@ -410,6 +410,30 @@ if (fileExists("scripts/copy-admin-to-expo-public.mjs")) {
 
 
 
+if (fileExists("expo-app/scripts/export-web-prod.mjs")) {
+
+  ok("expo-app/scripts/export-web-prod.mjs present (DO self-contained build)");
+
+} else {
+
+  fail("Missing expo-app/scripts/export-web-prod.mjs — DO build from /expo-app will fail");
+
+}
+
+
+
+if (fileExists("expo-app/scripts/verify-dist-admin.mjs")) {
+
+  ok("expo-app/scripts/verify-dist-admin.mjs present (DO build gate)");
+
+} else {
+
+  fail("Missing expo-app/scripts/verify-dist-admin.mjs");
+
+}
+
+
+
 // Env examples
 
 checkEnvExample("expo-app/.env.example", [

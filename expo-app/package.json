@@ -8,7 +8,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "export:web": "npx expo export -p web",
-    "export:web:prod": "node ../scripts/export-web-prod.mjs"
+    "export:web:prod": "node scripts/export-web-prod.mjs",
+    "verify:dist": "node scripts/verify-dist-admin.mjs"
   },
   "dependencies": {
     "@expo/vector-icons": "^14.0.4",
