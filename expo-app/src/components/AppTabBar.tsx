@@ -32,51 +32,41 @@ export function AppTabBar() {
   return (
     <View
       style={[
-        styles.shell,
+        styles.bar,
+        panelGradient(colors.panel, colors.panel2),
         {
-          backgroundColor: colors.panel2,
           borderTopColor: colors.border,
           paddingBottom: bottomPad,
+          shadowColor: colors.shadow,
         },
       ]}
     >
-      <View
-        style={[
-          styles.bar,
-          panelGradient(colors.panel, colors.panel2),
-          { shadowColor: colors.shadow },
-        ]}
-      >
-        {TABS.map((tab) => {
-          const isActive = active === tab.id;
-          const tint = isActive ? colors.tabActive : colors.muted;
-          return (
-            <Pressable
-              key={tab.id}
-              onPress={() => router.replace(tab.route as never)}
-              style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={tab.label}
-              accessibilityState={{ selected: isActive }}
-            >
-              <Ionicons name={tab.icon} size={22} color={tint} />
-              <Text style={[styles.label, { color: tint }]}>{tab.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      {TABS.map((tab) => {
+        const isActive = active === tab.id;
+        const tint = isActive ? colors.tabActive : colors.muted;
+        return (
+          <Pressable
+            key={tab.id}
+            onPress={() => router.replace(tab.route as never)}
+            style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected: isActive }}
+          >
+            <Ionicons name={tab.icon} size={22} color={tint} />
+            <Text style={[styles.label, { color: tint }]}>{tab.label}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  shell: {
-    flexShrink: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
   bar: {
     flexDirection: "row",
     alignItems: "stretch",
+    borderTopWidth: 1,
     paddingTop: 10,
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.2,

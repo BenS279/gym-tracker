@@ -1,12 +1,9 @@
 import React from "react";
-import { Platform, ScrollView, StyleSheet, View, ViewStyle } from "react-native";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { AppTabBar } from "./AppTabBar";
 import { useColors } from "../theme/ThemeContext";
 import { radialPageBackground } from "../theme/legacyStyles";
-
-/** Tab bar content + top padding (matches AppTabBar layout). */
-const TAB_BAR_BODY_HEIGHT = 74;
 
 interface ScreenProps {
   children: React.ReactNode;
@@ -28,11 +25,6 @@ export function Screen({
   maxWidth = 560,
 }: ScreenProps) {
   const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const scrollBottomPad =
-    Platform.OS === "web"
-      ? 20 + TAB_BAR_BODY_HEIGHT + Math.max(insets.bottom, 8)
-      : 20;
 
   const innerStyle: ViewStyle = centered
     ? { maxWidth, width: "100%", alignSelf: "center", gap: 22 }
@@ -41,12 +33,7 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={[
-        styles.scrollContent,
-        { paddingBottom: scrollBottomPad },
-        innerStyle,
-        contentStyle,
-      ]}
+      contentContainerStyle={[styles.scrollContent, innerStyle, contentStyle]}
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
