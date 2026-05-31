@@ -8,7 +8,11 @@ import {
   searchLocalFoodRegister,
   type FoodRegisterSearchResult,
 } from "./local-food-register.js";
-import { normalizeSearchTokens, searchOpenFoodFacts, type ParsedOffProduct } from "./open-food-facts.js";
+import {
+  normalizeSearchTokens,
+  searchOpenFoodFactsWithScores,
+  type ParsedOffProduct,
+} from "./open-food-facts.js";
 
 export type { CatalogHit };
 
@@ -112,8 +116,8 @@ async function searchOffWithTimeout(query: string, limit: number): Promise<Regis
   });
 
   const work = (async () => {
-    const products = await searchOpenFoodFacts(query, limit);
-    return products.map((product, idx) => offProductToHit(product, 400 - idx * 2));
+    const scored = await searchOpenFoodFactsWithScores(query, limit);
+    return scored.map((entry) => offProductToHit(entry.product, entry.score));
   })();
 
   return Promise.race([work, timeout]);

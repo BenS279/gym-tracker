@@ -1,8 +1,17 @@
 /**
- * Rank CoFID / food_register names for simple, generic ingredient searches.
+ * Rank CoFID / food_register names — exact user query beats similar products.
  */
 
 import { partitionSearchTokens } from "./food-search-tokens.js";
+import {
+  coreTokenMatches,
+  exactProductPhraseBonus,
+  extraNameWordsPenalty,
+  modifierConflictPenalty,
+  normalizeHaystack,
+  phraseMatchScore,
+  tokenMatchQualityScore,
+} from "./food-search-relevance.js";
 
 const PREPARED_PENALTIES: { pattern: RegExp; penalty: number }[] = [
   { pattern: /\bcasseroled\b/i, penalty: 220 },
@@ -42,55 +51,6 @@ const SIMPLE_BOOSTS: { pattern: RegExp; boost: number }[] = [
   { pattern: /\baverage, raw\b/i, boost: 40 },
 ];
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-function normalizeHaystack(name: string): string {
-  return name.toLowerCase().replace(/[''\u2019]/g, "");
-}
-
-function editDistanceAtMostOne(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  if (a.length < 4 || b.length < 4) return false;
-
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i += 1;
-      j += 1;
-      continue;
-    }
-    edits += 1;
-    if (edits > 1) return false;
-    if (a.length > b.length) i += 1;
-    else if (b.length > a.length) j += 1;
-    else {
-      i += 1;
-      j += 1;
-    }
-  }
-  edits += a.length - i + (b.length - j);
-  return edits <= 1;
-}
-
-function tokenMatches(hayRaw: string, token: string): boolean {
-  const hay = normalizeHaystack(hayRaw);
-  if (hay.includes(token)) return true;
-  if (token.length > 4 && hay.includes(token.slice(0, -1))) return true;
-  if (token.endsWith("s") && token.length > 3 && hay.includes(token.slice(0, -1))) return true;
-
-  if (token.length >= 4) {
-    for (const word of hay.split(/[^a-z0-9]+/)) {
-      if (word.length >= 3 && editDistanceAtMostOne(token, word)) return true;
-    }
-  }
-  return false;
-}
-
 function requiredTokenMatches(tokenCount: number): number {
   if (tokenCount <= 1) return 1;
   if (tokenCount === 2) return 2;
@@ -98,7 +58,7 @@ function requiredTokenMatches(tokenCount: number): number {
 }
 
 function optionalTokenSatisfied(hay: string, token: string, coreTokens: string[]): boolean {
-  if (tokenMatches(hay, token)) return true;
+  if (coreTokenMatches(hay, token)) return true;
   if (token === "bar" || token === "bars") {
     if (coreTokens.includes("squares") || coreTokens.includes("square")) {
       return /\bsquares?\b/.test(hay);
@@ -108,53 +68,10 @@ function optionalTokenSatisfied(hay: string, token: string, coreTokens: string[]
   return false;
 }
 
-/** Food-specific token aliases (e.g. breast → light meat for chicken). */
-function effectiveMatchedCount(hay: string, tokens: string[]): number {
-  const { core, optional } = partitionSearchTokens(tokens);
-  let matched = core.filter((t) => tokenMatches(hay, t)).length;
-  matched += optional.filter((t) => optionalTokenSatisfied(hay, t, core)).length;
-
-  if (tokens.includes("chicken") && tokens.includes("breast")) {
-    const hasBreastTerm = tokenMatches(hay, "breast") || /\blight meat\b/.test(hay);
-    const hasChicken = tokenMatches(hay, "chicken");
-    if (hasChicken && hasBreastTerm) {
-      matched = Math.max(matched, tokens.length);
-    }
-  }
-
-  return matched;
-}
-
-function phraseMatchScore(hay: string, phrase: string): number {
-  if (!phrase || phrase.length < 4) return 0;
-
-  const normalizedPhrase = phrase.replace(/\s+/g, " ").trim();
-  if (!hay.includes(normalizedPhrase)) return 0;
-
-  const idx = hay.indexOf(normalizedPhrase);
-  const before = idx > 0 ? hay[idx - 1] : " ";
-  const after = hay[idx + normalizedPhrase.length] ?? " ";
-
-  // Prefer "chicken breast" as a clean phrase, not "chicken breast/steak, coated".
-  if (/^[\s,]/.test(after) || after === "") {
-    return 500;
-  }
-  if (/[/,]/.test(after)) {
-    return 120;
-  }
-  return 300;
-}
-
-function nameComplexityPenalty(name: string): number {
-  const commas = (name.match(/,/g) || []).length;
-  const words = name.split(/[\s,]+/).filter(Boolean).length;
-  return commas * 35 + Math.max(0, words - 6) * 18;
-}
-
 function startsWithQueryBonus(hay: string, phrase: string): number {
   if (!phrase) return 0;
-  if (hay.startsWith(phrase)) return 180;
-  if (hay.startsWith(`${phrase},`)) return 160;
+  if (hay.startsWith(phrase)) return 220;
+  if (hay.startsWith(`${phrase},`)) return 200;
   return 0;
 }
 
@@ -166,6 +83,12 @@ function shortNameBonus(name: string): number {
   return 0;
 }
 
+function nameComplexityPenalty(name: string): number {
+  const commas = (name.match(/,/g) || []).length;
+  const words = name.split(/[\s,]+/).filter(Boolean).length;
+  return commas * 35 + Math.max(0, words - 6) * 18;
+}
+
 export function scoreFoodRegisterName(
   name: string,
   tokens: string[],
@@ -175,7 +98,7 @@ export function scoreFoodRegisterName(
 
   const { core, optional } = partitionSearchTokens(tokens);
   const hay = normalizeHaystack(name.trim());
-  const coreMatched = core.filter((t) => tokenMatches(hay, t)).length;
+  const coreMatched = core.filter((t) => coreTokenMatches(name, t)).length;
   const required = requiredTokenMatches(core.length);
 
   if (coreMatched < required) {
@@ -185,24 +108,22 @@ export function scoreFoodRegisterName(
     return 0;
   }
 
-  const matched = effectiveMatchedCount(hay, tokens);
   const corePhrase = core.join(" ");
+  const phraseLower = phrase.toLowerCase();
 
-  let score = coreMatched * 100 + optional.length * 10;
-  score += phraseMatchScore(hay, phrase.toLowerCase());
-  score += phraseMatchScore(hay, corePhrase.toLowerCase());
-  score += startsWithQueryBonus(hay, phrase.toLowerCase());
-  score += startsWithQueryBonus(hay, corePhrase.toLowerCase());
+  let score = coreMatched * 100;
+  score += tokenMatchQualityScore(name, core);
+  score += phraseMatchScore(hay, phraseLower, core);
+  score += phraseMatchScore(hay, corePhrase, core);
+  score += exactProductPhraseBonus(hay, core);
+  score += startsWithQueryBonus(hay, phraseLower);
+  score += startsWithQueryBonus(hay, corePhrase);
   score += shortNameBonus(name);
+  score -= modifierConflictPenalty(hay, core);
+  score -= extraNameWordsPenalty(hay, core);
 
-  for (const token of core) {
-    if (!tokenMatches(hay, token)) continue;
-    const re = new RegExp(`\\b${escapeRegExp(token)}\\b`, "i");
-    score += re.test(name) ? 40 : 20;
-  }
   for (const token of optional) {
-    if (!optionalTokenSatisfied(hay, token, core)) continue;
-    score += 25;
+    if (optionalTokenSatisfied(hay, token, core)) score += 25;
   }
 
   for (const { pattern, boost } of SIMPLE_BOOSTS) {
@@ -215,11 +136,22 @@ export function scoreFoodRegisterName(
 
   score -= nameComplexityPenalty(name);
 
-  if (hay === phrase.toLowerCase() || hay === corePhrase.toLowerCase()) score += 1000;
+  if (hay === phraseLower || hay === corePhrase) score += 1000;
 
   if (optional.includes("bar") && /\bsquares?\b/.test(hay) && core.includes("squares")) {
     score += 80;
   }
 
-  return score;
+  if (tokens.includes("chicken") && tokens.includes("breast")) {
+    const hasBreastTerm = coreTokenMatches(name, "breast") || /\blight meat\b/.test(hay);
+    const hasChicken = coreTokenMatches(name, "chicken");
+    if (hasChicken && hasBreastTerm) score += 120;
+  }
+
+  return Math.max(0, score);
+}
+
+/** @deprecated Use coreTokenMatches from food-search-relevance */
+export function tokenMatches(hayRaw: string, token: string): boolean {
+  return coreTokenMatches(hayRaw, token);
 }
