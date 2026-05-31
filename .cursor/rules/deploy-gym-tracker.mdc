@@ -51,7 +51,11 @@ Admin production build must use `VITE_ADMIN_API_BASE=/api/admin` (`npm run build
 
 ## Schema graceful fallback
 
-`server/src/lib/db-schema.ts` probes for optional columns/tables (`must_reset_password`, `login_events`) so login works before migrations are applied. Do not remove this pattern when adding optional schema.
+`server/src/lib/db-schema.ts` probes for optional columns/tables (`must_reset_password`, `role`/`status`/`deleted_at`, `login_events`) so login works before migrations 009/010 are applied. Do not remove this pattern when adding optional schema.
+
+## Admin route (Expo)
+
+Do **not** add `expo-app/app/admin/` — production `/admin/` is the bundled admin SPA from `public/admin/`. Dev redirect lives at `app/admin-dev/` only.
 
 ## Verify
 

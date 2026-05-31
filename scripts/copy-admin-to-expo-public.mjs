@@ -8,7 +8,7 @@
  *   node scripts/copy-admin-to-expo-public.mjs --skip-build --dist-only
  *
  * export:web:prod copies to public before expo export, then --skip-build --dist-only after
- * export so Expo's /admin route does not leave member index.html at dist/admin/.
+ * export so dist/admin/ is always the admin SPA (safety net if a member route appears).
  */
 import { execSync } from "node:child_process";
 import fs from "node:fs";

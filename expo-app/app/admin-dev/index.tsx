@@ -3,7 +3,8 @@ import { useEffect } from "react";
 import { ActivityIndicator, Linking, Platform, Text, View } from "react-native";
 import { adminPanelUrl } from "../../src/lib/adminPanelUrl";
 
-export default function AdminPanelScreen() {
+/** Dev-only Expo route — redirects to Vite/API admin. Not exported to production /admin. */
+export default function AdminDevRedirectScreen() {
   const router = useRouter();
   const url = adminPanelUrl();
 

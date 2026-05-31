@@ -1,5 +1,8 @@
 import { query } from "../db.js";
-import { usersHasMustResetPassword } from "./db-schema.js";
+import {
+  usersHasAdminProfileColumns,
+  usersHasMustResetPassword,
+} from "./db-schema.js";
 import type { UserRole, UserStatus } from "./user-account.js";
 import { canUserLogin } from "./user-account.js";
 
@@ -40,12 +43,20 @@ async function mustResetPasswordSelect(): Promise<string> {
     : "FALSE AS must_reset_password";
 }
 
+async function userProfileSelectColumns(): Promise<string> {
+  if (await usersHasAdminProfileColumns()) {
+    return "role, status, deleted_at";
+  }
+  return "'user' AS role, 'active' AS status, NULL::timestamptz AS deleted_at";
+}
+
 export async function fetchUserCredentialsByUsername(
   username: string
 ): Promise<UserCredentialsRow | null> {
+  const profileCols = await userProfileSelectColumns();
   const resetCol = await mustResetPasswordSelect();
   const res = await query<UserCredentialsRow>(
-    `SELECT id, username, display_name, password_hash, role, status, deleted_at, ${resetCol}
+    `SELECT id, username, display_name, password_hash, ${profileCols}, ${resetCol}
      FROM users WHERE username = $1 LIMIT 1`,
     [username]
   );
@@ -53,9 +64,10 @@ export async function fetchUserCredentialsByUsername(
 }
 
 export async function fetchUserAuthState(userId: string): Promise<UserAuthState | null> {
+  const profileCols = await userProfileSelectColumns();
   const resetCol = await mustResetPasswordSelect();
   const res = await query<UserAuthRow>(
-    `SELECT id, username, display_name, role, status, deleted_at, ${resetCol}
+    `SELECT id, username, display_name, ${profileCols}, ${resetCol}
      FROM users WHERE id = $1 LIMIT 1`,
     [userId]
   );

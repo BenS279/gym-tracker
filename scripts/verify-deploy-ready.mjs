@@ -450,7 +450,11 @@ if (fileExists("server/src/lib/db-schema.ts")) {
 
   const schema = readFile("server/src/lib/db-schema.ts");
 
-  if (schema.includes("usersHasMustResetPassword") && schema.includes("loginEventsTableExists")) {
+  if (
+    schema.includes("usersHasMustResetPassword") &&
+    schema.includes("loginEventsTableExists") &&
+    schema.includes("usersHasAdminProfileColumns")
+  ) {
 
     ok("db-schema.ts graceful fallback helpers present");
 

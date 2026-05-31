@@ -15,7 +15,10 @@ import {
   fetchUserCredentialsByUsername,
   userAuthStateAllowsLogin,
 } from "../lib/user-auth-state.js";
-import { usersHasMustResetPassword } from "../lib/db-schema.js";
+import {
+  usersHasLastLoginAt,
+  usersHasMustResetPassword,
+} from "../lib/db-schema.js";
 import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
 
@@ -71,7 +74,9 @@ authRoutes.post("/login", async (c) => {
       return c.json({ error: message }, 403);
     }
 
-    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+    if (await usersHasLastLoginAt()) {
+      await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+    }
 
     const token = await createAuthToken({
       id: user.id,

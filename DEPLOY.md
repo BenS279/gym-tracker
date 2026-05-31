@@ -190,7 +190,7 @@ npm run export:web:prod
 
 
 
-This runs `admin-web` production build (`VITE_ADMIN_API_BASE=/api/admin`, Vite base `/admin/`), copies to `expo-app/public/admin/`, then `expo export`. Admin is copied again to `dist/admin/` after export because Expo generates a member `/admin` route that would otherwise overwrite the admin SPA `index.html`.
+This runs `admin-web` production build (`VITE_ADMIN_API_BASE=/api/admin`, Vite base `/admin/`), copies to `expo-app/public/admin/`, then `expo export`. Admin is copied again to `dist/admin/` after export as a safety net so `dist/admin/index.html` is always the admin SPA (Expo no longer defines an `app/admin` route).
 
 
 
@@ -258,7 +258,7 @@ On web, `adminPanelUrl()` defaults to same-origin `/admin/` when `EXPO_PUBLIC_AD
 
 | `http://localhost:3000/admin/` | Admin via API static (`ADMIN_SERVE_STATIC=true` + `npm run admin:build`) |
 
-| `http://localhost:8081/admin/` | Expo route — redirects to admin URL from `adminPanelUrl()` |
+| `http://localhost:8081/admin-dev/` | Expo dev route — redirects to admin URL from `adminPanelUrl()` |
 
 
 

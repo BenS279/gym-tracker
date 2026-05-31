@@ -1,20 +1,19 @@
 import React from "react";
-import { useRouter } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useColors } from "../../src/theme/ThemeContext";
+import { openAdminPanel } from "../../src/lib/adminPanelUrl";
 import { MealsLinksSection } from "../../src/components/settings/MealsLinksSection";
 import { SupplementsEditorSection } from "../../src/components/settings/SupplementsEditorSection";
 import { SettingsSubScreen } from "../../src/components/settings/SettingsSubScreen";
 
 function AdminPanelLink() {
   const colors = useColors();
-  const router = useRouter();
 
   return (
     <View style={{ marginBottom: 16 }}>
       <Pressable
-        onPress={() => router.push("/admin")}
+        onPress={openAdminPanel}
         style={{
           padding: 12,
           borderRadius: 10,

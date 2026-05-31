@@ -28,7 +28,7 @@ execSync("npx expo export -p web", {
   },
 });
 
-// Expo static export generates dist/admin/index.html from app/admin — replace with admin SPA.
+// Expo static export may still emit a member route — replace with admin SPA when present.
 execSync("node scripts/copy-admin-to-expo-public.mjs --skip-build --dist-only", {
   cwd: root,
   stdio: "inherit",

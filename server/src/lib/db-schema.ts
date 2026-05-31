@@ -38,6 +38,15 @@ export async function usersHasMustResetPassword(): Promise<boolean> {
   return columnExists("users", "must_reset_password");
 }
 
+/** role/status/deleted_at/last_login_at from migration 009_admin.sql */
+export async function usersHasAdminProfileColumns(): Promise<boolean> {
+  return columnExists("users", "role");
+}
+
+export async function usersHasLastLoginAt(): Promise<boolean> {
+  return columnExists("users", "last_login_at");
+}
+
 export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
 }
