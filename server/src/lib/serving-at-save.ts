@@ -1,6 +1,5 @@
 import {
   guessItemLabel,
-  inferServingFromProductName,
   parseItemServing,
   resolveAutoGramsPerItem,
 } from "./item-serving.js";
@@ -23,7 +22,7 @@ export function resolveServingAtSave(input: {
 }): FrozenServing {
   const name = String(input.name ?? "").trim();
   if (input.trackMode !== "items") {
-    return inferServingFromProductName(name);
+    return { trackMode: "grams", gramsPerItem: null, itemLabel: null };
   }
 
   const label =
