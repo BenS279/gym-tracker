@@ -44,16 +44,55 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function tokenMatches(hay: string, token: string): boolean {
+function normalizeHaystack(name: string): string {
+  return name.toLowerCase().replace(/[''\u2019]/g, "");
+}
+
+function editDistanceAtMostOne(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  if (a.length < 4 || b.length < 4) return false;
+
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i += 1;
+      j += 1;
+      continue;
+    }
+    edits += 1;
+    if (edits > 1) return false;
+    if (a.length > b.length) i += 1;
+    else if (b.length > a.length) j += 1;
+    else {
+      i += 1;
+      j += 1;
+    }
+  }
+  edits += a.length - i + (b.length - j);
+  return edits <= 1;
+}
+
+function tokenMatches(hayRaw: string, token: string): boolean {
+  const hay = normalizeHaystack(hayRaw);
   if (hay.includes(token)) return true;
   if (token.length > 4 && hay.includes(token.slice(0, -1))) return true;
   if (token.endsWith("s") && token.length > 3 && hay.includes(token.slice(0, -1))) return true;
+
+  if (token.length >= 4) {
+    for (const word of hay.split(/[^a-z0-9]+/)) {
+      if (word.length >= 3 && editDistanceAtMostOne(token, word)) return true;
+    }
+  }
   return false;
 }
 
 function requiredTokenMatches(tokenCount: number): number {
-  if (tokenCount <= 2) return tokenCount;
-  return tokenCount - 1;
+  if (tokenCount <= 1) return 1;
+  if (tokenCount === 2) return 2;
+  return Math.max(2, Math.ceil(tokenCount * 0.5));
 }
 
 /** Food-specific token aliases (e.g. breast → light meat for chicken). */
@@ -119,10 +158,15 @@ export function scoreFoodRegisterName(
 ): number {
   if (tokens.length === 0) return 0;
 
-  const hay = name.toLowerCase().trim();
+  const hay = normalizeHaystack(name.trim());
   const matched = effectiveMatchedCount(hay, tokens);
   const required = requiredTokenMatches(tokens.length);
-  if (matched < required) return 0;
+  if (matched < required) {
+    if (matched >= 1 && tokens.length >= 2) {
+      return matched * 40;
+    }
+    return 0;
+  }
 
   let score = matched * 100;
   score += phraseMatchScore(hay, phrase.toLowerCase());

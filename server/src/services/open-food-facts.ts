@@ -7,7 +7,7 @@ import {
 const OFF_SEARCH_HOST = "https://world.openfoodfacts.org";
 const OFF_PRODUCT_HOSTS = ["https://world.openfoodfacts.org", "https://uk.openfoodfacts.org"];
 const OFF_SEARCH_TIMEOUT_MS = 12_000;
-const OFF_PAGE_SIZE = "8";
+const OFF_PAGE_SIZE = "24";
 const OFF_SEARCH_FIELDS =
   "code,product_name,brands,nutriments,countries_tags,serving_size,serving_quantity,product_quantity,quantity";
 const OFF_PRODUCT_FIELDS = OFF_SEARCH_FIELDS;
@@ -87,7 +87,12 @@ export function normalizeSearchTokens(query: string): string[] {
     .filter((token) => token.length > 1 && !STOP_WORDS.has(token));
 }
 
-function tokenMatches(hay: string, token: string): boolean {
+function normalizeHaystack(text: string): string {
+  return text.toLowerCase().replace(/[''\u2019]/g, "");
+}
+
+function tokenMatches(hayRaw: string, token: string): boolean {
+  const hay = normalizeHaystack(hayRaw);
   if (hay.includes(token)) return true;
   if (token.length > 4 && hay.includes(token.slice(0, -1))) return true;
   if (token.endsWith("s") && token.length > 3 && hay.includes(token.slice(0, -1))) return true;
@@ -99,8 +104,9 @@ function matchedTokenCount(hay: string, tokens: string[]): number {
 }
 
 function requiredTokenMatches(tokenCount: number): number {
-  if (tokenCount <= 2) return tokenCount;
-  return tokenCount - 1;
+  if (tokenCount <= 1) return 1;
+  if (tokenCount === 2) return 2;
+  return Math.max(2, Math.ceil(tokenCount * 0.5));
 }
 
 export function buildProductLabel(product: OffProductRow): string {
@@ -195,9 +201,13 @@ export function scoreOffProduct(
 ): number {
   if (tokens.length === 0) return 0;
 
-  const hay = `${product.product_name || ""} ${product.brands || ""}`.toLowerCase();
+  const hay = normalizeHaystack(`${product.product_name || ""} ${product.brands || ""}`);
   const matched = matchedTokenCount(hay, tokens);
-  if (matched < requiredTokenMatches(tokens.length)) return 0;
+  const required = requiredTokenMatches(tokens.length);
+  if (matched < required) {
+    if (matched >= 1 && tokens.length >= 2) return matched * 35;
+    return 0;
+  }
 
   for (const noise of NOISE_PHRASES) {
     if (hay.includes(noise)) return 0;
@@ -301,7 +311,7 @@ export function dedupeParsedProducts(items: ParsedOffProduct[]): ParsedOffProduc
   const seen = new Set<string>();
   const out: ParsedOffProduct[] = [];
   for (const item of items) {
-    const key = `${item.name.toLowerCase()}|${item.kcalPer100g}|${item.proteinPer100g}`;
+    const key = item.code || item.name.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(item);
@@ -314,10 +324,16 @@ export function pickBestMatches(
   limit = 5
 ): ParsedOffProduct[] {
   const sorted = scored
-    .filter((entry) => entry.score >= 280)
+    .filter((entry) => entry.score >= 80)
     .sort((a, b) => b.score - a.score);
 
-  if (sorted.length === 0) return [];
+  if (sorted.length === 0) {
+    const relaxed = scored
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score);
+    const dedupedRelaxed = dedupeParsedProducts(relaxed.map((e) => e.product));
+    return dedupedRelaxed.slice(0, limit);
+  }
 
   const deduped = dedupeParsedProducts(sorted.map((entry) => entry.product));
   return deduped.slice(0, Math.max(1, limit));

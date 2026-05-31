@@ -16,7 +16,7 @@ import {
   hitToCatalogItem,
   isCatalogHit,
   needsImport,
-  searchFoodsProgressive,
+  searchFoods,
   sourceLabel,
   type FoodSearchHit,
 } from "../lib/foodSearch";
@@ -31,7 +31,7 @@ interface FoodSearchPanelProps {
   subtitle?: string;
   compact?: boolean;
   autoFocus?: boolean;
-  /** Meal picker: CoFID + Open Food Facts; database screen: local catalog only. */
+  /** Meal picker: your foods + CoFID + Open Food Facts. Database screen: your foods only. */
   variant?: "meal" | "database";
 }
 
@@ -47,17 +47,17 @@ export function FoodSearchPanel({
   const colors = useColors();
   const extended = variant === "meal";
   const defaultSubtitle = extended
-    ? "Your foods appear first; more results load from CoFID and Open Food Facts."
+    ? "Type a food name — your database appears first, then all matching branded and generic foods."
     : "Searches your food database. Add new foods with + Add.";
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<FoodSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [importingKey, setImportingKey] = useState<string | null>(null);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
-  const requestId = useRef(0);
+  const [resultCount, setResultCount] = useState(0);
+  const requestGen = useRef(0);
 
   const isActiveSearch = query.trim().length >= 2;
   const selectMode = Boolean(onSelect);
@@ -69,55 +69,52 @@ export function FoodSearchPanel({
       setHint("");
       setHintError(false);
       setLoading(false);
-      setLoadingMore(false);
+      setResultCount(0);
       return;
     }
 
-    const id = ++requestId.current;
+    const gen = ++requestGen.current;
     setLoading(true);
-    setHint("");
+    setHintError(false);
 
     const timer = setTimeout(async () => {
       try {
-        const data = await searchFoodsProgressive(q, extended, {
-          onLocalResults: (localHits) => {
-            if (id !== requestId.current) return;
-            setResults(localHits);
-            setLoading(false);
-            if (extended) setLoadingMore(true);
-          },
-          onExtendedResults: (merged) => {
-            if (id !== requestId.current) return;
-            setResults(merged);
-          },
-        });
-        if (id !== requestId.current) return;
+        const data = await searchFoods(q, extended);
+        if (gen !== requestGen.current) return;
 
         setResults(data.results);
+        setResultCount(data.resultCount ?? data.results.length);
         setHintError(false);
+
         if (data.results.length === 0) {
           setHint(
             extended
-              ? "No matches. Try a simpler name or add the food manually in Food database."
-              : "No matches. Add the food manually with + Add."
+              ? "No matches yet. Try fewer words (e.g. \"kellogg squares\") or add the food manually."
+              : "No matches in your database. Add the food with + Add."
           );
         } else if (data.offSkipped && extended) {
-          setHint("Showing local matches. Branded search timed out — try a more specific name.");
+          setHint(
+            `${data.results.length} results — branded search timed out; showing local matches.`
+          );
         } else {
-          setHint("");
+          setHint(
+            extended
+              ? `${data.results.length} result${data.results.length === 1 ? "" : "s"} — best matches first`
+              : `${data.results.length} in your database`
+          );
         }
       } catch (err) {
-        if (id !== requestId.current) return;
-        setResults([]);
+        if (gen !== requestGen.current) return;
+        if (err instanceof Error && err.name === "AbortError") return;
+        setResults((prev) => (prev.length > 0 ? prev : []));
         setHint(err instanceof Error ? err.message : "Could not search foods.");
         setHintError(true);
       } finally {
-        if (id === requestId.current) {
+        if (gen === requestGen.current) {
           setLoading(false);
-          setLoadingMore(false);
         }
       }
-    }, 200);
+    }, 280);
 
     return () => clearTimeout(timer);
   }, [query, extended]);
@@ -188,7 +185,7 @@ export function FoodSearchPanel({
       <TextInput
         value={query}
         onChangeText={setQuery}
-        placeholder={extended ? "e.g. chicken breast, coco pops" : "e.g. chicken breast, oats"}
+        placeholder={extended ? "e.g. kellogg squares, chicken breast" : "e.g. chicken breast, oats"}
         placeholderTextColor={colors.muted}
         autoCapitalize="none"
         autoCorrect={false}
@@ -199,10 +196,10 @@ export function FoodSearchPanel({
         ]}
       />
 
-      {loading && results.length === 0 ? (
+      {loading ? (
         <View style={styles.loadingRow}>
           <ActivityIndicator size="small" color={colors.accent} />
-          <MutedText>Searching…</MutedText>
+          <MutedText>{results.length > 0 ? "Updating results…" : "Searching…"}</MutedText>
         </View>
       ) : null}
 
@@ -262,13 +259,6 @@ export function FoodSearchPanel({
         </ScrollView>
       ) : null}
 
-      {loadingMore ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator size="small" color={colors.accent} />
-          <MutedText>Loading more foods from CoFID & Open Food Facts…</MutedText>
-        </View>
-      ) : null}
-
       {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}
     </View>
   );
@@ -294,7 +284,7 @@ const styles = StyleSheet.create({
   },
   loadingRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 4 },
   resultsScroll: {
-    maxHeight: 240,
+    maxHeight: 320,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 10,
   },

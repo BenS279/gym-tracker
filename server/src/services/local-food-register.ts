@@ -1,9 +1,12 @@
 import { query } from "../db.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import {
+  buildTokenAndWhere,
   normalizeSearchTokens,
-  type ParsedOffProduct,
-} from "./open-food-facts.js";
+} from "../lib/food-search-sql.js";
+import { type ParsedOffProduct } from "./open-food-facts.js";
+
+const REGISTER_CANDIDATE_POOL = 200;
 
 export function foodRegisterResultFromOff(
   product: ParsedOffProduct
@@ -129,7 +132,7 @@ function isMissingFoodRegisterTable(err: unknown): boolean {
 
 export async function searchLocalFoodRegister(
   searchQuery: string,
-  limit = 8
+  limit = 30
 ): Promise<FoodRegisterSearchResult[]> {
   const q = searchQuery.trim();
   if (q.length < 2) return [];
@@ -142,33 +145,39 @@ export async function searchLocalFoodRegister(
   let rows: LocalFoodRegisterRow[] = [];
 
   try {
-    try {
-      const fts = await query<LocalFoodRegisterRow>(
-        `SELECT food_code, source, name, category,
-                kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
-         FROM food_register
-         WHERE to_tsvector('english', search_text) @@ plainto_tsquery('english', $1)
-         ORDER BY ts_rank(to_tsvector('english', search_text), plainto_tsquery('english', $1)) DESC
-         LIMIT $2`,
-        [q, Math.min(limit * 8, 50)]
-      );
-      rows = fts.rows;
-    } catch {
-      rows = [];
-    }
+    const { whereSql, params } = buildTokenAndWhere("search_text", tokens);
+    const tokenRes = await query<LocalFoodRegisterRow>(
+      `SELECT food_code, source, name, category,
+              kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
+       FROM food_register
+       WHERE ${whereSql}
+       ORDER BY LENGTH(name) ASC
+       LIMIT ${REGISTER_CANDIDATE_POOL}`,
+      params
+    );
+    rows = tokenRes.rows;
 
-    if (rows.length === 0) {
-      const pattern = `%${tokens.join("%")}%`;
-      const ilike = await query<LocalFoodRegisterRow>(
-        `SELECT food_code, source, name, category,
-                kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
-         FROM food_register
-         WHERE LOWER(search_text) LIKE $1
-         ORDER BY name ASC
-         LIMIT $2`,
-        [pattern, Math.min(limit * 8, 50)]
-      );
-      rows = ilike.rows;
+    if (rows.length < 20) {
+      try {
+        const fts = await query<LocalFoodRegisterRow>(
+          `SELECT food_code, source, name, category,
+                  kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g
+           FROM food_register
+           WHERE to_tsvector('english', search_text) @@ plainto_tsquery('english', $1)
+           ORDER BY ts_rank(to_tsvector('english', search_text), plainto_tsquery('english', $1)) DESC
+           LIMIT $2`,
+          [q, REGISTER_CANDIDATE_POOL]
+        );
+        const seenCodes = new Set(rows.map((r) => r.food_code));
+        for (const row of fts.rows) {
+          if (!seenCodes.has(row.food_code)) {
+            seenCodes.add(row.food_code);
+            rows.push(row);
+          }
+        }
+      } catch {
+        // FTS optional
+      }
     }
 
     const extraRows = await fetchSynonymCandidates(tokens);

@@ -130,35 +130,44 @@ export function hitKey(hit: FoodSearchHit): string {
 export interface FoodSearchApiResponse {
   results: FoodSearchHit[];
   offSkipped?: boolean;
+  resultCount?: number;
 }
 
-/** Your catalog first, then CoFID / Open Food Facts from extended search. */
-export function mergeSearchResults(local: FoodSearchHit[], extended: FoodSearchHit[]): FoodSearchHit[] {
-  const seen = new Set<string>();
-  const out: FoodSearchHit[] = [];
-  const add = (hit: FoodSearchHit) => {
-    const key = hitKey(hit);
-    if (seen.has(key)) return;
-    seen.add(key);
-    out.push(hit);
+let searchAbort: AbortController | null = null;
+
+/**
+ * One request: your catalog first (ranked on server), then CoFID + Open Food Facts.
+ */
+export async function searchFoods(
+  q: string,
+  extended: boolean
+): Promise<FoodSearchApiResponse> {
+  const trimmed = q.trim();
+  if (trimmed.length < 2) {
+    return { results: [], resultCount: 0 };
+  }
+
+  searchAbort?.abort();
+  searchAbort = new AbortController();
+
+  const enc = encodeURIComponent(trimmed);
+  const url = extended
+    ? `/ingredients.php/search?q=${enc}&extended=1`
+    : `/ingredients.php/search?q=${enc}`;
+
+  const data = await apiFetch<FoodSearchApiResponse>(url, {
+    signal: searchAbort.signal,
+  });
+
+  const results = Array.isArray(data.results) ? data.results : [];
+  return {
+    results,
+    offSkipped: data.offSkipped,
+    resultCount: results.length,
   };
-
-  for (const hit of local) {
-    if (hit.source === "catalog") add(hit);
-  }
-  for (const hit of extended) {
-    if (hit.source === "catalog") add(hit);
-  }
-  for (const hit of local) {
-    if (hit.source !== "catalog") add(hit);
-  }
-  for (const hit of extended) {
-    if (hit.source !== "catalog") add(hit);
-  }
-  return out;
 }
 
-/** Local catalog first, then CoFID / Open Food Facts (streams local hits before extended finishes). */
+/** @deprecated Use searchFoods — kept for compatibility */
 export async function searchFoodsProgressive(
   q: string,
   extended: boolean,
@@ -167,31 +176,8 @@ export async function searchFoodsProgressive(
     onExtendedResults?: (results: FoodSearchHit[], offSkipped?: boolean) => void;
   }
 ): Promise<FoodSearchApiResponse> {
-  const enc = encodeURIComponent(q);
-  const localUrl = `/ingredients.php/search?q=${enc}`;
-  const extendedUrl = `/ingredients.php/search?q=${enc}&extended=1`;
-
-  if (!extended) {
-    const local = await apiFetch<FoodSearchApiResponse>(localUrl);
-    const localResults = Array.isArray(local.results) ? local.results : [];
-    callbacks?.onLocalResults?.(localResults);
-    return { results: localResults, offSkipped: local.offSkipped };
-  }
-
-  const localPromise = apiFetch<FoodSearchApiResponse>(localUrl);
-  const extendedPromise = apiFetch<FoodSearchApiResponse>(extendedUrl);
-
-  const local = await localPromise;
-  const localResults = Array.isArray(local.results) ? local.results : [];
-  callbacks?.onLocalResults?.(localResults);
-
-  const full = await extendedPromise;
-  const extendedResults = Array.isArray(full.results) ? full.results : [];
-  const merged = mergeSearchResults(localResults, extendedResults);
-  callbacks?.onExtendedResults?.(merged, full.offSkipped);
-
-  return {
-    results: merged,
-    offSkipped: full.offSkipped,
-  };
+  const data = await searchFoods(q, extended);
+  callbacks?.onLocalResults?.(data.results);
+  callbacks?.onExtendedResults?.(data.results, data.offSkipped);
+  return data;
 }

@@ -1,7 +1,11 @@
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
-import { normalizeSearchTokens } from "./open-food-facts.js";
+import {
+  buildTokenAndWhere,
+  normalizeSearchTokens,
+} from "../lib/food-search-sql.js";
+
 export interface UnifiedFoodSearchHit {
   source: "catalog";
   id: number;
@@ -33,6 +37,8 @@ interface CatalogRow {
   item_label: string | null;
 }
 
+const CANDIDATE_POOL = 200;
+
 function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
   const ing = ingredientFromCatalogRow(row);
   return {
@@ -57,7 +63,7 @@ function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
 
 export async function searchIngredientCatalog(
   searchQuery: string,
-  limit = 5
+  limit = 30
 ): Promise<UnifiedFoodSearchHit[]> {
   const q = searchQuery.trim();
   if (q.length < 2) return [];
@@ -66,16 +72,16 @@ export async function searchIngredientCatalog(
   if (tokens.length === 0) return [];
 
   const phrase = tokens.join(" ");
-  const pattern = `%${tokens.join("%")}%`;
+  const { whereSql, params } = buildTokenAndWhere("name", tokens);
 
   const res = await query<CatalogRow>(
     `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
             track_mode, grams_per_item, item_label
      FROM ingredient_catalog
-     WHERE LOWER(name) LIKE $1
-     ORDER BY name ASC
-     LIMIT 80`,
-    [pattern]
+     WHERE ${whereSql}
+     ORDER BY LENGTH(name) ASC
+     LIMIT ${CANDIDATE_POOL}`,
+    params
   );
 
   const scored = res.rows
@@ -84,13 +90,10 @@ export async function searchIngredientCatalog(
       score: scoreFoodRegisterName(row.name, tokens, phrase),
     }))
     .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score || a.row.name.length - b.row.name.length);
 
-  const seen = new Set<number>();
   const results: UnifiedFoodSearchHit[] = [];
   for (const entry of scored) {
-    if (seen.has(entry.row.id)) continue;
-    seen.add(entry.row.id);
     results.push(rowToHit(entry.row, entry.score));
     if (results.length >= limit) break;
   }
