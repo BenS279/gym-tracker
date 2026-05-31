@@ -10,7 +10,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   if (!loading && user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to=".." replace />;
   }
 
   async function onSubmit(e: FormEvent) {

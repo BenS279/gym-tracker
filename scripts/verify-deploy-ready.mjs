@@ -222,6 +222,46 @@ function checkBundledAdminAssets(dirRel, label) {
 
     );
 
+  } else {
+
+    fail(`${label}: index.html missing "Gym Tracker Admin" title`);
+
+  }
+
+
+
+  const rootIndexPath = path.join(root, "expo-app/dist/index.html");
+
+  if (fs.existsSync(rootIndexPath)) {
+
+    const rootText = fs.readFileSync(rootIndexPath, "utf8");
+
+    const adminSize = fs.statSync(path.join(root, dirRel, "index.html")).size;
+
+    const rootSize = fs.statSync(rootIndexPath).size;
+
+    if (indexText === rootText) {
+
+      fail(
+
+        `${label}: index.html is identical to member dist/index.html — admin not bundled`
+
+      );
+
+    } else if (adminSize > 5000 || rootSize < 5000) {
+
+      fail(
+
+        `${label}: unexpected sizes (admin=${adminSize}B, member=${rootSize}B) — admin ~500B, member ~17KB`
+
+      );
+
+    } else {
+
+      ok(`${label}: index.html differs from member app (${adminSize}B vs ${rootSize}B)`);
+
+    }
+
   }
 
 
@@ -480,7 +520,11 @@ if (fileExists(".do/app.yaml")) {
 
   }
 
-  if (appYaml.includes("export-web-prod") || appYaml.includes("copy-admin-to-expo-public")) {
+  if (
+    appYaml.includes("export-web-prod") ||
+    appYaml.includes("export:web:prod") ||
+    appYaml.includes("copy-admin-to-expo-public")
+  ) {
 
     ok(".do/app.yaml bundles admin in member static build");
 

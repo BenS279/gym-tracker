@@ -36,13 +36,26 @@ execSync("node scripts/copy-admin-to-expo-public.mjs --skip-build --dist-only", 
 });
 
 const adminIndex = path.join(expoApp, "dist", "admin", "index.html");
+const rootIndex = path.join(expoApp, "dist", "index.html");
 const adminHtml = fs.readFileSync(adminIndex, "utf8");
+const rootHtml = fs.readFileSync(rootIndex, "utf8");
 if (!adminHtml.includes("Gym Tracker Admin")) {
   console.error("dist/admin/index.html is not the admin SPA — export failed");
   process.exit(1);
 }
 if (adminHtml.includes("__EXPO_ROUTER_HYDRATE__")) {
   console.error("dist/admin/index.html is the Expo member app — admin copy failed");
+  process.exit(1);
+}
+if (adminHtml === rootHtml) {
+  console.error(
+    "dist/admin/index.html is identical to dist/index.html — admin bundle missing"
+  );
+  process.exit(1);
+}
+const adminAssets = path.join(expoApp, "dist", "admin", "assets");
+if (!fs.existsSync(adminAssets) || !fs.readdirSync(adminAssets).some((f) => f.endsWith(".js"))) {
+  console.error("dist/admin/assets/*.js missing — admin bundle incomplete");
   process.exit(1);
 }
 

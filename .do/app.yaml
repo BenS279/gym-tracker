@@ -51,7 +51,7 @@ static_sites:
       branch: main
       deploy_on_push: true
     source_dir: /expo-app
-    build_command: npm ci && cd ../admin-web && npm ci && cd .. && node scripts/export-web-prod.mjs && node scripts/verify-deploy-ready.mjs --strict
+    build_command: npm ci && cd ../admin-web && npm ci && cd ../expo-app && npm run export:web:prod && node ../scripts/verify-deploy-ready.mjs --strict
     output_dir: /dist
     environment_slug: node-js
     envs:
