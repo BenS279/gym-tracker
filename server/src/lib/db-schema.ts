@@ -39,8 +39,72 @@ export async function usersHasMustResetPassword(): Promise<boolean> {
 }
 
 /** role/status/deleted_at/last_login_at from migration 009_admin.sql */
+/** All profile columns from 009_admin.sql must exist before using real columns. */
 export async function usersHasAdminProfileColumns(): Promise<boolean> {
-  return columnExists("users", "role");
+  const [role, status, deletedAt] = await Promise.all([
+    columnExists("users", "role"),
+    columnExists("users", "status"),
+    columnExists("users", "deleted_at"),
+  ]);
+  return role && status && deletedAt;
+}
+
+/** SELECT fragments for users profile columns — safe on partial pre-009 schemas. */
+export async function userProfileSelectColumns(): Promise<string> {
+  const [hasRole, hasStatus, hasDeletedAt] = await Promise.all([
+    columnExists("users", "role"),
+    columnExists("users", "status"),
+    columnExists("users", "deleted_at"),
+  ]);
+  const parts: string[] = [];
+  parts.push(hasRole ? "role" : "'user' AS role");
+  parts.push(hasStatus ? "status" : "'active' AS status");
+  parts.push(hasDeletedAt ? "deleted_at" : "NULL::timestamptz AS deleted_at");
+  return parts.join(", ");
+}
+
+export async function getSchemaHealth(): Promise<Record<string, boolean>> {
+  const [
+    users_role,
+    users_status,
+    users_deleted_at,
+    users_must_reset_password,
+    users_last_login_at,
+    login_events,
+    admin_audit_log,
+  ] = await Promise.all([
+    columnExists("users", "role"),
+    columnExists("users", "status"),
+    columnExists("users", "deleted_at"),
+    columnExists("users", "must_reset_password"),
+    columnExists("users", "last_login_at"),
+    tableExists("login_events"),
+    tableExists("admin_audit_log"),
+  ]);
+  return {
+    users_role,
+    users_status,
+    users_deleted_at,
+    users_must_reset_password,
+    users_last_login_at,
+    login_events,
+    admin_audit_log,
+  };
+}
+
+export function schemaMigrationHint(schema: Record<string, boolean>): string | null {
+  const needs009 =
+    !schema.users_role ||
+    !schema.users_status ||
+    !schema.users_deleted_at ||
+    !schema.users_last_login_at ||
+    !schema.login_events ||
+    !schema.admin_audit_log;
+  const needs010 = !schema.users_must_reset_password;
+  if (needs009 && needs010) return "Run: cd server && npm run db:migrate (009_admin.sql, 010_user_password_coach_role.sql)";
+  if (needs009) return "Run: cd server && npm run db:migrate (009_admin.sql)";
+  if (needs010) return "Run: cd server && npm run db:migrate (010_user_password_coach_role.sql)";
+  return null;
 }
 
 export async function usersHasLastLoginAt(): Promise<boolean> {

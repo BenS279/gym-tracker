@@ -33,7 +33,7 @@ function ThemedApp() {
         <Stack.Screen name="supplements" />
         <Stack.Screen name="coaching-roadmap" />
         <Stack.Screen name="settings" />
-        <Stack.Screen name="admin" options={{ headerShown: false }} />
+        <Stack.Screen name="admin-dev" options={{ headerShown: false }} />
         <Stack.Screen name="workout-programs" />
         <Stack.Screen name="workout-program-editor" />
         <Stack.Screen name="rest-day-meals" />
@@ -52,8 +52,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (loading) return;
     const onLogin = segments[0] === "login";
     const onResetPassword = segments[0] === "reset-password";
-    const onAdmin = segments[0] === "admin";
-    if (!user && !onLogin && !onAdmin) {
+    const onAdminDev = segments[0] === "admin-dev";
+    if (!user && !onLogin && !onAdminDev) {
       router.replace("/login");
     } else if (user?.mustResetPassword && !onResetPassword) {
       router.replace("/reset-password");

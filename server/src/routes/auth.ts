@@ -68,7 +68,7 @@ authRoutes.post("/login", async (c) => {
     const state = await fetchUserAuthState(user.id);
     if (!state || !userAuthStateAllowsLogin(state)) {
       const message =
-        user.status === "blocked"
+        state?.status === "blocked"
           ? "This account is temporarily blocked."
           : "This account is not available.";
       return c.json({ error: message }, 403);

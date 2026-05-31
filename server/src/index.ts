@@ -24,6 +24,7 @@ import { clearDataRoutes } from "./routes/clear-data.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
+import { getSchemaHealth, schemaMigrationHint } from "./lib/db-schema.js";
 
 const REQUIRED_TABLES = [
   "daily_log",
@@ -82,6 +83,13 @@ api.get("/health", async (c) => {
       }
       (checks.tables as Record<string, { exists: boolean; rows: number | null }>)[table] =
         { exists, rows };
+    }
+
+    const schema = await getSchemaHealth();
+    checks.schema = schema;
+    const migrateHint = schemaMigrationHint(schema);
+    if (migrateHint) {
+      checks.migrate = migrateHint;
     }
 
     return c.json({ ok: true, checks });

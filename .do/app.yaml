@@ -2,128 +2,65 @@
 
 # Two components: API (web service) + member static (expo export includes admin at /admin/).
 
-
-
 name: gym-app
-
 region: lon
 
-
-
 databases:
-
   - name: gym-db
-
     engine: PG
-
     version: "16"
-
     production: false
 
-
-
 services:
-
   - name: gym-tracker-server
-
     github:
-
       repo: BenS279/gym-tracker
-
       branch: main
-
       deploy_on_push: true
-
     source_dir: /server
-
     build_command: npm ci
-
     run_command: npm start
-
     http_port: 3000
-
     instance_count: 1
-
     instance_size_slug: basic-xxs
-
     envs:
-
       - key: DATABASE_URL
-
         scope: RUN_TIME
-
         value: ${gym-db.DATABASE_URL}
-
       - key: JWT_SECRET
-
         scope: RUN_TIME
-
         type: SECRET
-
       - key: NODE_ENV
-
         scope: RUN_TIME
-
         value: production
-
       - key: API_PATH_PREFIX
-
         scope: RUN_TIME
-
         value: /api
-
     routes:
-
       - path: /api
-
         preserve_path_prefix: true
-
     health_check:
-
       http_path: /api/health
-
       initial_delay_seconds: 20
-
       period_seconds: 30
 
-
-
 static_sites:
-
   - name: gym-tracker-expo-app
-
     github:
-
       repo: BenS279/gym-tracker
-
       branch: main
-
       deploy_on_push: true
-
     source_dir: /expo-app
-
-    build_command: npm ci && cd ../admin-web && npm ci && cd .. && node scripts/export-web-prod.mjs
-
+    build_command: npm ci && cd ../admin-web && npm ci && cd .. && node scripts/export-web-prod.mjs && node scripts/verify-deploy-ready.mjs --strict
     output_dir: /dist
-
     environment_slug: node-js
-
     envs:
-
       - key: EXPO_PUBLIC_API_BASE_URL
-
         scope: BUILD_TIME
-
         value: https://gym.sleeps.dev/api
-
-      - key: EXPO_PUBLIC_ADMIN_URL
-
-        scope: BUILD_TIME
-
-        value: https://gym.sleeps.dev/admin/
-
+      # Do NOT set EXPO_PUBLIC_ADMIN_URL here — same-origin /admin/ is automatic on web,
+      # and setting it to https://gym.sleeps.dev/admin/ causes redirect loops when the
+      # member app is incorrectly served at /admin/ (pre-bundle deploy).
     routes:
-
       - path: /
-
     catchall_document: index.html

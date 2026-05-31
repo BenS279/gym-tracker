@@ -500,6 +500,16 @@ if (fileExists(".do/app.yaml")) {
 
   }
 
+  if (/EXPO_PUBLIC_ADMIN_URL[\s\S]*?scope:\s*BUILD_TIME/m.test(appYaml)) {
+
+    fail(".do/app.yaml sets EXPO_PUBLIC_ADMIN_URL on static build — remove it");
+
+  } else {
+
+    ok(".do/app.yaml does not set EXPO_PUBLIC_ADMIN_URL on static build");
+
+  }
+
 }
 
 

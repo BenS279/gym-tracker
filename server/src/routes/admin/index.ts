@@ -10,6 +10,7 @@ import { createAuthToken } from "../../lib/jwt.js";
 import { jsonError, parseJsonBody } from "../../lib/http.js";
 import { verifyPassword } from "../../lib/password.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
+import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
 import { adminActivityRoutes } from "./activity.js";
 import { adminIngredientsRoutes } from "./ingredients.js";
@@ -59,7 +60,9 @@ adminRoutes.post("/login", async (c) => {
       return c.json({ error: "This account is not available." }, 403);
     }
 
-    await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+    if (await usersHasLastLoginAt()) {
+      await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+    }
 
     const token = await createAuthToken({
       id: user.id,

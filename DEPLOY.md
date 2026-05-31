@@ -220,21 +220,15 @@ Verify after deploy:
 
 ## Expo environment variables
 
-
-
 `expo-app/.env.example`:
 
-
-
 ```env
-
 EXPO_PUBLIC_API_BASE_URL=https://gym.sleeps.dev/api
-
-EXPO_PUBLIC_ADMIN_URL=https://gym.sleeps.dev/admin/
-
+# Local dev only — Vite admin on LAN:
+# EXPO_PUBLIC_ADMIN_URL=http://192.168.0.22:5174/admin/
 ```
 
-
+**DigitalOcean static-site build:** set only `EXPO_PUBLIC_API_BASE_URL`. Do **not** set `EXPO_PUBLIC_ADMIN_URL` — production web uses same-origin `/admin/` automatically. Setting it to `https://gym.sleeps.dev/admin/` caused redirect loops when the member app was served at `/admin/` (deploy without bundled admin).
 
 On web, `adminPanelUrl()` defaults to same-origin `/admin/` when `EXPO_PUBLIC_ADMIN_URL` is unset.
 
@@ -328,11 +322,15 @@ Manual checks:
 
 
 
-1. `GET https://gym.sleeps.dev/api/health` → `{ ok: true, ... }`
+1. `GET https://gym.sleeps.dev/api/health` → `{ ok: true, checks: { schema: { users_role: true, ... } } }`
+
+   If `checks.migrate` is present, run `npm run db:migrate` against production `DATABASE_URL`.
 
 2. Member app loads and can log in
 
-3. `https://gym.sleeps.dev/admin/` → admin login (not Expo spinner)
+3. `https://gym.sleeps.dev/admin/` → page title **Gym Tracker Admin** (not Expo member app; view source must **not** contain `__EXPO_ROUTER_HYDRATE__`)
 
-4. Admin login succeeds against `/api/admin/login`
+4. `https://gym.sleeps.dev/admin/index.html` must differ from `/` (admin SPA ~500 bytes, not ~17 KB Expo HTML)
+
+5. Admin login succeeds against `/api/admin/login`
 

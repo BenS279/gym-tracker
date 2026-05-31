@@ -41,6 +41,11 @@ function viteDevAdminUrl(): string {
 
 /** Admin SPA URL for iframes/links — avoids same-origin loop on Expo dev (:8081). */
 export function adminPanelUrl(): string {
+  // Production web: always same-origin /admin/ (ignore EXPO_PUBLIC_ADMIN_URL to prevent loops).
+  if (Platform.OS === "web" && typeof window !== "undefined" && !__DEV__) {
+    return `${window.location.origin}/admin/`;
+  }
+
   if (process.env.EXPO_PUBLIC_ADMIN_URL) {
     return normalizeAdminUrl(process.env.EXPO_PUBLIC_ADMIN_URL);
   }

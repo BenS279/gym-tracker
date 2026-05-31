@@ -1,6 +1,6 @@
 import { query } from "../db.js";
 import {
-  usersHasAdminProfileColumns,
+  userProfileSelectColumns,
   usersHasMustResetPassword,
 } from "./db-schema.js";
 import type { UserRole, UserStatus } from "./user-account.js";
@@ -41,13 +41,6 @@ async function mustResetPasswordSelect(): Promise<string> {
   return (await usersHasMustResetPassword())
     ? "must_reset_password"
     : "FALSE AS must_reset_password";
-}
-
-async function userProfileSelectColumns(): Promise<string> {
-  if (await usersHasAdminProfileColumns()) {
-    return "role, status, deleted_at";
-  }
-  return "'user' AS role, 'active' AS status, NULL::timestamptz AS deleted_at";
 }
 
 export async function fetchUserCredentialsByUsername(
