@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
-import { getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
+import { catalogVisibilityClause } from "../lib/catalog-visibility.js";
+import { getAuthRole, getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { sanitizeFoodPayload } from "../lib/food-payload.js";
@@ -33,9 +34,18 @@ function normalizeIngredientRow(row: IngredientRow) {
   return ingredientFromCatalogRow(row);
 }
 
-async function fetchIngredients() {
+async function fetchIngredients(userId: string, isAdmin: boolean) {
+  if (isAdmin) {
+    const res = await query<IngredientRow>(
+      `${SELECT_SQL} FROM ingredient_catalog ORDER BY name ASC`
+    );
+    return res.rows.map(normalizeIngredientRow);
+  }
   const res = await query<IngredientRow>(
-    `${SELECT_SQL} FROM ingredient_catalog ORDER BY name ASC`
+    `${SELECT_SQL} FROM ingredient_catalog
+     WHERE ${catalogVisibilityClause("", 1)}
+     ORDER BY name ASC`,
+    [userId]
   );
   return res.rows.map(normalizeIngredientRow);
 }
@@ -75,8 +85,8 @@ export const ingredientsRoutes = new Hono();
 ingredientsRoutes.post("/submit", async (c) => {
   try {
     const body = await parseJsonBody(c);
-    const submission = await submitIngredientForApproval(getAuthUserId(c), body);
-    return c.json({ submission, message: "Food submitted for approval." }, 201);
+    const result = await submitIngredientForApproval(getAuthUserId(c), body);
+    return c.json(result, 201);
   } catch (err) {
     if (err instanceof Error && err.name === "HTTPException") {
       throw err;
@@ -118,7 +128,9 @@ ingredientsRoutes.get("/", async (c) => {
         500
       );
     }
-    return c.json({ ingredients: await fetchIngredients() });
+    return c.json({
+      ingredients: await fetchIngredients(getAuthUserId(c), getAuthRole(c) === "admin"),
+    });
   } catch (err) {
     return c.json(
       { error: "Could not load ingredients.", detail: dbErrorMessage(err) },
@@ -210,7 +222,12 @@ ingredientsRoutes.get("/search", async (c) => {
     if (q.length < 2) {
       return c.json({ results: [], stage: "none" as const });
     }
-    return c.json(await searchUnifiedFoods(q));
+    return c.json(
+      await searchUnifiedFoods(q, {
+        userId: getAuthUserId(c),
+        isAdmin: getAuthRole(c) === "admin",
+      })
+    );
   } catch (err) {
     return c.json(
       { error: "Could not search foods.", detail: dbErrorMessage(err) },

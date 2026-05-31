@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
-import { getAuthUserId } from "../middleware/auth.js";
+import { ingredientIdsAllowedForUser } from "../lib/catalog-ingredient-access.js";
+import { getAuthRole, getAuthUserId } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { getDevDateHeader, parseJsonBody } from "../lib/http.js";
 import { sanitizeMealsPayload } from "../lib/meal-plan-payload.js";
@@ -64,12 +65,11 @@ export function createDayMealsRoutes(config: {
 
       if (ingredientIds.size > 0) {
         const ids = [...ingredientIds];
-        const placeholders = ids.map((_, i) => `$${i + 1}`).join(", ");
-        const check = await query<{ id: number }>(
-          `SELECT id FROM ingredient_catalog WHERE id IN (${placeholders})`,
-          ids
+        const valid = await ingredientIdsAllowedForUser(
+          ids,
+          userId,
+          getAuthRole(c) === "admin"
         );
-        const valid = new Set(check.rows.map((r) => r.id));
         for (const id of ids) {
           if (!valid.has(id)) {
             return c.json(

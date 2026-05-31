@@ -182,9 +182,13 @@ export function InlineIngredientField({
           initialName={q}
           compact
           onCancel={() => setShowManual(false)}
-          onSubmitted={(msg) => {
+          onSubmitted={(msg, ingredient) => {
             setHint(msg);
             setShowManual(false);
+            if (ingredient) {
+              onSelect(ingredient);
+              onClose();
+            }
           }}
         />
       ) : null}

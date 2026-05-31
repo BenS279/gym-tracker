@@ -124,7 +124,8 @@ export interface FoodSearchApiResponse {
 }
 
 export interface FoodSubmissionResponse {
-  submission: { id: number; name: string; status: string };
+  submission: { id: number; name: string; status: string; catalogIngredientId?: number | null };
+  ingredient?: unknown;
   message?: string;
 }
 

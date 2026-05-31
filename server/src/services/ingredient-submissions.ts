@@ -1,6 +1,7 @@
-import { query } from "../db.js";
+import { getPool, query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { sanitizeFoodPayload } from "../lib/food-payload.js";
+import { ensureCatalogApprovalColumns } from "../lib/ensure-catalog-approval-schema.js";
 
 export interface SubmissionRow {
   id: number;
@@ -42,6 +43,11 @@ const SELECT_SUBMISSION = `SELECT s.id,
 FROM ingredient_submissions s
 LEFT JOIN users u ON u.id = s.submitted_by_user_id`;
 
+const CATALOG_SELECT = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
+  carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
+  track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel",
+  approval_status AS "approvalStatus", submitted_by_user_id AS "submittedByUserId"`;
+
 function isMissingTable(err: unknown): boolean {
   return (
     typeof err === "object" &&
@@ -82,12 +88,33 @@ function formatSubmission(row: SubmissionRow) {
   };
 }
 
-async function catalogHasName(name: string): Promise<boolean> {
-  const res = await query<{ c: string }>(
-    `SELECT COUNT(*)::text AS c FROM ingredient_catalog WHERE LOWER(name) = LOWER($1)`,
+async function fetchCatalogIngredient(id: number) {
+  const res = await query(`${CATALOG_SELECT} FROM ingredient_catalog WHERE id = $1 LIMIT 1`, [id]);
+  return res.rows[0] ? ingredientFromCatalogRow(res.rows[0] as never) : null;
+}
+
+/** Approved catalog entry, or same name already pending for this user. */
+async function catalogBlocksNewSubmission(name: string, userId: string): Promise<string | null> {
+  const approved = await query<{ c: string }>(
+    `SELECT COUNT(*)::text AS c FROM ingredient_catalog
+     WHERE LOWER(name) = LOWER($1) AND approval_status = 'approved'`,
     [name]
   );
-  return Number(res.rows[0]?.c) > 0;
+  if (Number(approved.rows[0]?.c) > 0) {
+    return "This food is already in the database. Search for it instead.";
+  }
+
+  const otherPending = await query<{ c: string }>(
+    `SELECT COUNT(*)::text AS c FROM ingredient_catalog
+     WHERE LOWER(name) = LOWER($1) AND approval_status = 'pending'
+       AND submitted_by_user_id IS DISTINCT FROM $2`,
+    [name, userId]
+  );
+  if (Number(otherPending.rows[0]?.c) > 0) {
+    return "Someone else already submitted this food for approval.";
+  }
+
+  return null;
 }
 
 async function pendingSubmissionExists(name: string, userId: string): Promise<boolean> {
@@ -104,22 +131,46 @@ export async function submitIngredientForApproval(
   userId: string,
   body: Record<string, unknown>
 ) {
+  await ensureCatalogApprovalColumns();
   const food = sanitizeFoodPayload(body, false);
 
-  if (await catalogHasName(food.name)) {
-    throw new Error("This food is already in the database. Search for it instead.");
-  }
+  const blockMsg = await catalogBlocksNewSubmission(food.name, userId);
+  if (blockMsg) throw new Error(blockMsg);
   if (await pendingSubmissionExists(food.name, userId)) {
     throw new Error("You already submitted this food and it is waiting for approval.");
   }
 
+  const client = await getPool().connect();
   try {
-    const res = await query<{ id: number }>(
+    await client.query("BEGIN");
+
+    const catalogRes = await client.query<{ id: number }>(
+      `INSERT INTO ingredient_catalog (
+         name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+         track_mode, grams_per_item, item_label, approval_status, submitted_by_user_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending', $9)
+       RETURNING id`,
+      [
+        food.name,
+        food.kcalPer100g,
+        food.proteinPer100g,
+        food.carbsPer100g,
+        food.fatPer100g,
+        food.trackMode,
+        food.gramsPerItem,
+        food.itemLabel,
+        userId,
+      ]
+    );
+    const catalogId = catalogRes.rows[0]?.id;
+    if (!catalogId) throw new Error("Could not create food for your meal plan.");
+
+    const subRes = await client.query<{ id: number }>(
       `INSERT INTO ingredient_submissions (
          submitted_by_user_id, name,
          kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-         track_mode, grams_per_item, item_label, status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+         track_mode, grams_per_item, item_label, status, catalog_ingredient_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10)
        RETURNING id`,
       [
         userId,
@@ -131,20 +182,36 @@ export async function submitIngredientForApproval(
         food.trackMode,
         food.gramsPerItem,
         food.itemLabel,
+        catalogId,
       ]
     );
-    const id = res.rows[0]?.id;
-    if (!id) throw new Error("Could not save submission.");
-    const row = await fetchSubmissionById(id);
+    const submissionId = subRes.rows[0]?.id;
+    if (!submissionId) throw new Error("Could not save submission.");
+
+    await client.query("COMMIT");
+
+    const row = await fetchSubmissionById(submissionId);
     if (!row) throw new Error("Could not load submission.");
-    return formatSubmission(row);
+    const ingredient = await fetchCatalogIngredient(catalogId);
+    return {
+      submission: formatSubmission(row),
+      ingredient,
+      message:
+        "Food saved for your meals. You can use it now; it will appear for everyone after admin approval.",
+    };
   } catch (err) {
+    await client.query("ROLLBACK");
     if (isMissingTable(err)) {
       throw new Error(
         "Food submissions are not set up yet. Ask your coach to run the latest database migration."
       );
     }
+    if (isUniqueViolation(err)) {
+      throw new Error("That food name already exists in the database.");
+    }
     throw err;
+  } finally {
+    client.release();
   }
 }
 
@@ -171,76 +238,70 @@ export async function approveSubmission(
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");
 
-  if (await catalogHasName(row.name)) {
-    await query(
-      `UPDATE ingredient_submissions SET
-         status = 'approved',
-         reviewed_by_user_id = $2,
-         reviewed_at = NOW(),
-         updated_at = NOW(),
-         catalog_ingredient_id = (
-           SELECT id FROM ingredient_catalog WHERE LOWER(name) = LOWER($3) LIMIT 1
-         )
-       WHERE id = $1`,
-      [submissionId, adminUserId, row.name]
-    );
-    const updated = await fetchSubmissionById(submissionId);
-    const catalogId = updated?.catalogIngredientId;
-    if (!catalogId) throw new Error("Food exists but could not link submission.");
-    const ingRes = await query(
-      `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
-              carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
-              track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"
-       FROM ingredient_catalog WHERE id = $1`,
-      [catalogId]
-    );
-    const ingredient = ingredientFromCatalogRow(ingRes.rows[0] as never);
-    return { submission: formatSubmission(updated!), ingredient };
-  }
+  const existingCatalogId = row.catalogIngredientId;
 
-  const insert = await query<{ id: number }>(
-    `INSERT INTO ingredient_catalog (
-       name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-       track_mode, grams_per_item, item_label
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id`,
-    [
-      row.name,
-      row.kcalPer100g,
-      row.proteinPer100g,
-      row.carbsPer100g,
-      row.fatPer100g,
-      row.trackMode,
-      row.gramsPerItem,
-      row.itemLabel,
-    ]
-  );
-  const catalogId = insert.rows[0]?.id;
-  if (!catalogId) throw new Error("Could not add food to catalog.");
+  if (existingCatalogId) {
+    const clash = await query<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM ingredient_catalog
+       WHERE LOWER(name) = LOWER($1) AND approval_status = 'approved' AND id <> $2`,
+      [row.name, existingCatalogId]
+    );
+    if (Number(clash.rows[0]?.c) > 0) {
+      throw new Error("An approved food with this name already exists.");
+    }
+
+    await query(
+      `UPDATE ingredient_catalog SET approval_status = 'approved' WHERE id = $1`,
+      [existingCatalogId]
+    );
+  } else {
+    const blockMsg = await catalogBlocksNewSubmission(row.name, row.submittedByUserId);
+    if (blockMsg && !blockMsg.includes("Someone else")) {
+      throw new Error(blockMsg);
+    }
+
+    const insert = await query<{ id: number }>(
+      `INSERT INTO ingredient_catalog (
+         name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+         track_mode, grams_per_item, item_label, approval_status, submitted_by_user_id
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', $9)
+       RETURNING id`,
+      [
+        row.name,
+        row.kcalPer100g,
+        row.proteinPer100g,
+        row.carbsPer100g,
+        row.fatPer100g,
+        row.trackMode,
+        row.gramsPerItem,
+        row.itemLabel,
+        row.submittedByUserId,
+      ]
+    );
+    const newId = insert.rows[0]?.id;
+    if (!newId) throw new Error("Could not add food to catalog.");
+    await query(`UPDATE ingredient_submissions SET catalog_ingredient_id = $2 WHERE id = $1`, [
+      submissionId,
+      newId,
+    ]);
+  }
 
   await query(
     `UPDATE ingredient_submissions SET
        status = 'approved',
        reviewed_by_user_id = $2,
        reviewed_at = NOW(),
-       updated_at = NOW(),
-       catalog_ingredient_id = $3
+       updated_at = NOW()
      WHERE id = $1`,
-    [submissionId, adminUserId, catalogId]
+    [submissionId, adminUserId]
   );
 
   const updated = await fetchSubmissionById(submissionId);
-  const ingRes = await query(
-    `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
-            carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
-            track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"
-     FROM ingredient_catalog WHERE id = $1`,
-    [catalogId]
-  );
-  return {
-    submission: formatSubmission(updated!),
-    ingredient: ingredientFromCatalogRow(ingRes.rows[0] as never),
-  };
+  const catalogId = updated?.catalogIngredientId;
+  if (!catalogId) throw new Error("Could not link approved food.");
+  const ingredient = await fetchCatalogIngredient(catalogId);
+  if (!ingredient) throw new Error("Could not load approved food.");
+  return { submission: formatSubmission(updated!), ingredient };
 }
 
 export async function rejectSubmission(
@@ -251,6 +312,13 @@ export async function rejectSubmission(
   const row = await fetchSubmissionById(submissionId);
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");
+
+  if (row.catalogIngredientId) {
+    await query(
+      `UPDATE ingredient_catalog SET approval_status = 'rejected' WHERE id = $1`,
+      [row.catalogIngredientId]
+    );
+  }
 
   await query(
     `UPDATE ingredient_submissions SET

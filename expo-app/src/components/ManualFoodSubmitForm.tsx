@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { apiFetch } from "../api/client";
+import { apiIngredientToCatalogItem } from "../lib/foodSearch";
+import type { IngredientCatalogItem } from "../lib/mealMacros";
 import {
   formatAutoServingHint,
   inferTrackModeFromName,
@@ -14,7 +16,7 @@ import { useColors } from "../theme/ThemeContext";
 interface ManualFoodSubmitFormProps {
   initialName?: string;
   compact?: boolean;
-  onSubmitted: (message: string) => void;
+  onSubmitted: (message: string, ingredient?: IngredientCatalogItem) => void;
   onCancel?: () => void;
 }
 
@@ -69,7 +71,10 @@ export function ManualFoodSubmitForm({
       const inferred = inferTrackModeFromName(trimmed);
       const trackMode = trackManual || trackAsItem ? "items" : inferred.trackMode;
       const useItems = trackAsItem || trackMode === "items";
-      const data = await apiFetch<{ message?: string }>("/ingredients.php/submit", {
+      const data = await apiFetch<{
+        message?: string;
+        ingredient?: unknown;
+      }>("/ingredients.php/submit", {
         method: "POST",
         body: {
           name: trimmed,
@@ -80,9 +85,11 @@ export function ManualFoodSubmitForm({
           trackMode: useItems ? "items" : "grams",
         },
       });
+      const ingredient = apiIngredientToCatalogItem(data.ingredient);
       onSubmitted(
         data.message ??
-          "Thanks! Your food was sent for approval. You can use it in meals once an admin approves it."
+          "Food saved for your meals. It will appear for everyone after admin approval.",
+        ingredient ?? undefined
       );
       setName("");
       setKcal("");
@@ -102,7 +109,7 @@ export function ManualFoodSubmitForm({
     <View style={[styles.wrap, compact && styles.wrapCompact, { borderColor: colors.border }]}>
       <Text style={[styles.title, { color: colors.text }]}>Can't find it? Add it yourself</Text>
       <MutedText>
-        Enter the details below. An admin will review your food before it appears in search for everyone.
+        Enter the details below. You can add it to your meal plan straight away. Everyone else will see it after admin approval.
       </MutedText>
 
       <FormInput label="Food name" value={name} onChangeText={(v) => {

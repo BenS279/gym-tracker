@@ -1,4 +1,5 @@
 import { query } from "../db.js";
+import { catalogVisibilityClause } from "../lib/catalog-visibility.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import {
@@ -36,6 +37,17 @@ interface CatalogRow {
   track_mode: string;
   grams_per_item: string | null;
   item_label: string | null;
+  approval_status?: string;
+}
+
+export interface CatalogSearchContext {
+  userId: string;
+  isAdmin: boolean;
+}
+
+function hitCategory(row: CatalogRow): string {
+  if (row.approval_status === "pending") return "Pending approval (only you)";
+  return "Your foods";
 }
 
 const CANDIDATE_POOL = 300;
@@ -46,7 +58,7 @@ function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
     source: "catalog",
     id: ing.id,
     name: ing.name,
-    category: "Your foods",
+    category: hitCategory(row),
     kcalPer100g: ing.kcalPer100g,
     proteinPer100g: ing.proteinPer100g,
     carbsPer100g: ing.carbsPer100g,
@@ -62,9 +74,21 @@ function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
   };
 }
 
+function visibilitySuffix(ctx: CatalogSearchContext | undefined, paramStart: number): {
+  sql: string;
+  params: string[];
+} {
+  if (!ctx || ctx.isAdmin) return { sql: "", params: [] };
+  return {
+    sql: ` AND ${catalogVisibilityClause("", paramStart)}`,
+    params: [ctx.userId],
+  };
+}
+
 export async function searchIngredientCatalog(
   searchQuery: string,
-  limit = 30
+  limit = 30,
+  ctx?: CatalogSearchContext
 ): Promise<UnifiedFoodSearchHit[]> {
   const q = searchQuery.trim();
   if (q.length < 2) return [];
@@ -74,29 +98,33 @@ export async function searchIngredientCatalog(
 
   const phrase = tokens.join(" ");
   const { whereSql, params } = buildSearchTokenWhere("name", tokens);
+  const vis = visibilitySuffix(ctx, params.length + 1);
+  const queryParams = [...params, ...vis.params];
 
   const res = await query<CatalogRow>(
     `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-            track_mode, grams_per_item, item_label
+            track_mode, grams_per_item, item_label, approval_status
      FROM ingredient_catalog
-     WHERE ${whereSql}
+     WHERE ${whereSql}${vis.sql}
      ORDER BY LENGTH(name) ASC
      LIMIT ${CANDIDATE_POOL}`,
-    params
+    queryParams
   );
 
   let rows = res.rows;
   if (rows.length < 15) {
     const relaxed = buildCoreTokenOrWhere("name", tokens, params.length + 1);
     if (relaxed) {
+      const relaxedBase = [...params, ...relaxed.params];
+      const relaxedVis = visibilitySuffix(ctx, relaxedBase.length + 1);
       const relaxedRes = await query<CatalogRow>(
         `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-                track_mode, grams_per_item, item_label
+                track_mode, grams_per_item, item_label, approval_status
          FROM ingredient_catalog
-         WHERE ${relaxed.whereSql}
+         WHERE ${relaxed.whereSql}${relaxedVis.sql}
          ORDER BY LENGTH(name) ASC
          LIMIT ${CANDIDATE_POOL}`,
-        [...params, ...relaxed.params]
+        [...relaxedBase, ...relaxedVis.params]
       );
       const seen = new Set(rows.map((r) => r.id));
       for (const row of relaxedRes.rows) {

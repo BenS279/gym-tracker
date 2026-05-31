@@ -1,7 +1,10 @@
 import {
   searchIngredientCatalog,
+  type CatalogSearchContext,
   type UnifiedFoodSearchHit as CatalogHit,
 } from "./catalog-food-search.js";
+
+export type { CatalogSearchContext };
 
 export type { CatalogHit };
 
@@ -15,13 +18,16 @@ export interface UnifiedFoodSearchResponse {
 const MAX_CATALOG_RESULTS = 50;
 
 /** Search only the app's own food database (ingredient_catalog). */
-export async function searchUnifiedFoods(query: string): Promise<UnifiedFoodSearchResponse> {
+export async function searchUnifiedFoods(
+  query: string,
+  ctx: CatalogSearchContext
+): Promise<UnifiedFoodSearchResponse> {
   const q = query.trim();
   if (q.length < 2) {
     return { results: [], stage: "none" };
   }
 
-  const catalog = await searchIngredientCatalog(q, MAX_CATALOG_RESULTS);
+  const catalog = await searchIngredientCatalog(q, MAX_CATALOG_RESULTS, ctx);
   return {
     results: catalog,
     stage: catalog.length > 0 ? "catalog" : "none",

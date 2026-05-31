@@ -62,7 +62,7 @@ adminIngredientsRoutes.get("/search", async (c) => {
     if (q.length < 2) {
       return c.json({ results: [], stage: "none" as const });
     }
-    return c.json(await searchUnifiedFoods(q));
+    return c.json(await searchUnifiedFoods(q, { userId: "", isAdmin: true }));
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);
   }

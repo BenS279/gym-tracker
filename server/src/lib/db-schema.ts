@@ -76,6 +76,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     login_events,
     admin_audit_log,
     ingredient_submissions,
+    ingredient_catalog_approval_status,
   ] = await Promise.all([
     columnExists("users", "role"),
     columnExists("users", "status"),
@@ -85,6 +86,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     tableExists("login_events"),
     tableExists("admin_audit_log"),
     tableExists("ingredient_submissions"),
+    columnExists("ingredient_catalog", "approval_status"),
   ]);
   return {
     users_role,
@@ -95,6 +97,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     login_events,
     admin_audit_log,
     ingredient_submissions,
+    ingredient_catalog_approval_status,
   };
 }
 
@@ -108,10 +111,13 @@ export function schemaMigrationHint(schema: Record<string, boolean>): string | n
     !schema.admin_audit_log;
   const needs010 = !schema.users_must_reset_password;
   const needs011 = !schema.ingredient_submissions;
-  if (needs009 && needs010 && needs011) {
+  const needs012 = !schema.ingredient_catalog_approval_status;
+  if (needs011 || needs012) {
+    return "Run: cd server && npm run db:migrate (011_ingredient_submissions.sql, 012_catalog_approval_status.sql)";
+  }
+  if (needs009 && needs010) {
     return "Run: cd server && npm run db:migrate";
   }
-  if (needs011) return "Run: cd server && npm run db:migrate (011_ingredient_submissions.sql)";
   if (needs009 && needs010) return "Run: cd server && npm run db:migrate (009_admin.sql, 010_user_password_coach_role.sql)";
   if (needs009) return "Run: cd server && npm run db:migrate (009_admin.sql)";
   if (needs010) return "Run: cd server && npm run db:migrate (010_user_password_coach_role.sql)";

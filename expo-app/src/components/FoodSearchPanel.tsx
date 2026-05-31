@@ -200,10 +200,15 @@ export function FoodSearchPanel({
             initialName={query.trim()}
             compact
             onCancel={() => setShowManual(false)}
-            onSubmitted={(msg) => {
+            onSubmitted={(msg, ingredient) => {
               setHint(msg);
               setHintError(false);
               setShowManual(false);
+              if (ingredient && onSelect) {
+                onSelect(ingredient);
+                setQuery("");
+                setResults([]);
+              }
             }}
           />
         ) : (
@@ -228,10 +233,15 @@ export function FoodSearchPanel({
           initialName={query.trim()}
           compact
           onCancel={() => setShowManual(false)}
-          onSubmitted={(msg) => {
+          onSubmitted={(msg, ingredient) => {
             setHint(msg);
             setHintError(false);
             setShowManual(false);
+            if (ingredient && onSelect) {
+              onSelect(ingredient);
+              setQuery("");
+              setResults([]);
+            }
           }}
         />
       ) : null}
