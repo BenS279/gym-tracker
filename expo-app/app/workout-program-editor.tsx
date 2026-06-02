@@ -232,7 +232,7 @@ export default function WorkoutProgramEditorScreen() {
   };
 
   return (
-    <Screen scroll>
+    <Screen scroll contentStyle={styles.screenContent}>
       <AppHeader subtitle="Edit workouts" back />
 
       <WorkoutProgramsPanel
@@ -266,6 +266,14 @@ export default function WorkoutProgramEditorScreen() {
             trackColor={{ false: colors.border, true: colors.accent }}
           />
         </View>
+        {programId === 0 ? (
+          <PrimaryButton
+            title="Create program"
+            onPress={save}
+            loading={saving}
+            style={styles.createBtn}
+          />
+        ) : null}
       </Card>
 
       <Card>
@@ -333,13 +341,21 @@ export default function WorkoutProgramEditorScreen() {
         </View>
       </Card>
 
-      <PrimaryButton title="Save program" onPress={save} loading={saving} />
+      {programId > 0 ? (
+        <PrimaryButton title="Save program" onPress={save} loading={saving} />
+      ) : null}
       {hint ? <MutedText error>{hint}</MutedText> : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  screenContent: {
+    paddingBottom: 96,
+  },
+  createBtn: {
+    marginTop: 16,
+  },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",

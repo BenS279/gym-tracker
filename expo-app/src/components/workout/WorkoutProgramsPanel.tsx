@@ -107,7 +107,11 @@ export function WorkoutProgramsPanel({
     })();
   };
 
-  const isNewProgramEditor = activeProgramId == null || activeProgramId === 0;
+  const isCreating = activeProgramId == null || activeProgramId === 0;
+
+  const startNewProgram = () => {
+    navigate("/workout-program-editor");
+  };
 
   return (
     <Card>
@@ -211,13 +215,11 @@ export function WorkoutProgramsPanel({
         </View>
       )}
 
-      {!isNewProgramEditor ? (
-        <PrimaryButton
-          title="New program"
-          onPress={() => navigate("/workout-program-editor")}
-          style={styles.newBtn}
-        />
-      ) : null}
+      <PrimaryButton
+        title={isCreating ? "Start another program" : "New program"}
+        onPress={startNewProgram}
+        style={styles.newBtn}
+      />
 
       {hint ? <MutedText error>{hint}</MutedText> : null}
     </Card>
