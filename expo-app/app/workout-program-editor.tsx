@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { showAlert } from "../src/lib/confirm";
@@ -11,6 +11,7 @@ import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { WorkoutDayEditor } from "../src/components/WorkoutDayEditor";
+import { WorkoutProgramsPanel } from "../src/components/workout/WorkoutProgramsPanel";
 import {
   editorDayToSavePayload,
   newEditorDay,
@@ -129,6 +130,15 @@ export default function WorkoutProgramEditorScreen() {
   const [saving, setSaving] = useState(false);
   const [hint, setHint] = useState("");
   const [editingDayKey, setEditingDayKey] = useState<string | null>(null);
+  const [panelKey, setPanelKey] = useState(0);
+
+  const resetForNewProgram = useCallback(() => {
+    setName("");
+    setDays([newEditorDay(0)]);
+    setIsActive(false);
+    setEditingDayKey(null);
+    setHint("");
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -167,17 +177,25 @@ export default function WorkoutProgramEditorScreen() {
           });
         }
         if (loadedDays.length) setDays(loadedDays);
+      } else {
+        resetForNewProgram();
       }
 
       setHint("");
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not load.");
     }
-  }, [programId]);
+  }, [programId, resetForNewProgram]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setPanelKey((k) => k + 1);
+    }, [])
+  );
 
   const updateDay = (clientKey: string, next: EditorDay) => {
     setDays((prev) => prev.map((d) => (d.clientKey === clientKey ? next : d)));
@@ -215,10 +233,22 @@ export default function WorkoutProgramEditorScreen() {
 
   return (
     <Screen scroll>
-      <AppHeader subtitle={programId > 0 ? "Edit program" : "New program"} back />
+      <AppHeader subtitle="Edit workouts" back />
+
+      <WorkoutProgramsPanel
+        key={panelKey}
+        showIntro
+        activeProgramId={programId > 0 ? programId : undefined}
+        replaceNavigation
+        onProgramsChanged={() => setPanelKey((k) => k + 1)}
+        onActiveProgramDeleted={() => {
+          resetForNewProgram();
+          router.replace("/workout-program-editor");
+        }}
+      />
 
       <Card>
-        <SectionTitle>Program</SectionTitle>
+        <SectionTitle>{programId > 0 ? "Edit program" : "New program"}</SectionTitle>
         <FormInput
           label="Program name"
           value={name}

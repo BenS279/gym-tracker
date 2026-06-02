@@ -254,10 +254,6 @@ export default function WorkoutPlanScreen() {
               onPress={handleEditWorkouts}
               disabled={openingEditor}
             />
-            <GhostButton
-              title="My programs"
-              onPress={() => router.push("/workout-programs?browse=1")}
-            />
             {viewingNonDefault ? (
               <GhostButton title="Set as default program" onPress={handleSetActive} />
             ) : null}

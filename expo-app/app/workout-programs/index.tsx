@@ -1,28 +1,25 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { AppHeader } from "../../src/components/AppHeader";
 import { Card } from "../../src/components/Card";
 import { MutedText } from "../../src/components/MutedText";
 import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { Screen } from "../../src/components/Screen";
-import { WorkoutProgramsPanel } from "../../src/components/workout/WorkoutProgramsPanel";
 import {
   fetchActiveSession,
   fetchPrograms,
   fetchWorkoutPreferences,
-  type ProgramSummary,
 } from "../../src/lib/workout";
 import { useColors } from "../../src/theme/ThemeContext";
 
 export default function WorkoutProgramsHome() {
   const colors = useColors();
   const { browse } = useLocalSearchParams<{ browse?: string }>();
-  const browseAll = browse === "1";
 
   const [loading, setLoading] = useState(true);
-  const [programs, setPrograms] = useState<ProgramSummary[]>([]);
+  const [hasPrograms, setHasPrograms] = useState(false);
   const [activeProgram, setActiveProgram] = useState<{ id: number; name: string } | null>(null);
   const [activeSession, setActiveSession] = useState<{
     id: number;
@@ -39,7 +36,7 @@ export default function WorkoutProgramsHome() {
         fetchWorkoutPreferences(),
         fetchActiveSession(),
       ]);
-      setPrograms(progList);
+      setHasPrograms(progList.length > 0);
       setActiveProgram(prefs.activeProgram);
       if (session?.session) {
         setActiveSession({
@@ -65,7 +62,13 @@ export default function WorkoutProgramsHome() {
   );
 
   useEffect(() => {
-    if (loading || browseAll) return;
+    if (browse === "1") {
+      router.replace("/workout-program-editor");
+    }
+  }, [browse]);
+
+  useEffect(() => {
+    if (loading || browse === "1") return;
 
     if (activeSession) {
       router.replace({
@@ -81,9 +84,9 @@ export default function WorkoutProgramsHome() {
         params: { programId: String(activeProgram.id) },
       });
     }
-  }, [loading, browseAll, activeSession, activeProgram]);
+  }, [loading, browse, activeSession, activeProgram]);
 
-  if (loading || (!browseAll && (activeSession || activeProgram))) {
+  if (loading || browse === "1" || activeSession || activeProgram) {
     return (
       <Screen>
         <AppHeader subtitle="Workout Programs" back />
@@ -92,56 +95,11 @@ export default function WorkoutProgramsHome() {
     );
   }
 
-  if (browseAll) {
-    return (
-      <Screen scroll>
-        <AppHeader subtitle="My workout programs" back />
-        {activeSession ? (
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: "/workout-programs/session",
-                params: { sessionId: String(activeSession.id) },
-              })
-            }
-          >
-            <Card style={[styles.continueCard, { borderColor: colors.accent }]}>
-              <Text style={[styles.continueTitle, { color: colors.text }]}>
-                Continue {activeSession.dayName}
-              </Text>
-              <MutedText>Workout in progress · tap to resume</MutedText>
-            </Card>
-          </Pressable>
-        ) : null}
-        <WorkoutProgramsPanel showIntro onProgramsChanged={load} />
-        {hint ? <MutedText error>{hint}</MutedText> : null}
-      </Screen>
-    );
-  }
-
   return (
     <Screen scroll>
       <AppHeader subtitle="Workout Programs" back />
 
-      {activeSession ? (
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: "/workout-programs/session",
-              params: { sessionId: String(activeSession.id) },
-            })
-          }
-        >
-          <Card style={[styles.continueCard, { borderColor: colors.accent }]}>
-            <Text style={[styles.continueTitle, { color: colors.text }]}>
-              Continue {activeSession.dayName}
-            </Text>
-            <MutedText>Workout in progress · tap to resume</MutedText>
-          </Card>
-        </Pressable>
-      ) : null}
-
-      {programs.length === 0 ? (
+      {!hasPrograms ? (
         <Card style={styles.emptyCard}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>Create your first workout plan</Text>
           <MutedText style={styles.emptyBody}>
@@ -155,7 +113,18 @@ export default function WorkoutProgramsHome() {
           />
         </Card>
       ) : (
-        <WorkoutProgramsPanel onProgramsChanged={load} />
+        <Card style={styles.emptyCard}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Choose a default program</Text>
+          <MutedText style={styles.emptyBody}>
+            You have workout programs but none is set as default. Open Edit workouts to pick a
+            default plan.
+          </MutedText>
+          <PrimaryButton
+            title="Edit workouts"
+            onPress={() => router.push("/workout-program-editor")}
+            style={{ marginTop: 16 }}
+          />
+        </Card>
       )}
 
       {hint ? <MutedText error>{hint}</MutedText> : null}
@@ -164,8 +133,6 @@ export default function WorkoutProgramsHome() {
 }
 
 const styles = StyleSheet.create({
-  continueCard: { borderWidth: 2, marginBottom: 12 },
-  continueTitle: { fontSize: 17, fontWeight: "700", marginBottom: 4 },
   emptyCard: { gap: 8 },
   emptyTitle: { fontSize: 20, fontWeight: "800" },
   emptyBody: { lineHeight: 22 },
