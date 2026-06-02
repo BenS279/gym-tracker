@@ -246,41 +246,22 @@ export default function WorkoutPlanScreen() {
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
       ) : (
         <View style={styles.body}>
-          <View style={styles.topSection}>
-            <Card style={styles.editCard}>
-              <Text style={[styles.editTitle, { color: colors.text }]}>Plan your workouts</Text>
-              <MutedText style={styles.editHint}>
-                Add or change exercises, workout days, sets, reps, and rest periods.
-              </MutedText>
-              <PrimaryButton
-                title="Edit workouts"
-                onPress={handleEditWorkouts}
-                loading={openingEditor}
-                style={styles.editBtn}
-              />
-            </Card>
+          {dayStrip}
 
-            <View style={styles.topActions}>
-              {viewingNonDefault ? (
-                <GhostButton title="Set as default program" onPress={handleSetActive} />
-              ) : program?.isActive ? (
-                <MutedText style={styles.defaultBadge}>Default program</MutedText>
-              ) : null}
-              <GhostButton
-                title="My programs"
-                onPress={() => router.push("/workout-programs?browse=1")}
-              />
-            </View>
-
+          <View style={styles.topActions}>
+            <GhostButton
+              title={openingEditor ? "Opening…" : "Edit workouts"}
+              onPress={handleEditWorkouts}
+              disabled={openingEditor}
+            />
+            <GhostButton
+              title="My programs"
+              onPress={() => router.push("/workout-programs?browse=1")}
+            />
             {viewingNonDefault ? (
-              <MutedText style={styles.nonDefaultHint}>
-                You&apos;re viewing a different plan. Set it as default to open it from the home
-                screen, or use Edit workouts to change your default plan.
-              </MutedText>
+              <GhostButton title="Set as default program" onPress={handleSetActive} />
             ) : null}
           </View>
-
-          {dayStrip}
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
             {selectedDay?.dayType === "rest" ? (
@@ -292,10 +273,7 @@ export default function WorkoutPlanScreen() {
               dayDetail.exercises.length === 0 ? (
                 <Card>
                   <Text style={[styles.restTitle, { color: colors.text }]}>No exercises yet</Text>
-                  <MutedText style={{ marginBottom: 12 }}>
-                    This workout day is empty. Tap Edit workouts to add movements.
-                  </MutedText>
-                  <GhostButton title="Edit workouts" onPress={handleEditWorkouts} />
+                  <MutedText>This workout day is empty. Use Edit workouts to add movements.</MutedText>
                 </Card>
               ) : (
                 <>
@@ -364,14 +342,14 @@ export default function WorkoutPlanScreen() {
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  topSection: { paddingHorizontal: 16, paddingBottom: 4, gap: 8 },
-  editCard: { gap: 8 },
-  editTitle: { fontSize: 17, fontWeight: "700" },
-  editHint: { lineHeight: 20 },
-  editBtn: { marginTop: 4 },
-  topActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
-  defaultBadge: { fontWeight: "600", fontSize: 13 },
-  nonDefaultHint: { lineHeight: 18, fontSize: 13 },
+  topActions: {
+    paddingHorizontal: 16,
+    paddingBottom: 8,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    alignItems: "center",
+  },
   dayStripHost: {
     height: 48,
     maxHeight: 48,
