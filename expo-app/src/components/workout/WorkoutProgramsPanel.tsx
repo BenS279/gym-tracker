@@ -119,8 +119,8 @@ export function WorkoutProgramsPanel({
         <>
           <SectionTitle>My workout programs</SectionTitle>
           <MutedText style={styles.intro}>
-            Your default plan opens from the home screen and is listed first. Switch plans, duplicate
-            one as a starting point, or edit the program below.
+            Switch between plans or duplicate one as a starting point. Your default plan is listed
+            first — build or edit the plan in the section below.
           </MutedText>
         </>
       ) : null}

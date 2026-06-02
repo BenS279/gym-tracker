@@ -231,9 +231,12 @@ export default function WorkoutProgramEditorScreen() {
     }
   };
 
+  const isCreating = programId === 0;
+  const saveLabel = isCreating ? "Create program" : "Save changes";
+
   return (
     <Screen scroll contentStyle={styles.screenContent}>
-      <AppHeader subtitle="Edit workouts" back />
+      <AppHeader subtitle={isCreating ? "New workout plan" : "Edit workout plan"} back />
 
       <WorkoutProgramsPanel
         key={panelKey}
@@ -247,43 +250,45 @@ export default function WorkoutProgramEditorScreen() {
         }}
       />
 
-      <Card>
-        <SectionTitle>{programId > 0 ? "Edit program" : "New program"}</SectionTitle>
-        <FormInput
-          label="Program name"
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. Push Pull Legs"
-        />
-        <View style={styles.switchRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={{ color: colors.text, fontWeight: "600" }}>Default program</Text>
-            <MutedText>Use this plan when you open Workouts</MutedText>
-          </View>
-          <Switch
-            value={isActive}
-            onValueChange={setIsActive}
-            trackColor={{ false: colors.border, true: colors.accent }}
-          />
-        </View>
-        {programId === 0 ? (
-          <PrimaryButton
-            title="Create program"
-            onPress={save}
-            loading={saving}
-            style={styles.createBtn}
-          />
-        ) : null}
-      </Card>
+      <Card style={styles.planCard}>
+        <SectionTitle style={styles.sectionTitle}>
+          {isCreating ? "Build your workout plan" : "Workout plan"}
+        </SectionTitle>
+        <MutedText style={styles.lead}>
+          {isCreating
+            ? "Give your plan a name, add training days, then tap Edit day on each one to add exercises."
+            : "Update the plan name, default setting, or training days below. Tap Edit day to change exercises."}
+        </MutedText>
 
-      <Card>
-        <SectionTitle>Workout days</SectionTitle>
-        <MutedText style={{ marginBottom: 12 }}>
-          Each day is listed below. Tap Edit day to add exercises, sets, and rest — like editing a meal on Nutrition Plans.
+        <View style={styles.planFields}>
+          <FormInput
+            label="Program name"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Push Pull Legs"
+          />
+          <View style={[styles.switchRow, { borderColor: colors.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.switchLabel, { color: colors.text }]}>Default plan</Text>
+              <MutedText>Open this plan when you tap Workouts on the home screen</MutedText>
+            </View>
+            <Switch
+              value={isActive}
+              onValueChange={setIsActive}
+              trackColor={{ false: colors.border, true: colors.accent }}
+            />
+          </View>
+        </View>
+
+        <View style={[styles.sectionDivider, { backgroundColor: colors.border }]} />
+
+        <Text style={[styles.daysHeading, { color: colors.text }]}>Training days</Text>
+        <MutedText style={styles.daysHint}>
+          Add workout and rest days in order — for example Push, Pull, Legs, then Rest.
         </MutedText>
 
         {days.length === 0 ? (
-          <MutedText>No days yet. Add a workout or rest day below.</MutedText>
+          <MutedText>No days yet. Add your first workout or rest day below.</MutedText>
         ) : null}
 
         <View style={styles.dayList}>
@@ -339,11 +344,10 @@ export default function WorkoutProgramEditorScreen() {
             }}
           />
         </View>
+
+        <PrimaryButton title={saveLabel} onPress={save} loading={saving} style={styles.saveBtn} />
       </Card>
 
-      {programId > 0 ? (
-        <PrimaryButton title="Save program" onPress={save} loading={saving} />
-      ) : null}
       {hint ? <MutedText error>{hint}</MutedText> : null}
     </Screen>
   );
@@ -353,14 +357,45 @@ const styles = StyleSheet.create({
   screenContent: {
     paddingBottom: 96,
   },
-  createBtn: {
-    marginTop: 16,
+  planCard: {
+    gap: 0,
+  },
+  sectionTitle: {
+    marginBottom: 4,
+  },
+  lead: {
+    lineHeight: 21,
+    marginBottom: 16,
+  },
+  planFields: {
+    gap: 14,
   },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    marginTop: 12,
+    paddingTop: 14,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  switchLabel: {
+    fontWeight: "600",
+    fontSize: 15,
+  },
+  sectionDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginVertical: 20,
+  },
+  daysHeading: {
+    fontSize: 16,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  daysHint: {
+    lineHeight: 20,
+    marginBottom: 14,
+  },
+  saveBtn: {
+    marginTop: 20,
   },
   dayList: { gap: 12 },
   dayCard: {
