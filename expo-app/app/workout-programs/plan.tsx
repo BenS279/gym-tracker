@@ -205,6 +205,7 @@ export default function WorkoutPlanScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
+              style={styles.dayStripScrollView}
               contentContainerStyle={styles.dayStripScroll}
             >
               {days.map(renderDayTab)}
@@ -291,19 +292,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     gap: 8,
     paddingBottom: 12,
-    alignItems: "stretch",
+    alignItems: "flex-start",
+  },
+  dayStripScrollView: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   dayStripScroll: {
     flexDirection: "row",
     paddingHorizontal: 16,
     gap: 8,
     paddingBottom: 12,
-    alignItems: "stretch",
+    alignItems: "flex-start",
   },
   dayTab: {
     flex: 1,
     minWidth: 0,
-    minHeight: 48,
+    height: 48,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 8,

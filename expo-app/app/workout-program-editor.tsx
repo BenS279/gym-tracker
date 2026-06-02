@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Switch, Text, View } from "react-native";
+import { showAlert } from "../src/lib/confirm";
 import { Picker } from "@react-native-picker/picker";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
@@ -107,7 +108,7 @@ export default function WorkoutProgramEditorScreen() {
 
   const save = async () => {
     if (!name.trim()) {
-      Alert.alert("Name required", "Enter a program name.");
+      showAlert("Name required", "Enter a program name.");
       return;
     }
     setSaving(true);
@@ -136,7 +137,7 @@ export default function WorkoutProgramEditorScreen() {
       });
       router.back();
     } catch (err) {
-      Alert.alert("Error", err instanceof Error ? err.message : "Could not save program.");
+      showAlert("Error", err instanceof Error ? err.message : "Could not save program.");
     } finally {
       setSaving(false);
     }
@@ -144,7 +145,7 @@ export default function WorkoutProgramEditorScreen() {
 
   const addExercise = (dayKey: string) => {
     if (!exercises.length) {
-      Alert.alert("No exercises", "Add exercises in Settings first.");
+      showAlert("No exercises", "Add exercises in Settings → Workouts first.");
       return;
     }
     const ex = exercises[0];
@@ -304,6 +305,11 @@ export default function WorkoutProgramEditorScreen() {
                   />
                 </View>
               ))}
+              {!exercises.length ? (
+                <MutedText style={{ marginTop: 8 }}>
+                  Add exercises in Settings → Workouts before adding them here.
+                </MutedText>
+              ) : null}
               <GhostButton title="+ Add exercise" onPress={() => addExercise(day.clientKey)} />
             </>
           ) : null}
