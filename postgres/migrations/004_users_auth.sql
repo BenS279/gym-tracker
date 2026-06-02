@@ -60,10 +60,6 @@ INSERT INTO users (id, username, display_name, password_hash) VALUES
   'Ben',
   '7cb769095eeaf9ffc257220341f2fe66:a75d1b618c28e92759afe186019289407f0989b4f4caedff213c86c77df2eb1da8949afb01e2d06056f2b7ddcf4198a56cf8d331b92ecf492302ef34eca97304'
 )
-ON CONFLICT (id) DO UPDATE SET
-  username = EXCLUDED.username,
-  display_name = EXCLUDED.display_name,
-  password_hash = EXCLUDED.password_hash,
-  updated_at = NOW();
+ON CONFLICT (id) DO NOTHING;
 
 COMMIT;

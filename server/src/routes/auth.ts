@@ -46,7 +46,7 @@ authRoutes.post("/login", async (c) => {
     const username = String(body.username ?? "")
       .trim()
       .toLowerCase();
-    const password = String(body.password ?? "");
+    const password = String(body.password ?? "").trim();
 
     if (!username || !password) {
       jsonError(400, "Username and password are required.");
