@@ -51,7 +51,7 @@ async function fetchProgramList(userId: string) {
             (SELECT COUNT(*)::text FROM program_days pd WHERE pd.program_id = wp.id) AS "dayCount"
      FROM workout_programs wp
      WHERE wp.user_id = $1
-     ORDER BY wp.name`,
+     ORDER BY wp.is_active DESC, wp.name`,
     [userId]
   );
   return res.rows.map((r) => ({ ...r, dayCount: Number(r.dayCount) }));

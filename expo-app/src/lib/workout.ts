@@ -187,6 +187,61 @@ export async function deleteProgram(id: number) {
   return apiFetch(`/workout-programs.php?id=${id}`, { method: "DELETE" });
 }
 
+/** Default program first, then alphabetical. */
+export function sortPrograms(programs: ProgramSummary[]): ProgramSummary[] {
+  return [...programs].sort((a, b) => {
+    if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+}
+
+export async function duplicateProgram(sourceProgramId: number): Promise<ProgramSummary> {
+  const data = await fetchProgram(sourceProgramId);
+  const daySummaries = data.days ?? [];
+  const days: Record<string, unknown>[] = [];
+
+  for (let i = 0; i < daySummaries.length; i++) {
+    const d = daySummaries[i]!;
+    if (d.dayType === "rest") {
+      days.push({
+        name: d.name,
+        dayType: "rest",
+        sortOrder: d.sortOrder ?? i,
+        exercises: [],
+      });
+      continue;
+    }
+
+    const detail = await fetchProgram(sourceProgramId, d.id);
+    const day = detail.day;
+    days.push({
+      name: d.name,
+      dayType: "workout",
+      sortOrder: d.sortOrder ?? i,
+      exercises: (day?.exercises ?? []).map((ex, ei) => ({
+        exerciseId: ex.exerciseId,
+        restSeconds: ex.restSeconds,
+        sortOrder: ei,
+        notesTemplate: ex.notesTemplate,
+        sets: ex.sets.map((s) => ({
+          setNumber: s.setNumber,
+          repMin: s.repMin,
+          repMax: s.repMax,
+        })),
+      })),
+    });
+  }
+
+  const copyName = `${data.program.name.trim()} (copy)`;
+  const saved = await saveProgram({
+    name: copyName,
+    description: data.program.description,
+    isActive: false,
+    days,
+  });
+  return saved.program;
+}
+
 export async function fetchWorkoutPreferences() {
   return apiFetch<{
     preferences: WorkoutPreferences;
