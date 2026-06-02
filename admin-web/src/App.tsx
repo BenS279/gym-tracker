@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
 import { Layout } from "./Layout";
 import { DashboardPage } from "./pages/DashboardPage";
+import { ExercisesPage } from "./pages/ExercisesPage";
 import { FoodPage } from "./pages/FoodPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SystemPage } from "./pages/SystemPage";
@@ -27,6 +28,7 @@ function ProtectedRoutes() {
         <Route path="users" element={<UsersPage />} />
         <Route path="users/:id" element={<UserDetailPage />} />
         <Route path="food" element={<FoodPage />} />
+        <Route path="exercises" element={<ExercisesPage />} />
         <Route path="system" element={<SystemPage />} />
       </Route>
     </Routes>

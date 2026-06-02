@@ -116,7 +116,7 @@ export default function WorkoutProgramsHome() {
 
       {programs.length === 0 ? (
         <Card>
-          <MutedText>Get started in Settings: add exercises, then build a program.</MutedText>
+          <MutedText>Get started: build a program and search the exercise database when adding movements.</MutedText>
           <GhostButton
             title="Open Settings"
             onPress={() => router.push("/settings/workouts")}

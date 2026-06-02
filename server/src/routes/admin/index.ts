@@ -13,6 +13,8 @@ import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js"
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
 import { adminActivityRoutes } from "./activity.js";
+import { adminExerciseSubmissionsRoutes } from "./exercise-submissions.js";
+import { adminExercisesRoutes } from "./exercises.js";
 import { adminIngredientSubmissionsRoutes } from "./ingredient-submissions.js";
 import { adminIngredientsRoutes } from "./ingredients.js";
 import { adminUsersRoutes } from "./users.js";
@@ -138,5 +140,7 @@ protectedAdmin.use("*", adminAuthMiddleware);
 protectedAdmin.route("/users", adminUsersRoutes);
 protectedAdmin.route("/ingredients", adminIngredientsRoutes);
 protectedAdmin.route("/ingredient-submissions", adminIngredientSubmissionsRoutes);
+protectedAdmin.route("/exercises", adminExercisesRoutes);
+protectedAdmin.route("/exercise-submissions", adminExerciseSubmissionsRoutes);
 protectedAdmin.route("/activity", adminActivityRoutes);
 adminRoutes.route("/", protectedAdmin);

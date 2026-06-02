@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
-import { getAuthUserId } from "../middleware/auth.js";
+import { getAuthRole, getAuthUserId } from "../middleware/auth.js";
 import { query, getPool } from "../db.js";
 import { effectiveTodayIso } from "../lib/dates.js";
+import { exerciseIdsAllowedForUser } from "../lib/exercise-catalog-access.js";
 import { getDevDateHeader, jsonError, parseJsonBody } from "../lib/http.js";
 import {
   appendRoadmapChangeNotes,
@@ -142,13 +143,31 @@ async function fetchDayDetail(userId: string, programId: number, dayId: number) 
   return { ...day, exercises };
 }
 
-async function saveProgram(userId: string, body: Record<string, unknown>) {
+async function saveProgram(userId: string, body: Record<string, unknown>, isAdmin: boolean) {
   const name = String(body.name ?? "").trim();
   if (!name) jsonError(400, "name is required.");
   const description = body.description != null ? String(body.description).slice(0, 500) : null;
   const isActive = body.isActive === true;
   const days = Array.isArray(body.days) ? (body.days as ProgramDayInput[]) : [];
   let programId = body.id != null ? Math.trunc(Number(body.id)) : 0;
+
+  const exerciseIds = days.flatMap((d) =>
+    d.dayType === "rest" || !Array.isArray(d.exercises)
+      ? []
+      : d.exercises
+          .map((ex) => Math.trunc(Number(ex?.exerciseId)))
+          .filter((id) => Number.isFinite(id) && id > 0)
+  );
+  const allowedExerciseIds = await exerciseIdsAllowedForUser(
+    [...new Set(exerciseIds)],
+    userId,
+    isAdmin
+  );
+  for (const id of exerciseIds) {
+    if (!allowedExerciseIds.has(id)) {
+      jsonError(400, "One or more exercises are not available. Search the database or submit missing exercises.");
+    }
+  }
 
   const pool = getPool();
   const client = await pool.connect();
@@ -308,7 +327,7 @@ workoutProgramsRoutes.post("/", async (c) => {
       }
     }
 
-    const programId = await saveProgram(userId, body);
+    const programId = await saveProgram(userId, body, getAuthRole(c) === "admin");
 
     if (changeLines.length > 0) {
       await appendRoadmapChangeNotes(userId, changeLines, devDateHeader);

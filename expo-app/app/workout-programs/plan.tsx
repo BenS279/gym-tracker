@@ -273,7 +273,7 @@ export default function WorkoutPlanScreen() {
                 ))}
               </>
             ) : (
-              <MutedText>Add exercises in Settings.</MutedText>
+              <MutedText>Search the exercise database when editing your program.</MutedText>
             )}
             {hint ? <MutedText error>{hint}</MutedText> : null}
           </ScrollView>

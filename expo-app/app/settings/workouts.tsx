@@ -1,7 +1,5 @@
 import React from "react";
 
-import { ExerciseDatabaseSection } from "../../src/components/settings/ExerciseDatabaseSection";
-
 import { SettingsSubScreen } from "../../src/components/settings/SettingsSubScreen";
 
 import { WorkoutPreferencesSection } from "../../src/components/settings/WorkoutPreferencesSection";
@@ -20,8 +18,6 @@ export default function SettingsWorkoutsScreen() {
 
         <>
 
-          <ExerciseDatabaseSection onSaved={onSaved} />
-
           <WorkoutProgramsSettingsSection onSaved={onSaved} />
 
           <WorkoutPreferencesSection onSaved={onSaved} />
@@ -35,4 +31,3 @@ export default function SettingsWorkoutsScreen() {
   );
 
 }
-

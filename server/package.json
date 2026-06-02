@@ -14,6 +14,7 @@
     "db:seed-user-foods": "tsx scripts/seed-user-foods.ts",
     "db:seed-generic-staples": "tsx scripts/seed-generic-staples.ts",
     "db:seed-cofid-catalog": "tsx scripts/seed-cofid-catalog.ts",
+    "db:seed-exercises": "tsx scripts/seed-default-exercises.ts",
     "db:create-user": "tsx scripts/create-user.ts",
     "db:promote-admin": "tsx scripts/promote-admin.ts",
     "admin:build": "npm run build --prefix ../admin-web",

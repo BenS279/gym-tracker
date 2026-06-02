@@ -2,16 +2,15 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Switch, Text, View } from "react-native";
 import { showAlert } from "../src/lib/confirm";
-import { Picker } from "@react-native-picker/picker";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { FormInput } from "../src/components/FormInput";
 import { GhostButton } from "../src/components/GhostButton";
+import { InlineExerciseField } from "../src/components/InlineExerciseField";
 import { MutedText } from "../src/components/MutedText";
 import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import {
-  fetchExercises,
   fetchProgram,
   saveProgram,
   type DayType,
@@ -42,23 +41,37 @@ function newDay(sortOrder: number, dayType: DayType = "workout"): EditorDay {
   };
 }
 
+function exerciseRowFromPick(exercise: Exercise) {
+  return {
+    exerciseId: exercise.id,
+    exerciseName: exercise.name,
+    restSeconds: 90,
+    notesTemplate: exercise.defaultNotes ?? "",
+    sets: [
+      { setNumber: 1, repMin: 8, repMax: 12 },
+      { setNumber: 2, repMin: 8, repMax: 12 },
+    ],
+  };
+}
+
 export default function WorkoutProgramEditorScreen() {
   const colors = useColors();
   const { programId: programIdParam } = useLocalSearchParams<{ programId?: string }>();
   const programId = programIdParam ? Number(programIdParam) : 0;
 
-  const [exercises, setExercises] = useState<Exercise[]>([]);
   const [name, setName] = useState("");
   const [days, setDays] = useState<EditorDay[]>([newDay(0)]);
   const [isActive, setIsActive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hint, setHint] = useState("");
+  const [addingExerciseDayKey, setAddingExerciseDayKey] = useState<string | null>(null);
+  const [replacingExercise, setReplacingExercise] = useState<{
+    dayKey: string;
+    index: number;
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const allExercises = await fetchExercises();
-      setExercises(allExercises);
-
       if (programId > 0) {
         const data = await fetchProgram(programId);
         setName(data.program.name);
@@ -106,6 +119,32 @@ export default function WorkoutProgramEditorScreen() {
     load();
   }, [load]);
 
+  const appendExercise = (dayKey: string, exercise: Exercise) => {
+    setDays((prev) =>
+      prev.map((d) =>
+        d.clientKey === dayKey
+          ? { ...d, exercises: [...d.exercises, exerciseRowFromPick(exercise)] }
+          : d
+      )
+    );
+  };
+
+  const replaceExercise = (dayKey: string, index: number, exercise: Exercise) => {
+    setDays((prev) =>
+      prev.map((d) => {
+        if (d.clientKey !== dayKey) return d;
+        const next = [...d.exercises];
+        next[index] = {
+          ...next[index],
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          notesTemplate: exercise.defaultNotes ?? next[index].notesTemplate,
+        };
+        return { ...d, exercises: next };
+      })
+    );
+  };
+
   const save = async () => {
     if (!name.trim()) {
       showAlert("Name required", "Enter a program name.");
@@ -124,15 +163,17 @@ export default function WorkoutProgramEditorScreen() {
           exercises:
             d.dayType === "rest"
               ? []
-              : d.exercises.map((ex, ei) => ({
-                  exerciseId: ex.exerciseId,
-                  restSeconds: ex.restSeconds,
-                  sortOrder: ei,
-                  notesTemplate: ex.notesTemplate || null,
-                  sets: ex.sets.length
-                    ? ex.sets
-                    : [{ setNumber: 1, repMin: 8, repMax: 12 }],
-                })),
+              : d.exercises
+                  .filter((ex) => ex.exerciseId > 0)
+                  .map((ex, ei) => ({
+                    exerciseId: ex.exerciseId,
+                    restSeconds: ex.restSeconds,
+                    sortOrder: ei,
+                    notesTemplate: ex.notesTemplate || null,
+                    sets: ex.sets.length
+                      ? ex.sets
+                      : [{ setNumber: 1, repMin: 8, repMax: 12 }],
+                  })),
         })),
       });
       router.back();
@@ -143,42 +184,15 @@ export default function WorkoutProgramEditorScreen() {
     }
   };
 
-  const addExercise = (dayKey: string) => {
-    if (!exercises.length) {
-      showAlert("No exercises", "Add exercises in Settings → Workouts first.");
-      return;
-    }
-    const ex = exercises[0];
-    setDays((prev) =>
-      prev.map((d) =>
-        d.clientKey === dayKey
-          ? {
-              ...d,
-              exercises: [
-                ...d.exercises,
-                {
-                  exerciseId: ex.id,
-                  exerciseName: ex.name,
-                  restSeconds: 90,
-                  notesTemplate: ex.defaultNotes ?? "",
-                  sets: [
-                    { setNumber: 1, repMin: 8, repMax: 12 },
-                    { setNumber: 2, repMin: 8, repMax: 12 },
-                  ],
-                },
-              ],
-            }
-          : d
-      )
-    );
-  };
-
   return (
     <Screen scroll>
       <AppHeader subtitle={programId > 0 ? "Edit program" : "New program"} back />
 
       <Card>
         <FormInput label="Program name" value={name} onChangeText={setName} placeholder="e.g. Push Pull Legs" />
+        <MutedText style={{ marginTop: 8 }}>
+          Search the shared exercise database when adding movements. Missing exercises can be submitted for admin approval.
+        </MutedText>
         <View style={styles.switchRow}>
           <Text style={{ color: colors.text }}>Set as default program</Text>
           <Switch
@@ -208,7 +222,11 @@ export default function WorkoutProgramEditorScreen() {
                 setDays((prev) =>
                   prev.map((d) =>
                     d.clientKey === day.clientKey
-                      ? { ...d, dayType: v ? "rest" : "workout", exercises: v ? [] : d.exercises }
+                      ? {
+                          ...d,
+                          dayType: v ? "rest" : "workout",
+                          exercises: v ? [] : d.exercises,
+                        }
                       : d
                   )
                 )
@@ -221,35 +239,19 @@ export default function WorkoutProgramEditorScreen() {
             <>
               {day.exercises.map((ex, ei) => (
                 <View key={`${day.clientKey}-ex-${ei}`} style={[styles.exBlock, { borderColor: colors.border }]}>
-                  <MutedText style={{ fontWeight: "700" }}>{ex.exerciseName}</MutedText>
-                  <View style={[styles.picker, { borderColor: colors.border }]}>
-                    <Picker
-                      selectedValue={String(ex.exerciseId)}
-                      onValueChange={(v) => {
-                        const picked = exercises.find((e) => e.id === Number(v));
-                        if (!picked) return;
-                        setDays((prev) =>
-                          prev.map((d) => {
-                            if (d.clientKey !== day.clientKey) return d;
-                            const next = [...d.exercises];
-                            next[ei] = {
-                              ...next[ei],
-                              exerciseId: picked.id,
-                              exerciseName: picked.name,
-                              notesTemplate: picked.defaultNotes ?? "",
-                            };
-                            return { ...d, exercises: next };
-                          })
-                        );
-                      }}
-                      dropdownIconColor={colors.text}
-                      style={{ color: colors.text }}
-                    >
-                      {exercises.map((e) => (
-                        <Picker.Item key={e.id} label={e.name} value={String(e.id)} />
-                      ))}
-                    </Picker>
-                  </View>
+                  <InlineExerciseField
+                    exerciseName={ex.exerciseName}
+                    active={
+                      replacingExercise?.dayKey === day.clientKey &&
+                      replacingExercise.index === ei
+                    }
+                    onActivate={() => {
+                      setAddingExerciseDayKey(null);
+                      setReplacingExercise({ dayKey: day.clientKey, index: ei });
+                    }}
+                    onSelect={(exercise) => replaceExercise(day.clientKey, ei, exercise)}
+                    onClose={() => setReplacingExercise(null)}
+                  />
                   <FormInput
                     label="Sets"
                     value={String(ex.sets.length)}
@@ -291,6 +293,36 @@ export default function WorkoutProgramEditorScreen() {
                       );
                     }}
                   />
+                  <FormInput
+                    label="Rest (seconds)"
+                    value={String(ex.restSeconds)}
+                    onChangeText={(v) => {
+                      const restSeconds = Math.max(0, Math.trunc(Number(v) || 90));
+                      setDays((prev) =>
+                        prev.map((d) => {
+                          if (d.clientKey !== day.clientKey) return d;
+                          const next = [...d.exercises];
+                          next[ei] = { ...next[ei], restSeconds };
+                          return { ...d, exercises: next };
+                        })
+                      );
+                    }}
+                    keyboardType="number-pad"
+                  />
+                  <FormInput
+                    label="Notes template"
+                    value={ex.notesTemplate}
+                    onChangeText={(v) =>
+                      setDays((prev) =>
+                        prev.map((d) => {
+                          if (d.clientKey !== day.clientKey) return d;
+                          const next = [...d.exercises];
+                          next[ei] = { ...next[ei], notesTemplate: v };
+                          return { ...d, exercises: next };
+                        })
+                      )
+                    }
+                  />
                   <GhostButton
                     title="Remove exercise"
                     onPress={() =>
@@ -305,12 +337,30 @@ export default function WorkoutProgramEditorScreen() {
                   />
                 </View>
               ))}
-              {!exercises.length ? (
-                <MutedText style={{ marginTop: 8 }}>
-                  Add exercises in Settings → Workouts before adding them here.
-                </MutedText>
-              ) : null}
-              <GhostButton title="+ Add exercise" onPress={() => addExercise(day.clientKey)} />
+
+              {addingExerciseDayKey === day.clientKey ? (
+                <View style={[styles.addBlock, { borderColor: colors.border }]}>
+                  <InlineExerciseField
+                    exerciseName=""
+                    active
+                    onActivate={() => {}}
+                    onSelect={(exercise) => {
+                      appendExercise(day.clientKey, exercise);
+                      setAddingExerciseDayKey(null);
+                    }}
+                    onClose={() => setAddingExerciseDayKey(null)}
+                  />
+                  <GhostButton title="Cancel" onPress={() => setAddingExerciseDayKey(null)} />
+                </View>
+              ) : (
+                <GhostButton
+                  title="+ Add exercise"
+                  onPress={() => {
+                    setReplacingExercise(null);
+                    setAddingExerciseDayKey(day.clientKey);
+                  }}
+                />
+              )}
             </>
           ) : null}
 
@@ -336,7 +386,6 @@ export default function WorkoutProgramEditorScreen() {
 }
 
 const styles = StyleSheet.create({
-  picker: { borderWidth: 1, borderRadius: 12, overflow: "hidden", marginTop: 6 },
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -344,5 +393,6 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   exBlock: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10, gap: 6 },
+  addBlock: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10, gap: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
 });

@@ -76,8 +76,10 @@ async function main(): Promise<void> {
     console.log("");
     console.log("Database schema is ready.");
     console.log("Next:");
-    console.log("  Local dev:  npm run db:seed-dev   (optional test users)");
+    console.log("  Local dev:  npm run db:seed-dev        (optional test users)");
+    console.log("              npm run db:seed-exercises  (shared exercise catalog)");
     console.log("  Production: npm run db:create-user -- <username> <password> \"Display Name\"");
+    console.log("              npm run db:seed-exercises  (after db:migrate)");
   } catch (err) {
     console.error("");
     console.error("Setup failed.");
