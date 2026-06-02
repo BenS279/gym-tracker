@@ -3,12 +3,14 @@ import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
+  type ViewStyle,
 } from "react-native";
 import { AppHeader } from "../../src/components/AppHeader";
 import { ApiError } from "../../src/api/client";
@@ -154,6 +156,9 @@ export default function WorkoutPlanScreen() {
   const scrollableDays = days.length > 5;
   const scrollTabWidth = Math.max(88, Math.min(120, (windowWidth - 48) / Math.min(days.length, 4)));
 
+  const dayTabLabel = (day: ProgramDaySummary) =>
+    day.name.trim() || (day.dayType === "rest" ? "Rest" : `Day ${day.sortOrder + 1}`);
+
   const renderDayTab = (day: ProgramDaySummary) => {
     const active = day.id === selectedDayId;
     return (
@@ -162,7 +167,9 @@ export default function WorkoutPlanScreen() {
         onPress={() => setSelectedDayId(day.id)}
         style={[
           styles.dayTab,
-          scrollableDays && { width: scrollTabWidth, flex: 0 },
+          scrollableDays
+            ? [styles.dayTabScroll, { width: scrollTabWidth }]
+            : styles.dayTabFlex,
           {
             borderColor: active ? colors.buttonBg : colors.border,
             backgroundColor: active ? colors.buttonBg : colors.panel,
@@ -177,11 +184,31 @@ export default function WorkoutPlanScreen() {
           numberOfLines={2}
           ellipsizeMode="tail"
         >
-          {day.name}
+          {dayTabLabel(day)}
         </Text>
       </Pressable>
     );
   };
+
+  const dayStrip =
+    scrollableDays && Platform.OS === "web" ? (
+      <View style={[styles.dayStripHost, styles.dayStripOverflow]}>
+        {days.map(renderDayTab)}
+      </View>
+    ) : scrollableDays ? (
+      <View style={styles.dayStripHost}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.dayStripScrollView}
+          contentContainerStyle={styles.dayStripScrollContent}
+        >
+          {days.map(renderDayTab)}
+        </ScrollView>
+      </View>
+    ) : (
+      <View style={[styles.dayStripHost, styles.dayStripRow]}>{days.map(renderDayTab)}</View>
+    );
 
   return (
     <Screen scroll={false}>
@@ -201,18 +228,7 @@ export default function WorkoutPlanScreen() {
             />
           </View>
 
-          {scrollableDays ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              style={styles.dayStripScrollView}
-              contentContainerStyle={styles.dayStripScroll}
-            >
-              {days.map(renderDayTab)}
-            </ScrollView>
-          ) : (
-            <View style={styles.dayStrip}>{days.map(renderDayTab)}</View>
-          )}
+          {dayStrip}
 
           <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
             {selectedDay?.dayType === "rest" ? (
@@ -287,36 +303,60 @@ export default function WorkoutPlanScreen() {
 const styles = StyleSheet.create({
   body: { flex: 1 },
   topActions: { paddingHorizontal: 16, paddingBottom: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  dayStrip: {
-    flexDirection: "row",
-    paddingHorizontal: 16,
-    gap: 8,
-    paddingBottom: 12,
-    alignItems: "flex-start",
-  },
-  dayStripScrollView: {
+  dayStripHost: {
+    height: 48,
+    maxHeight: 48,
+    marginBottom: 12,
     flexGrow: 0,
     flexShrink: 0,
   },
-  dayStripScroll: {
+  dayStripRow: {
     flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 16,
     gap: 8,
-    paddingBottom: 12,
-    alignItems: "flex-start",
+  },
+  dayStripOverflow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    gap: 8,
+    overflowX: "auto",
+    overflowY: "hidden",
+  } as ViewStyle,
+  dayStripScrollView: {
+    height: 48,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+  dayStripScrollContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    gap: 8,
+    height: 48,
   },
   dayTab: {
-    flex: 1,
-    minWidth: 0,
     height: 48,
+    maxHeight: 48,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 8,
-    paddingVertical: 10,
+    paddingVertical: 8,
     alignItems: "center",
     justifyContent: "center",
+    alignSelf: "center",
+  },
+  dayTabFlex: {
+    flex: 1,
+    minWidth: 0,
+  },
+  dayTabScroll: {
+    flexGrow: 0,
+    flexShrink: 0,
   },
   dayTabText: {
+    width: "100%",
     fontSize: 13,
     fontWeight: "600",
     textAlign: "center",
