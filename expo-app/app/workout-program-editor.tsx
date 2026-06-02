@@ -1,57 +1,121 @@
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useState } from "react";
-import { StyleSheet, Switch, Text, View } from "react-native";
+import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { showAlert } from "../src/lib/confirm";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { FormInput } from "../src/components/FormInput";
 import { GhostButton } from "../src/components/GhostButton";
-import { InlineExerciseField } from "../src/components/InlineExerciseField";
 import { MutedText } from "../src/components/MutedText";
 import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
+import { SectionTitle } from "../src/components/SectionTitle";
+import { WorkoutDayEditor } from "../src/components/WorkoutDayEditor";
 import {
-  fetchProgram,
-  saveProgram,
-  type DayType,
-  type Exercise,
-  type ProgramDayDetail,
-} from "../src/lib/workout";
+  editorDayToSavePayload,
+  newEditorDay,
+  repRangeLabel,
+  type EditorDay,
+} from "../src/lib/workoutProgramEditor";
+import { fetchProgram, saveProgram, type ProgramDayDetail } from "../src/lib/workout";
 import { useColors } from "../src/theme/ThemeContext";
 
-type EditorDay = {
-  clientKey: string;
-  name: string;
-  dayType: DayType;
-  exercises: Array<{
-    exerciseId: number;
-    exerciseName: string;
-    restSeconds: number;
-    notesTemplate: string;
-    sets: Array<{ setNumber: number; repMin: number; repMax: number }>;
-  }>;
-};
+function DaySummaryCard({
+  day,
+  dayIndex,
+  isEditing,
+  onEdit,
+}: {
+  day: EditorDay;
+  dayIndex: number;
+  isEditing: boolean;
+  onEdit: () => void;
+}) {
+  const colors = useColors();
+  const isRest = day.dayType === "rest";
 
-function newDay(sortOrder: number, dayType: DayType = "workout"): EditorDay {
-  return {
-    clientKey: `d-${Date.now()}-${sortOrder}`,
-    name: dayType === "rest" ? "Rest day" : `Day ${sortOrder + 1}`,
-    dayType,
-    exercises: [],
-  };
+  return (
+    <View style={styles.dayHeader}>
+      <View style={styles.dayHeaderLeft}>
+        <Text style={[styles.dayIndex, { color: colors.muted }]}>Day {dayIndex + 1}</Text>
+        <Text style={[styles.dayTitle, { color: colors.text }]} numberOfLines={1}>
+          {day.name.trim() || (isRest ? "Rest day" : `Day ${dayIndex + 1}`)}
+        </Text>
+        <View style={styles.dayMeta}>
+          <View
+            style={[
+              styles.typePill,
+              {
+                backgroundColor: isRest ? colors.inputBg : colors.pillBg,
+                borderColor: isRest ? colors.border : colors.accent,
+              },
+            ]}
+          >
+            <Text
+              style={{
+                color: isRest ? colors.muted : colors.accent,
+                fontSize: 12,
+                fontWeight: "700",
+              }}
+            >
+              {isRest ? "Rest" : "Workout"}
+            </Text>
+          </View>
+          {!isRest ? (
+            <MutedText>
+              {day.exercises.length} exercise{day.exercises.length === 1 ? "" : "s"}
+            </MutedText>
+          ) : null}
+        </View>
+      </View>
+      {!isEditing ? (
+        <Pressable
+          onPress={onEdit}
+          style={({ pressed }) => [
+            styles.editDayBtn,
+            {
+              borderColor: colors.accent,
+              backgroundColor: pressed ? colors.pillBg : colors.ghostBg,
+            },
+          ]}
+        >
+          <Text style={[styles.editDayBtnText, { color: colors.accent }]}>Edit day</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
 }
 
-function exerciseRowFromPick(exercise: Exercise) {
-  return {
-    exerciseId: exercise.id,
-    exerciseName: exercise.name,
-    restSeconds: 90,
-    notesTemplate: exercise.defaultNotes ?? "",
-    sets: [
-      { setNumber: 1, repMin: 8, repMax: 12 },
-      { setNumber: 2, repMin: 8, repMax: 12 },
-    ],
-  };
+function DayPreviewList({ day }: { day: EditorDay }) {
+  const colors = useColors();
+
+  if (day.dayType === "rest") {
+    return <MutedText style={styles.previewLead}>Recovery day — no exercises.</MutedText>;
+  }
+
+  if (day.exercises.length === 0) {
+    return (
+      <MutedText style={styles.previewLead}>No exercises yet. Tap Edit day to add movements.</MutedText>
+    );
+  }
+
+  return (
+    <View style={styles.previewList}>
+      {day.exercises.slice(0, 5).map((ex, i) => (
+        <View key={`${day.clientKey}-preview-${i}`} style={[styles.previewRow, { borderColor: colors.border }]}>
+          <Text style={[styles.previewName, { color: colors.text }]} numberOfLines={1}>
+            {ex.exerciseName || "Unnamed exercise"}
+          </Text>
+          <Text style={[styles.previewStats, { color: colors.muted }]}>
+            {ex.sets.length}×{repRangeLabel(ex)} · {ex.restSeconds}s
+          </Text>
+        </View>
+      ))}
+      {day.exercises.length > 5 ? (
+        <MutedText>+{day.exercises.length - 5} more</MutedText>
+      ) : null}
+    </View>
+  );
 }
 
 export default function WorkoutProgramEditorScreen() {
@@ -60,15 +124,11 @@ export default function WorkoutProgramEditorScreen() {
   const programId = programIdParam ? Number(programIdParam) : 0;
 
   const [name, setName] = useState("");
-  const [days, setDays] = useState<EditorDay[]>([newDay(0)]);
+  const [days, setDays] = useState<EditorDay[]>([newEditorDay(0)]);
   const [isActive, setIsActive] = useState(false);
   const [saving, setSaving] = useState(false);
   const [hint, setHint] = useState("");
-  const [addingExerciseDayKey, setAddingExerciseDayKey] = useState<string | null>(null);
-  const [replacingExercise, setReplacingExercise] = useState<{
-    dayKey: string;
-    index: number;
-  } | null>(null);
+  const [editingDayKey, setEditingDayKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -119,30 +179,17 @@ export default function WorkoutProgramEditorScreen() {
     load();
   }, [load]);
 
-  const appendExercise = (dayKey: string, exercise: Exercise) => {
-    setDays((prev) =>
-      prev.map((d) =>
-        d.clientKey === dayKey
-          ? { ...d, exercises: [...d.exercises, exerciseRowFromPick(exercise)] }
-          : d
-      )
-    );
+  const updateDay = (clientKey: string, next: EditorDay) => {
+    setDays((prev) => prev.map((d) => (d.clientKey === clientKey ? next : d)));
   };
 
-  const replaceExercise = (dayKey: string, index: number, exercise: Exercise) => {
-    setDays((prev) =>
-      prev.map((d) => {
-        if (d.clientKey !== dayKey) return d;
-        const next = [...d.exercises];
-        next[index] = {
-          ...next[index],
-          exerciseId: exercise.id,
-          exerciseName: exercise.name,
-          notesTemplate: exercise.defaultNotes ?? next[index].notesTemplate,
-        };
-        return { ...d, exercises: next };
-      })
-    );
+  const removeDay = (clientKey: string) => {
+    setDays((prev) => prev.filter((d) => d.clientKey !== clientKey));
+    setEditingDayKey((key) => (key === clientKey ? null : key));
+  };
+
+  const startEditDay = (clientKey: string) => {
+    setEditingDayKey(clientKey);
   };
 
   const save = async () => {
@@ -156,25 +203,7 @@ export default function WorkoutProgramEditorScreen() {
         id: programId > 0 ? programId : undefined,
         name: name.trim(),
         isActive,
-        days: days.map((d, i) => ({
-          name: d.name.trim() || (d.dayType === "rest" ? "Rest day" : `Day ${i + 1}`),
-          dayType: d.dayType,
-          sortOrder: i,
-          exercises:
-            d.dayType === "rest"
-              ? []
-              : d.exercises
-                  .filter((ex) => ex.exerciseId > 0)
-                  .map((ex, ei) => ({
-                    exerciseId: ex.exerciseId,
-                    restSeconds: ex.restSeconds,
-                    sortOrder: ei,
-                    notesTemplate: ex.notesTemplate || null,
-                    sets: ex.sets.length
-                      ? ex.sets
-                      : [{ setNumber: 1, repMin: 8, repMax: 12 }],
-                  })),
-        })),
+        days: days.map((d, i) => editorDayToSavePayload(d, i)),
       });
       router.back();
     } catch (err) {
@@ -189,12 +218,18 @@ export default function WorkoutProgramEditorScreen() {
       <AppHeader subtitle={programId > 0 ? "Edit program" : "New program"} back />
 
       <Card>
-        <FormInput label="Program name" value={name} onChangeText={setName} placeholder="e.g. Push Pull Legs" />
-        <MutedText style={{ marginTop: 8 }}>
-          Search the shared exercise database when adding movements. Missing exercises can be submitted for admin approval.
-        </MutedText>
+        <SectionTitle>Program</SectionTitle>
+        <FormInput
+          label="Program name"
+          value={name}
+          onChangeText={setName}
+          placeholder="e.g. Push Pull Legs"
+        />
         <View style={styles.switchRow}>
-          <Text style={{ color: colors.text }}>Set as default program</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: colors.text, fontWeight: "600" }}>Default program</Text>
+            <MutedText>Use this plan when you open Workouts</MutedText>
+          </View>
           <Switch
             value={isActive}
             onValueChange={setIsActive}
@@ -203,181 +238,70 @@ export default function WorkoutProgramEditorScreen() {
         </View>
       </Card>
 
-      {days.map((day, di) => (
-        <Card key={day.clientKey}>
-          <FormInput
-            label={`Day ${di + 1} name`}
-            value={day.name}
-            onChangeText={(v) =>
-              setDays((prev) =>
-                prev.map((d) => (d.clientKey === day.clientKey ? { ...d, name: v } : d))
-              )
-            }
-          />
-          <View style={styles.switchRow}>
-            <Text style={{ color: colors.text }}>Rest day</Text>
-            <Switch
-              value={day.dayType === "rest"}
-              onValueChange={(v) =>
-                setDays((prev) =>
-                  prev.map((d) =>
-                    d.clientKey === day.clientKey
-                      ? {
-                          ...d,
-                          dayType: v ? "rest" : "workout",
-                          exercises: v ? [] : d.exercises,
-                        }
-                      : d
-                  )
-                )
-              }
-              trackColor={{ false: colors.border, true: colors.accent }}
-            />
-          </View>
+      <Card>
+        <SectionTitle>Workout days</SectionTitle>
+        <MutedText style={{ marginBottom: 12 }}>
+          Each day is listed below. Tap Edit day to add exercises, sets, and rest — like editing a meal on Nutrition Plans.
+        </MutedText>
 
-          {day.dayType === "workout" ? (
-            <>
-              {day.exercises.map((ex, ei) => (
-                <View key={`${day.clientKey}-ex-${ei}`} style={[styles.exBlock, { borderColor: colors.border }]}>
-                  <InlineExerciseField
-                    exerciseName={ex.exerciseName}
-                    active={
-                      replacingExercise?.dayKey === day.clientKey &&
-                      replacingExercise.index === ei
-                    }
-                    onActivate={() => {
-                      setAddingExerciseDayKey(null);
-                      setReplacingExercise({ dayKey: day.clientKey, index: ei });
-                    }}
-                    onSelect={(exercise) => replaceExercise(day.clientKey, ei, exercise)}
-                    onClose={() => setReplacingExercise(null)}
-                  />
-                  <FormInput
-                    label="Sets"
-                    value={String(ex.sets.length)}
-                    onChangeText={(v) => {
-                      const n = Math.max(1, Math.min(12, Math.trunc(Number(v) || 1)));
-                      setDays((prev) =>
-                        prev.map((d) => {
-                          if (d.clientKey !== day.clientKey) return d;
-                          const next = [...d.exercises];
-                          const sets = Array.from({ length: n }, (_, i) => ({
-                            setNumber: i + 1,
-                            repMin: next[ei].sets[i]?.repMin ?? 8,
-                            repMax: next[ei].sets[i]?.repMax ?? 12,
-                          }));
-                          next[ei] = { ...next[ei], sets };
-                          return { ...d, exercises: next };
-                        })
-                      );
-                    }}
-                    keyboardType="number-pad"
-                  />
-                  <FormInput
-                    label="Rep range (min–max)"
-                    value={`${ex.sets[0]?.repMin ?? 8}–${ex.sets[0]?.repMax ?? 12}`}
-                    onChangeText={(v) => {
-                      const parts = v.split(/[-–]/).map((x) => Math.trunc(Number(x.trim())));
-                      const repMin = parts[0] || 8;
-                      const repMax = parts[1] || repMin;
-                      setDays((prev) =>
-                        prev.map((d) => {
-                          if (d.clientKey !== day.clientKey) return d;
-                          const next = [...d.exercises];
-                          next[ei] = {
-                            ...next[ei],
-                            sets: next[ei].sets.map((s) => ({ ...s, repMin, repMax })),
-                          };
-                          return { ...d, exercises: next };
-                        })
-                      );
-                    }}
-                  />
-                  <FormInput
-                    label="Rest (seconds)"
-                    value={String(ex.restSeconds)}
-                    onChangeText={(v) => {
-                      const restSeconds = Math.max(0, Math.trunc(Number(v) || 90));
-                      setDays((prev) =>
-                        prev.map((d) => {
-                          if (d.clientKey !== day.clientKey) return d;
-                          const next = [...d.exercises];
-                          next[ei] = { ...next[ei], restSeconds };
-                          return { ...d, exercises: next };
-                        })
-                      );
-                    }}
-                    keyboardType="number-pad"
-                  />
-                  <FormInput
-                    label="Notes template"
-                    value={ex.notesTemplate}
-                    onChangeText={(v) =>
-                      setDays((prev) =>
-                        prev.map((d) => {
-                          if (d.clientKey !== day.clientKey) return d;
-                          const next = [...d.exercises];
-                          next[ei] = { ...next[ei], notesTemplate: v };
-                          return { ...d, exercises: next };
-                        })
-                      )
-                    }
-                  />
-                  <GhostButton
-                    title="Remove exercise"
-                    onPress={() =>
-                      setDays((prev) =>
-                        prev.map((d) =>
-                          d.clientKey === day.clientKey
-                            ? { ...d, exercises: d.exercises.filter((_, i) => i !== ei) }
-                            : d
-                        )
-                      )
-                    }
-                  />
-                </View>
-              ))}
+        {days.length === 0 ? (
+          <MutedText>No days yet. Add a workout or rest day below.</MutedText>
+        ) : null}
 
-              {addingExerciseDayKey === day.clientKey ? (
-                <View style={[styles.addBlock, { borderColor: colors.border }]}>
-                  <InlineExerciseField
-                    exerciseName=""
-                    active
-                    onActivate={() => {}}
-                    onSelect={(exercise) => {
-                      appendExercise(day.clientKey, exercise);
-                      setAddingExerciseDayKey(null);
-                    }}
-                    onClose={() => setAddingExerciseDayKey(null)}
-                  />
-                  <GhostButton title="Cancel" onPress={() => setAddingExerciseDayKey(null)} />
-                </View>
-              ) : (
-                <GhostButton
-                  title="+ Add exercise"
-                  onPress={() => {
-                    setReplacingExercise(null);
-                    setAddingExerciseDayKey(day.clientKey);
-                  }}
+        <View style={styles.dayList}>
+          {days.map((day, di) => {
+            const isEditing = editingDayKey === day.clientKey;
+            return (
+              <View
+                key={day.clientKey}
+                style={[
+                  styles.dayCard,
+                  {
+                    borderColor: isEditing ? colors.accent : colors.border,
+                    backgroundColor: isEditing ? colors.panel : colors.inputBg,
+                  },
+                ]}
+              >
+                <DaySummaryCard
+                  day={day}
+                  dayIndex={di}
+                  isEditing={isEditing}
+                  onEdit={() => startEditDay(day.clientKey)}
                 />
-              )}
-            </>
-          ) : null}
 
+                {!isEditing ? <DayPreviewList day={day} /> : null}
+
+                {isEditing ? (
+                  <WorkoutDayEditor
+                    day={day}
+                    dayIndex={di}
+                    onChange={(next) => updateDay(day.clientKey, next)}
+                    onRemove={() => removeDay(day.clientKey)}
+                    onDone={() => setEditingDayKey(null)}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+
+        <View style={styles.addDayRow}>
           <GhostButton
-            title="Remove day"
-            onPress={() => setDays((prev) => prev.filter((d) => d.clientKey !== day.clientKey))}
+            title="+ Workout day"
+            onPress={() => {
+              setEditingDayKey(null);
+              setDays((prev) => [...prev, newEditorDay(prev.length)]);
+            }}
           />
-        </Card>
-      ))}
-
-      <View style={styles.row}>
-        <GhostButton title="+ Workout day" onPress={() => setDays((prev) => [...prev, newDay(prev.length)])} />
-        <GhostButton
-          title="+ Rest day"
-          onPress={() => setDays((prev) => [...prev, newDay(prev.length, "rest")])}
-        />
-      </View>
+          <GhostButton
+            title="+ Rest day"
+            onPress={() => {
+              setEditingDayKey(null);
+              setDays((prev) => [...prev, newEditorDay(prev.length, "rest")]);
+            }}
+          />
+        </View>
+      </Card>
 
       <PrimaryButton title="Save program" onPress={save} loading={saving} />
       {hint ? <MutedText error>{hint}</MutedText> : null}
@@ -389,10 +313,50 @@ const styles = StyleSheet.create({
   switchRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: 12,
     marginTop: 12,
   },
-  exBlock: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10, gap: 6 },
-  addBlock: { borderWidth: 1, borderRadius: 12, padding: 10, marginTop: 10, gap: 8 },
-  row: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: 12 },
+  dayList: { gap: 12 },
+  dayCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 14,
+    gap: 12,
+  },
+  dayHeader: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  dayHeaderLeft: { flex: 1, minWidth: 0, gap: 2 },
+  dayIndex: { fontSize: 12, fontWeight: "600", textTransform: "uppercase", letterSpacing: 0.4 },
+  dayTitle: { fontSize: 18, fontWeight: "800" },
+  dayMeta: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 6 },
+  typePill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  editDayBtn: {
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  editDayBtnText: { fontSize: 14, fontWeight: "700" },
+  previewLead: { lineHeight: 20 },
+  previewList: { gap: 6 },
+  previewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  previewName: { flex: 1, fontSize: 14, fontWeight: "600" },
+  previewStats: { fontSize: 12, fontWeight: "500" },
+  addDayRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
 });
