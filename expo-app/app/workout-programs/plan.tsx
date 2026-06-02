@@ -22,6 +22,7 @@ import { Screen } from "../../src/components/Screen";
 import {
   fetchActiveSession,
   fetchProgram,
+  fetchPrograms,
   setActiveProgram,
   startWorkout,
   type ProgramDayDetail,
@@ -29,6 +30,7 @@ import {
   type ProgramSummary,
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
+import { resolveWorkoutEditorProgramId } from "../../src/lib/workoutNavigation";
 import { useColors } from "../../src/theme/ThemeContext";
 
 export default function WorkoutPlanScreen() {
@@ -43,6 +45,7 @@ export default function WorkoutPlanScreen() {
   const [selectedDayId, setSelectedDayId] = useState<number | null>(null);
   const [dayDetail, setDayDetail] = useState<ProgramDayDetail | null>(null);
   const [starting, setStarting] = useState(false);
+  const [openingEditor, setOpeningEditor] = useState(false);
   const [activeSession, setActiveSession] = useState<WorkoutSessionPayload | null>(null);
   const [hint, setHint] = useState("");
 
@@ -115,6 +118,29 @@ export default function WorkoutPlanScreen() {
       setProgram((p) => (p ? { ...p, isActive: true } : p));
     } catch (err) {
       Alert.alert("Error", err instanceof Error ? err.message : "Could not set active.");
+    }
+  };
+
+  const handleEditWorkouts = async () => {
+    setOpeningEditor(true);
+    setHint("");
+    try {
+      const programs = await fetchPrograms();
+      const targetId = resolveWorkoutEditorProgramId(programs, { currentProgramId: programId });
+
+      if (targetId == null) {
+        router.push("/workout-program-editor");
+        return;
+      }
+
+      router.push({
+        pathname: "/workout-program-editor",
+        params: { programId: String(targetId) },
+      });
+    } catch (err) {
+      Alert.alert("Error", err instanceof Error ? err.message : "Could not open editor.");
+    } finally {
+      setOpeningEditor(false);
     }
   };
 
@@ -210,6 +236,8 @@ export default function WorkoutPlanScreen() {
       <View style={[styles.dayStripHost, styles.dayStripRow]}>{days.map(renderDayTab)}</View>
     );
 
+  const viewingNonDefault = program != null && !program.isActive;
+
   return (
     <Screen scroll={false}>
       <AppHeader subtitle={program?.name ?? "Program"} back />
@@ -218,14 +246,38 @@ export default function WorkoutPlanScreen() {
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
       ) : (
         <View style={styles.body}>
-          <View style={styles.topActions}>
-            {program && !program.isActive ? (
-              <GhostButton title="Set as default program" onPress={handleSetActive} />
+          <View style={styles.topSection}>
+            <Card style={styles.editCard}>
+              <Text style={[styles.editTitle, { color: colors.text }]}>Plan your workouts</Text>
+              <MutedText style={styles.editHint}>
+                Add or change exercises, workout days, sets, reps, and rest periods.
+              </MutedText>
+              <PrimaryButton
+                title="Edit workouts"
+                onPress={handleEditWorkouts}
+                loading={openingEditor}
+                style={styles.editBtn}
+              />
+            </Card>
+
+            <View style={styles.topActions}>
+              {viewingNonDefault ? (
+                <GhostButton title="Set as default program" onPress={handleSetActive} />
+              ) : program?.isActive ? (
+                <MutedText style={styles.defaultBadge}>Default program</MutedText>
+              ) : null}
+              <GhostButton
+                title="My programs"
+                onPress={() => router.push("/workout-programs?browse=1")}
+              />
+            </View>
+
+            {viewingNonDefault ? (
+              <MutedText style={styles.nonDefaultHint}>
+                You&apos;re viewing a different plan. Set it as default to open it from the home
+                screen, or use Edit workouts to change your default plan.
+              </MutedText>
             ) : null}
-            <GhostButton
-              title="All programs"
-              onPress={() => router.push("/workout-programs?browse=1")}
-            />
           </View>
 
           {dayStrip}
@@ -237,43 +289,53 @@ export default function WorkoutPlanScreen() {
                 <MutedText>Recovery is part of the plan.</MutedText>
               </Card>
             ) : dayDetail ? (
-              <>
-                <MutedText style={styles.sectionLabel}>Workout</MutedText>
-                {dayDetail.exercises.map((ex, idx) => (
-                  <Card key={ex.id ?? idx} style={styles.exerciseCard}>
-                    <View style={styles.exerciseHead}>
-                      <Text style={[styles.exerciseName, { color: colors.text }]}>
-                        {ex.exerciseName}
-                      </Text>
-                      <View style={[styles.orderBadge, { backgroundColor: colors.buttonBg }]}>
-                        <Text style={[styles.orderBadgeText, { color: colors.buttonText }]}>
-                          {idx + 1}
+              dayDetail.exercises.length === 0 ? (
+                <Card>
+                  <Text style={[styles.restTitle, { color: colors.text }]}>No exercises yet</Text>
+                  <MutedText style={{ marginBottom: 12 }}>
+                    This workout day is empty. Tap Edit workouts to add movements.
+                  </MutedText>
+                  <GhostButton title="Edit workouts" onPress={handleEditWorkouts} />
+                </Card>
+              ) : (
+                <>
+                  <MutedText style={styles.sectionLabel}>Workout</MutedText>
+                  {dayDetail.exercises.map((ex, idx) => (
+                    <Card key={ex.id ?? idx} style={styles.exerciseCard}>
+                      <View style={styles.exerciseHead}>
+                        <Text style={[styles.exerciseName, { color: colors.text }]}>
+                          {ex.exerciseName}
                         </Text>
-                      </View>
-                    </View>
-                    <View style={styles.badges}>
-                      <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
-                        <Text style={[styles.badgeText, { color: colors.text }]}>
-                          Sets: {ex.sets.length}
-                        </Text>
-                      </View>
-                      {ex.sets[0] ? (
-                        <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
-                          <Text style={[styles.badgeText, { color: colors.text }]}>
-                            Reps: {ex.sets[0].repMin}–
-                            {ex.sets[ex.sets.length - 1]?.repMax ?? ex.sets[0].repMax}
+                        <View style={[styles.orderBadge, { backgroundColor: colors.buttonBg }]}>
+                          <Text style={[styles.orderBadgeText, { color: colors.buttonText }]}>
+                            {idx + 1}
                           </Text>
                         </View>
+                      </View>
+                      <View style={styles.badges}>
+                        <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
+                          <Text style={[styles.badgeText, { color: colors.text }]}>
+                            Sets: {ex.sets.length}
+                          </Text>
+                        </View>
+                        {ex.sets[0] ? (
+                          <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
+                            <Text style={[styles.badgeText, { color: colors.text }]}>
+                              Reps: {ex.sets[0].repMin}–
+                              {ex.sets[ex.sets.length - 1]?.repMax ?? ex.sets[0].repMax}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      {ex.notesTemplate ? (
+                        <MutedText style={styles.templateNote}>{ex.notesTemplate}</MutedText>
                       ) : null}
-                    </View>
-                    {ex.notesTemplate ? (
-                      <MutedText style={styles.templateNote}>{ex.notesTemplate}</MutedText>
-                    ) : null}
-                  </Card>
-                ))}
-              </>
+                    </Card>
+                  ))}
+                </>
+              )
             ) : (
-              <MutedText>Search the exercise database when editing your program.</MutedText>
+              <MutedText>Choose a day above to preview your workout.</MutedText>
             )}
             {hint ? <MutedText error>{hint}</MutedText> : null}
           </ScrollView>
@@ -302,7 +364,14 @@ export default function WorkoutPlanScreen() {
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
-  topActions: { paddingHorizontal: 16, paddingBottom: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  topSection: { paddingHorizontal: 16, paddingBottom: 4, gap: 8 },
+  editCard: { gap: 8 },
+  editTitle: { fontSize: 17, fontWeight: "700" },
+  editHint: { lineHeight: 20 },
+  editBtn: { marginTop: 4 },
+  topActions: { flexDirection: "row", flexWrap: "wrap", gap: 8, alignItems: "center" },
+  defaultBadge: { fontWeight: "600", fontSize: 13 },
+  nonDefaultHint: { lineHeight: 18, fontSize: 13 },
   dayStripHost: {
     height: 48,
     maxHeight: 48,

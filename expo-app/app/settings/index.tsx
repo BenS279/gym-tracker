@@ -28,13 +28,6 @@ const CATEGORIES = [
     iconColor: "orange" as const,
   },
   {
-    href: "/settings/workouts" as const,
-    title: "Workouts",
-    description: "Exercises, programs, and units",
-    icon: "barbell-outline" as const,
-    iconColor: "blue" as const,
-  },
-  {
     href: "/settings/advanced" as const,
     title: "Advanced",
     description: "Clear data, developer tools",
@@ -48,7 +41,7 @@ export default function SettingsHubScreen() {
     <Screen scroll>
       <AppHeader subtitle="Settings" back />
       <MutedText style={styles.intro}>
-        Choose a category to configure your app, tracking, nutrition, or workouts.
+        Choose a category to configure your app, daily tracking, or nutrition.
       </MutedText>
       <View style={styles.list}>
         {CATEGORIES.map((cat) => (

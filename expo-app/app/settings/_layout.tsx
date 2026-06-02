@@ -7,7 +7,6 @@ export default function SettingsLayout() {
       <Stack.Screen name="app" />
       <Stack.Screen name="daily-tracking" />
       <Stack.Screen name="nutrition" />
-      <Stack.Screen name="workouts" />
       <Stack.Screen name="advanced" />
     </Stack>
   );

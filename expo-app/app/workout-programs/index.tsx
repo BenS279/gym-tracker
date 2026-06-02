@@ -4,10 +4,10 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { useFocusEffect } from "expo-router";
 import { AppHeader } from "../../src/components/AppHeader";
 import { Card } from "../../src/components/Card";
-import { GhostButton } from "../../src/components/GhostButton";
 import { MutedText } from "../../src/components/MutedText";
+import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { Screen } from "../../src/components/Screen";
-import { SectionTitle } from "../../src/components/SectionTitle";
+import { WorkoutProgramsPanel } from "../../src/components/workout/WorkoutProgramsPanel";
 import {
   fetchActiveSession,
   fetchPrograms,
@@ -92,6 +92,33 @@ export default function WorkoutProgramsHome() {
     );
   }
 
+  if (browseAll) {
+    return (
+      <Screen scroll>
+        <AppHeader subtitle="My workout programs" back />
+        {activeSession ? (
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: "/workout-programs/session",
+                params: { sessionId: String(activeSession.id) },
+              })
+            }
+          >
+            <Card style={[styles.continueCard, { borderColor: colors.accent }]}>
+              <Text style={[styles.continueTitle, { color: colors.text }]}>
+                Continue {activeSession.dayName}
+              </Text>
+              <MutedText>Workout in progress · tap to resume</MutedText>
+            </Card>
+          </Pressable>
+        ) : null}
+        <WorkoutProgramsPanel showIntro onProgramsChanged={load} />
+        {hint ? <MutedText error>{hint}</MutedText> : null}
+      </Screen>
+    );
+  }
+
   return (
     <Screen scroll>
       <AppHeader subtitle="Workout Programs" back />
@@ -115,46 +142,20 @@ export default function WorkoutProgramsHome() {
       ) : null}
 
       {programs.length === 0 ? (
-        <Card>
-          <MutedText>Get started: build a program and search the exercise database when adding movements.</MutedText>
-          <GhostButton
-            title="Open Settings"
-            onPress={() => router.push("/settings/workouts")}
-            style={{ marginTop: 12 }}
+        <Card style={styles.emptyCard}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Create your first workout plan</Text>
+          <MutedText style={styles.emptyBody}>
+            Build workout days, add exercises from the database, and set reps, sets, and rest. You
+            can create multiple programs and pick a default later.
+          </MutedText>
+          <PrimaryButton
+            title="Create workout plan"
+            onPress={() => router.push("/workout-program-editor")}
+            style={{ marginTop: 16 }}
           />
         </Card>
       ) : (
-        <Card>
-          <SectionTitle>Your programs</SectionTitle>
-          {!activeProgram ? (
-            <MutedText style={{ marginBottom: 8 }}>
-              Set a default program in Settings → Workouts → Workout preferences.
-            </MutedText>
-          ) : null}
-          <View style={styles.programList}>
-            {programs.map((p) => (
-              <Pressable
-                key={p.id}
-                style={[styles.programRow, { borderColor: colors.border }]}
-                onPress={() =>
-                  router.push({
-                    pathname: "/workout-programs/plan",
-                    params: { programId: String(p.id) },
-                  })
-                }
-              >
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.programName, { color: colors.text }]}>{p.name}</Text>
-                  <MutedText>
-                    {p.dayCount} day{p.dayCount === 1 ? "" : "s"}
-                    {p.isActive ? " · Default" : ""}
-                  </MutedText>
-                </View>
-                <Text style={{ color: colors.muted }}>›</Text>
-              </Pressable>
-            ))}
-          </View>
-        </Card>
+        <WorkoutProgramsPanel onProgramsChanged={load} />
       )}
 
       {hint ? <MutedText error>{hint}</MutedText> : null}
@@ -163,16 +164,9 @@ export default function WorkoutProgramsHome() {
 }
 
 const styles = StyleSheet.create({
-  continueCard: { borderWidth: 2 },
+  continueCard: { borderWidth: 2, marginBottom: 12 },
   continueTitle: { fontSize: 17, fontWeight: "700", marginBottom: 4 },
-  programList: { marginTop: 10, gap: 8 },
-  programRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 8,
-  },
-  programName: { fontSize: 16, fontWeight: "600" },
+  emptyCard: { gap: 8 },
+  emptyTitle: { fontSize: 20, fontWeight: "800" },
+  emptyBody: { lineHeight: 22 },
 });
