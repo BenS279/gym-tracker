@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { FormInput } from "./FormInput";
 import { GhostButton } from "./GhostButton";
@@ -26,11 +26,13 @@ function CompactStatInput({
   label,
   value,
   onChangeText,
+  onBlur,
   keyboardType = "default",
 }: {
   label: string;
   value: string;
   onChangeText: (v: string) => void;
+  onBlur?: () => void;
   keyboardType?: "default" | "number-pad";
 }) {
   const colors = useColors();
@@ -40,12 +42,17 @@ function CompactStatInput({
       <FormInput
         value={value}
         onChangeText={onChangeText}
+        onBlur={onBlur}
         keyboardType={keyboardType}
         containerStyle={styles.statInputWrap}
         style={styles.statInput}
       />
     </View>
   );
+}
+
+function digitsOnly(raw: string): boolean {
+  return raw === "" || /^\d+$/.test(raw);
 }
 
 function ExerciseEditorBlock({
@@ -68,25 +75,89 @@ function ExerciseEditorBlock({
   onCancelReplace: () => void;
 }) {
   const colors = useColors();
+  const [setsText, setSetsText] = useState(() => String(exercise.sets.length));
+  const [repsText, setRepsText] = useState(() => repRangeLabel(exercise));
+  const [restText, setRestText] = useState(() => String(exercise.restSeconds));
 
-  const updateSetsCount = (raw: string) => {
-    const n = Math.max(1, Math.min(12, Math.trunc(Number(raw) || 1)));
+  useEffect(() => {
+    setSetsText(String(exercise.sets.length));
+    setRepsText(repRangeLabel(exercise));
+    setRestText(String(exercise.restSeconds));
+  }, [exercise.exerciseId, index]);
+
+  const applySetsCount = (count: number) => {
+    const n = Math.max(1, Math.min(12, count));
     const sets = Array.from({ length: n }, (_, i) => ({
       setNumber: i + 1,
       repMin: exercise.sets[i]?.repMin ?? 8,
       repMax: exercise.sets[i]?.repMax ?? 12,
     }));
     onChange({ ...exercise, sets });
+    setSetsText(String(n));
   };
 
-  const updateRepRange = (raw: string) => {
+  const applyRepRange = (raw: string) => {
     const parts = raw.split(/[-–]/).map((x) => Math.trunc(Number(x.trim())));
-    const repMin = parts[0] || 8;
-    const repMax = parts[1] || repMin;
+    const repMin = parts[0] && Number.isFinite(parts[0]) ? parts[0] : 8;
+    const repMax = parts[1] && Number.isFinite(parts[1]) ? parts[1] : repMin;
     onChange({
       ...exercise,
       sets: exercise.sets.map((s) => ({ ...s, repMin, repMax })),
     });
+    setRepsText(repMin === repMax ? `${repMin}` : `${repMin}-${repMax}`);
+  };
+
+  const handleSetsChange = (raw: string) => {
+    if (!digitsOnly(raw)) return;
+    setSetsText(raw);
+    if (raw === "") return;
+    const n = Math.trunc(Number(raw));
+    if (n >= 1 && n <= 12) applySetsCount(n);
+  };
+
+  const handleSetsBlur = () => {
+    if (setsText.trim() === "") {
+      applySetsCount(1);
+      return;
+    }
+    const n = Math.trunc(Number(setsText));
+    applySetsCount(Number.isFinite(n) && n >= 1 ? n : exercise.sets.length || 1);
+  };
+
+  const handleRepsChange = (raw: string) => {
+    setRepsText(raw);
+    if (raw.trim() === "") return;
+    const trimmed = raw.trim();
+    if (/^\d+(\s*[-–]\s*\d+)?$/.test(trimmed)) {
+      applyRepRange(trimmed);
+    }
+  };
+
+  const handleRepsBlur = () => {
+    if (repsText.trim() === "") {
+      applyRepRange("8-12");
+      return;
+    }
+    applyRepRange(repsText);
+  };
+
+  const handleRestChange = (raw: string) => {
+    if (!digitsOnly(raw)) return;
+    setRestText(raw);
+    if (raw === "") return;
+    onChange({ ...exercise, restSeconds: Math.max(0, Math.trunc(Number(raw))) });
+  };
+
+  const handleRestBlur = () => {
+    if (restText.trim() === "") {
+      setRestText("90");
+      onChange({ ...exercise, restSeconds: 90 });
+      return;
+    }
+    const n = Math.trunc(Number(restText));
+    const seconds = Number.isFinite(n) ? Math.max(0, n) : exercise.restSeconds;
+    onChange({ ...exercise, restSeconds: seconds });
+    setRestText(String(seconds));
   };
 
   return (
@@ -109,22 +180,23 @@ function ExerciseEditorBlock({
       <View style={styles.statsRow}>
         <CompactStatInput
           label="Sets"
-          value={String(exercise.sets.length)}
-          onChangeText={updateSetsCount}
+          value={setsText}
+          onChangeText={handleSetsChange}
+          onBlur={handleSetsBlur}
           keyboardType="number-pad"
         />
         <CompactStatInput
           label="Reps"
-          value={repRangeLabel(exercise)}
-          onChangeText={updateRepRange}
+          value={repsText}
+          onChangeText={handleRepsChange}
+          onBlur={handleRepsBlur}
           keyboardType="number-pad"
         />
         <CompactStatInput
           label="Rest (s)"
-          value={String(exercise.restSeconds)}
-          onChangeText={(v) =>
-            onChange({ ...exercise, restSeconds: Math.max(0, Math.trunc(Number(v) || 90)) })
-          }
+          value={restText}
+          onChangeText={handleRestChange}
+          onBlur={handleRestBlur}
           keyboardType="number-pad"
         />
       </View>
