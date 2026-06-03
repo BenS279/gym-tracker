@@ -121,48 +121,57 @@ export default function WorkoutSessionScreen() {
   const [draftReps, setDraftReps] = useState<Record<number, string>>({});
   const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
   const [draftSessionNotes, setDraftSessionNotes] = useState("");
+  const [savingSetId, setSavingSetId] = useState<number | null>(null);
   const elapsedRef = useRef(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await fetchActiveSession();
-      if (!data || data.session.id !== sessionId) {
-        Alert.alert("Session ended", "This workout is no longer active.", [
-          { text: "OK", onPress: () => router.back() },
-        ]);
-        return;
-      }
-      setPayload(data);
-      setElapsed(data.session.elapsedSeconds);
-      elapsedRef.current = data.session.elapsedSeconds;
-      setDraftSessionNotes(data.session.sessionNotes ?? "");
+  const hydrateFromSession = useCallback((data: WorkoutSessionPayload) => {
+    setPayload(data);
+    setElapsed(data.session.elapsedSeconds);
+    elapsedRef.current = data.session.elapsedSeconds;
+    setDraftSessionNotes(data.session.sessionNotes ?? "");
 
-      const w: Record<number, string> = {};
-      const r: Record<number, string> = {};
-      const n: Record<number, string> = {};
-      data.exercises.forEach((ex) => {
-        n[ex.id] = ex.notes ?? "";
-        ex.sets.forEach((s) => {
-          if (!s.completed) return;
-          if (s.weightDisplay != null) w[s.id] = String(s.weightDisplay);
-          if (s.reps != null) r[s.id] = String(s.reps);
-        });
+    const w: Record<number, string> = {};
+    const r: Record<number, string> = {};
+    const n: Record<number, string> = {};
+    data.exercises.forEach((ex) => {
+      n[ex.id] = ex.notes ?? "";
+      ex.sets.forEach((s) => {
+        if (s.weightDisplay != null) w[s.id] = String(s.weightDisplay);
+        if (s.reps != null) r[s.id] = String(s.reps);
       });
-      setDraftWeights(w);
-      setDraftReps(r);
-      setDraftNotes(n);
-    } catch (err) {
-      Alert.alert("Error", err instanceof Error ? err.message : "Could not load session.");
-    } finally {
-      setLoading(false);
-    }
-  }, [sessionId]);
+    });
+    setDraftWeights(w);
+    setDraftReps(r);
+    setDraftNotes(n);
+  }, []);
+
+  const load = useCallback(
+    async (options?: { showSpinner?: boolean }) => {
+      const showSpinner = options?.showSpinner !== false;
+      if (showSpinner) setLoading(true);
+      try {
+        const data = await fetchActiveSession();
+        if (!data || data.session.id !== sessionId) {
+          Alert.alert("Session ended", "This workout is no longer active.", [
+            { text: "OK", onPress: () => router.back() },
+          ]);
+          return;
+        }
+        hydrateFromSession(data);
+      } catch (err) {
+        Alert.alert("Error", err instanceof Error ? err.message : "Could not load session.");
+      } finally {
+        if (showSpinner) setLoading(false);
+      }
+    },
+    [sessionId, hydrateFromSession]
+  );
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      if (payload) return;
+      void load({ showSpinner: true });
+    }, [load, payload])
   );
 
   useEffect(() => {
@@ -203,21 +212,54 @@ export default function WorkoutSessionScreen() {
       Alert.alert("Enter reps", "Add reps before marking the set complete.");
       return;
     }
+
+    const weightNum = weightStr.trim() ? Number(weightStr) : null;
+    const repsNum = repsStr.trim() ? Number(repsStr) : null;
+    const previousPayload = payload;
+
+    setPayload((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((e) =>
+          e.id !== ex.id
+            ? e
+            : {
+                ...e,
+                sets: e.sets.map((s) =>
+                  s.id !== setLogId
+                    ? s
+                    : {
+                        ...s,
+                        completed,
+                        completedAt: completed ? new Date().toISOString() : null,
+                        weightDisplay: weightNum,
+                        reps: repsNum,
+                      }
+                ),
+              }
+        ),
+      };
+    });
+
+    setSavingSetId(setLogId);
     try {
       await patchSetLog({
         sessionId: payload.session.id,
         setLogId,
-        weight: weightStr.trim() ? Number(weightStr) : null,
-        reps: repsStr.trim() ? Number(repsStr) : null,
+        weight: weightNum,
+        reps: repsNum,
         completed,
         elapsedSeconds: elapsedRef.current,
       });
       if (completed) {
         setRestLeft(ex.restSeconds || 90);
       }
-      await load();
     } catch (err) {
+      setPayload(previousPayload);
       Alert.alert("Save failed", err instanceof Error ? err.message : "Could not save set.");
+    } finally {
+      setSavingSetId(null);
     }
   };
 
@@ -438,14 +480,15 @@ export default function WorkoutSessionScreen() {
                 <View style={[styles.tableHeader, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.tableHeadCell, styles.colSet, { color: colors.muted }]}>Set</Text>
                   <Text style={[styles.tableHeadCell, styles.colWeight, { color: colors.muted }]}>
-                    Weight ({weightLabel(unit)})
+                    {weightLabel(unit)}
                   </Text>
                   <Text style={[styles.tableHeadCell, styles.colReps, { color: colors.muted }]}>Reps</Text>
-                  <View style={styles.colDone} />
+                  <Text style={[styles.tableHeadCell, styles.colDone, { color: colors.muted }]}>Done</Text>
                 </View>
 
                 {ex.sets.map((set) => {
                   const lastPh = lastSetPlaceholder(ex.lastTime, set.setNumber, unit);
+                  const isSaving = savingSetId === set.id;
                   return (
                   <View
                     key={set.id}
@@ -454,26 +497,11 @@ export default function WorkoutSessionScreen() {
                       set.completed && { backgroundColor: `${colors.accent}0d` },
                     ]}
                   >
-                    <Pressable
-                      onPress={() => toggleSet(ex, set.id, !set.completed)}
-                      style={[
-                        styles.setBadge,
-                        styles.colSet,
-                        {
-                          borderColor: set.completed ? colors.accent : colors.border,
-                          backgroundColor: set.completed ? colors.accent : "transparent",
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.setBadgeText,
-                          { color: set.completed ? "#fff" : colors.muted },
-                        ]}
-                      >
+                    <View style={[styles.colSet, styles.setNumberCell]}>
+                      <Text style={[styles.setNumberText, { color: colors.muted }]}>
                         {set.setNumber}
                       </Text>
-                    </Pressable>
+                    </View>
 
                     <TextInput
                       style={[
@@ -503,14 +531,27 @@ export default function WorkoutSessionScreen() {
 
                     <Pressable
                       onPress={() => toggleSet(ex, set.id, !set.completed)}
-                      style={styles.colDone}
+                      disabled={isSaving}
+                      style={[
+                        styles.colDone,
+                        styles.completeBtn,
+                        {
+                          borderColor: set.completed ? colors.accent : colors.accent,
+                          backgroundColor: set.completed ? colors.accent : `${colors.accent}20`,
+                          opacity: isSaving ? 0.6 : 1,
+                        },
+                      ]}
                       accessibilityLabel={set.completed ? "Mark incomplete" : "Mark complete"}
                     >
-                      <Ionicons
-                        name={set.completed ? "checkmark-circle" : "ellipse-outline"}
-                        size={22}
-                        color={set.completed ? colors.accent : colors.border}
-                      />
+                      {isSaving ? (
+                        <ActivityIndicator size="small" color={set.completed ? "#fff" : colors.accent} />
+                      ) : (
+                        <Ionicons
+                          name="checkmark"
+                          size={22}
+                          color={set.completed ? "#fff" : colors.accent}
+                        />
+                      )}
                     </Pressable>
                   </View>
                   );
@@ -667,31 +708,40 @@ const styles = StyleSheet.create({
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  colSet: { width: 32 },
-  colWeight: { flex: 1, minWidth: 0 },
+  colSet: { width: 28 },
+  colWeight: { width: 76 },
   colReps: { width: 64 },
-  colDone: { width: 28, alignItems: "center" },
-  setBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    borderWidth: 1.5,
+  colDone: { width: 44, textAlign: "center" },
+  setNumberCell: {
     alignItems: "center",
     justifyContent: "center",
   },
-  setBadgeText: { fontSize: 13, fontWeight: "700" },
+  setNumberText: {
+    fontSize: 14,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  completeBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   cellInput: {
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 15,
+    fontWeight: "600",
     textAlign: "center",
-    minHeight: 38,
+    minHeight: 40,
   },
   footer: {
     paddingHorizontal: 16,
