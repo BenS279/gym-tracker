@@ -17,6 +17,7 @@ interface SetLogRow {
   reps: number | null;
   completed: boolean;
   completedAt: string | null;
+  notes: string | null;
 }
 
 interface SessionExerciseRow {
@@ -115,7 +116,7 @@ async function loadSessionPayload(sessionId: number, userId: string, unit: Weigh
   for (const ex of exRes.rows) {
     const setsRes = await query<SetLogRow>(
       `SELECT id, set_number AS "setNumber", weight_kg AS "weightKg", reps,
-              completed, completed_at AS "completedAt"
+              completed, completed_at AS "completedAt", notes
        FROM set_logs WHERE session_exercise_id = $1 ORDER BY set_number`,
       [ex.id]
     );
@@ -130,6 +131,7 @@ async function loadSessionPayload(sessionId: number, userId: string, unit: Weigh
         reps: s.reps,
         completed: s.completed,
         completedAt: s.completedAt,
+        notes: s.notes,
       })),
     });
   }
@@ -360,32 +362,61 @@ workoutSessionsRoutes.patch("/", async (c) => {
 
     if (body.setLogId != null) {
       const setLogId = Math.trunc(Number(body.setLogId));
-      const completed = body.completed === true;
-      const reps =
-        body.reps != null && body.reps !== "" && !Number.isNaN(Number(body.reps))
-          ? Math.trunc(Number(body.reps))
-          : null;
-      let weightKg: number | null = null;
-      if (body.weight != null && body.weight !== "") {
-        weightKg = displayToKg(Number(body.weight), unit);
-      } else if (body.weightKg != null && body.weightKg !== "") {
-        weightKg = Number(body.weightKg);
-      }
+      const notesOnly =
+        body.notes !== undefined &&
+        body.completed === undefined &&
+        body.reps === undefined &&
+        body.weight === undefined &&
+        body.weightKg === undefined;
 
-      const upd = await query<{ id: number }>(
-        `UPDATE set_logs sl SET
-           weight_kg = COALESCE($4, weight_kg),
-           reps = COALESCE($5, reps),
-           completed = $6,
-           completed_at = CASE WHEN $6 THEN NOW() ELSE NULL END
-         FROM session_exercises se
-         JOIN workout_sessions ws ON ws.id = se.session_id
-         WHERE sl.id = $1 AND sl.session_exercise_id = se.id
-           AND ws.id = $2 AND ws.user_id = $3
-         RETURNING sl.id`,
-        [setLogId, sessionId, userId, weightKg, reps, completed]
-      );
-      if (!upd.rows[0]) jsonError(404, "Set not found.");
+      if (notesOnly) {
+        const notesUpd = await query<{ id: number }>(
+          `UPDATE set_logs sl SET notes = $4
+           FROM session_exercises se
+           JOIN workout_sessions ws ON ws.id = se.session_id
+           WHERE sl.id = $1 AND sl.session_exercise_id = se.id
+             AND ws.id = $2 AND ws.user_id = $3
+           RETURNING sl.id`,
+          [setLogId, sessionId, userId, String(body.notes ?? "").slice(0, 500)]
+        );
+        if (!notesUpd.rows[0]) jsonError(404, "Set not found.");
+      } else {
+        const completed = body.completed === true;
+        const reps =
+          body.reps != null && body.reps !== "" && !Number.isNaN(Number(body.reps))
+            ? Math.trunc(Number(body.reps))
+            : null;
+        let weightKg: number | null = null;
+        if (body.weight != null && body.weight !== "") {
+          weightKg = displayToKg(Number(body.weight), unit);
+        } else if (body.weightKg != null && body.weightKg !== "") {
+          weightKg = Number(body.weightKg);
+        }
+
+        const upd = await query<{ id: number }>(
+          `UPDATE set_logs sl SET
+             weight_kg = COALESCE($4, weight_kg),
+             reps = COALESCE($5, reps),
+             completed = $6,
+             completed_at = CASE WHEN $6 THEN NOW() ELSE NULL END,
+             notes = COALESCE($7, notes)
+           FROM session_exercises se
+           JOIN workout_sessions ws ON ws.id = se.session_id
+           WHERE sl.id = $1 AND sl.session_exercise_id = se.id
+             AND ws.id = $2 AND ws.user_id = $3
+           RETURNING sl.id`,
+          [
+            setLogId,
+            sessionId,
+            userId,
+            weightKg,
+            reps,
+            completed,
+            body.notes !== undefined ? String(body.notes ?? "").slice(0, 500) : null,
+          ]
+        );
+        if (!upd.rows[0]) jsonError(404, "Set not found.");
+      }
     }
 
     if (body.sessionExerciseId != null && body.notes !== undefined) {

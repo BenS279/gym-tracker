@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS set_logs (
   reps SMALLINT,
   completed BOOLEAN NOT NULL DEFAULT FALSE,
   completed_at TIMESTAMPTZ,
+  notes TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (session_exercise_id, set_number)

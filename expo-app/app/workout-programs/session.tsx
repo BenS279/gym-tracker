@@ -22,6 +22,7 @@ import {
   lastSetPlaceholder,
   patchExerciseNotes,
   patchSetLog,
+  patchSetNotes,
   saveSessionElapsed,
   weightLabel,
   type SessionExercise,
@@ -68,6 +69,12 @@ function titleCase(value: string): string {
     .split(" ")
     .map((w) => (w ? w[0].toUpperCase() + w.slice(1) : w))
     .join(" ");
+}
+
+/** Faint placeholder for previous-lift hints — visible but clearly not entered text. */
+function ghostPlaceholderColor(muted: string): string {
+  if (/^#[0-9a-fA-F]{6}$/.test(muted)) return `${muted}40`;
+  return muted;
 }
 
 function computeStats(payload: WorkoutSessionPayload) {
@@ -120,6 +127,7 @@ export default function WorkoutSessionScreen() {
   const [draftWeights, setDraftWeights] = useState<Record<number, string>>({});
   const [draftReps, setDraftReps] = useState<Record<number, string>>({});
   const [draftNotes, setDraftNotes] = useState<Record<number, string>>({});
+  const [draftSetNotes, setDraftSetNotes] = useState<Record<number, string>>({});
   const [draftSessionNotes, setDraftSessionNotes] = useState("");
   const [savingSetId, setSavingSetId] = useState<number | null>(null);
   const elapsedRef = useRef(0);
@@ -133,16 +141,19 @@ export default function WorkoutSessionScreen() {
     const w: Record<number, string> = {};
     const r: Record<number, string> = {};
     const n: Record<number, string> = {};
+    const sn: Record<number, string> = {};
     data.exercises.forEach((ex) => {
       n[ex.id] = ex.notes ?? "";
       ex.sets.forEach((s) => {
         if (s.weightDisplay != null) w[s.id] = String(s.weightDisplay);
         if (s.reps != null) r[s.id] = String(s.reps);
+        sn[s.id] = s.notes ?? "";
       });
     });
     setDraftWeights(w);
     setDraftReps(r);
     setDraftNotes(n);
+    setDraftSetNotes(sn);
   }, []);
 
   const load = useCallback(
@@ -192,6 +203,7 @@ export default function WorkoutSessionScreen() {
   }, [restLeft]);
 
   const unit = payload?.weightUnit ?? preferredWeightUnit;
+  const ghostPhColor = ghostPlaceholderColor(colors.muted);
 
   const muscleSummary = useMemo(() => {
     if (!payload) return "";
@@ -270,6 +282,20 @@ export default function WorkoutSessionScreen() {
         sessionId: payload.session.id,
         sessionExerciseId: exerciseId,
         notes: draftNotes[exerciseId] ?? "",
+        elapsedSeconds: elapsedRef.current,
+      });
+    } catch {
+      /* silent */
+    }
+  };
+
+  const saveSetNotes = async (setLogId: number) => {
+    if (!payload) return;
+    try {
+      await patchSetNotes({
+        sessionId: payload.session.id,
+        setLogId,
+        notes: draftSetNotes[setLogId] ?? "",
         elapsedSeconds: elapsedRef.current,
       });
     } catch {
@@ -483,7 +509,7 @@ export default function WorkoutSessionScreen() {
                     {weightLabel(unit)}
                   </Text>
                   <Text style={[styles.tableHeadCell, styles.colReps, { color: colors.muted }]}>Reps</Text>
-                  <View style={styles.colSpacer} />
+                  <Text style={[styles.tableHeadCell, styles.colNotes, { color: colors.muted }]}>Notes</Text>
                   <Text style={[styles.tableHeadCell, styles.colDone, { color: colors.muted }]}>Done</Text>
                 </View>
 
@@ -514,7 +540,7 @@ export default function WorkoutSessionScreen() {
                       value={draftWeights[set.id] ?? ""}
                       onChangeText={(t) => setDraftWeights((prev) => ({ ...prev, [set.id]: t }))}
                       placeholder={lastPh.weight ?? ""}
-                      placeholderTextColor={colors.muted}
+                      placeholderTextColor={ghostPhColor}
                     />
 
                     <TextInput
@@ -527,10 +553,21 @@ export default function WorkoutSessionScreen() {
                       value={draftReps[set.id] ?? ""}
                       onChangeText={(t) => setDraftReps((prev) => ({ ...prev, [set.id]: t }))}
                       placeholder={lastPh.reps ?? ""}
-                      placeholderTextColor={colors.muted}
+                      placeholderTextColor={ghostPhColor}
                     />
 
-                    <View style={styles.colSpacer} />
+                    <TextInput
+                      style={[
+                        styles.setNotesInput,
+                        styles.colNotes,
+                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                      ]}
+                      value={draftSetNotes[set.id] ?? ""}
+                      onChangeText={(t) => setDraftSetNotes((prev) => ({ ...prev, [set.id]: t }))}
+                      onBlur={() => saveSetNotes(set.id)}
+                      placeholder="Set notes"
+                      placeholderTextColor={colors.muted}
+                    />
 
                     <Pressable
                       onPress={() => toggleSet(ex, set.id, !set.completed)}
@@ -722,7 +759,7 @@ const styles = StyleSheet.create({
   colSet: { width: 28, flexShrink: 0 },
   colWeight: { flex: 1, minWidth: 0, maxWidth: 112 },
   colReps: { flex: 1, minWidth: 0, maxWidth: 96 },
-  colSpacer: { flex: 1, minWidth: 8 },
+  colNotes: { flex: 1, minWidth: 0 },
   colDone: { width: 40, flexShrink: 0, alignItems: "center" },
   setNumberCell: {
     alignItems: "center",
@@ -750,6 +787,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
     textAlign: "center",
+    minHeight: 40,
+  },
+  setNotesInput: {
+    width: "100%",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
     minHeight: 40,
   },
   footer: {

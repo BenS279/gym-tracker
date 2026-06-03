@@ -72,6 +72,7 @@ export interface SessionSetLog {
   reps: number | null;
   completed: boolean;
   completedAt: string | null;
+  notes: string | null;
 }
 
 export interface SessionExercise {
@@ -284,6 +285,23 @@ export async function patchSetLog(payload: {
       weight: payload.weight,
       reps: payload.reps,
       completed: payload.completed,
+      elapsedSeconds: payload.elapsedSeconds,
+    },
+  });
+}
+
+export async function patchSetNotes(payload: {
+  sessionId: number;
+  setLogId: number;
+  notes: string;
+  elapsedSeconds?: number;
+}) {
+  return apiFetch("/workout-sessions.php", {
+    method: "PATCH",
+    body: {
+      sessionId: payload.sessionId,
+      setLogId: payload.setLogId,
+      notes: payload.notes,
       elapsedSeconds: payload.elapsedSeconds,
     },
   });
