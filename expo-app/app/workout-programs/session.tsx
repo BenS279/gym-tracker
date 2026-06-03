@@ -131,6 +131,7 @@ export default function WorkoutSessionScreen() {
   const [draftSessionNotes, setDraftSessionNotes] = useState("");
   const [savingSetId, setSavingSetId] = useState<number | null>(null);
   const elapsedRef = useRef(0);
+  const togglingSetRef = useRef<Set<number>>(new Set());
 
   const hydrateFromSession = useCallback((data: WorkoutSessionPayload) => {
     setPayload(data);
@@ -217,7 +218,7 @@ export default function WorkoutSessionScreen() {
   );
 
   const toggleSet = async (ex: SessionExercise, setLogId: number, completed: boolean) => {
-    if (!payload) return;
+    if (!payload || togglingSetRef.current.has(setLogId)) return;
     const repsStr = draftReps[setLogId] ?? "";
     const weightStr = draftWeights[setLogId] ?? "";
     const notesStr = draftSetNotes[setLogId] ?? "";
@@ -229,6 +230,9 @@ export default function WorkoutSessionScreen() {
     const weightNum = weightStr.trim() ? Number(weightStr) : null;
     const repsNum = repsStr.trim() ? Number(repsStr) : null;
     const previousPayload = payload;
+
+    togglingSetRef.current.add(setLogId);
+    setSavingSetId(setLogId);
 
     setPayload((prev) => {
       if (!prev) return prev;
@@ -256,14 +260,21 @@ export default function WorkoutSessionScreen() {
       };
     });
 
-    setSavingSetId(setLogId);
     try {
+      if (completed) {
+        await patchSetNotes({
+          sessionId: payload.session.id,
+          setLogId,
+          notes: notesStr,
+          elapsedSeconds: elapsedRef.current,
+        }).catch(() => {});
+      }
+
       await patchSetLog({
         sessionId: payload.session.id,
         setLogId,
         weight: weightNum,
         reps: repsNum,
-        notes: notesStr,
         completed,
         elapsedSeconds: elapsedRef.current,
       });
@@ -274,6 +285,7 @@ export default function WorkoutSessionScreen() {
       setPayload(previousPayload);
       Alert.alert("Save failed", err instanceof Error ? err.message : "Could not save set.");
     } finally {
+      togglingSetRef.current.delete(setLogId);
       setSavingSetId(null);
     }
   };
@@ -293,7 +305,7 @@ export default function WorkoutSessionScreen() {
   };
 
   const saveSetNotes = async (setLogId: number) => {
-    if (!payload) return;
+    if (!payload || togglingSetRef.current.has(setLogId)) return;
     const set = payload.exercises.flatMap((e) => e.sets).find((s) => s.id === setLogId);
     if (set?.completed) return;
     try {
@@ -521,7 +533,7 @@ export default function WorkoutSessionScreen() {
                 {ex.sets.map((set) => {
                   const lastPh = lastSetPlaceholder(ex.lastTime, set.setNumber, unit);
                   const isSaving = savingSetId === set.id;
-                  const locked = set.completed;
+                  const locked = set.completed && !isSaving;
                   const lockedInputStyle = locked
                     ? { backgroundColor: colors.pillBg, opacity: 0.92 }
                     : null;
@@ -591,7 +603,10 @@ export default function WorkoutSessionScreen() {
                       editable={!locked}
                       value={draftSetNotes[set.id] ?? ""}
                       onChangeText={(t) => setDraftSetNotes((prev) => ({ ...prev, [set.id]: t }))}
-                      onBlur={() => saveSetNotes(set.id)}
+                      onBlur={() => {
+                        if (togglingSetRef.current.has(set.id)) return;
+                        void saveSetNotes(set.id);
+                      }}
                       placeholder={locked ? "" : "Set notes"}
                       placeholderTextColor={colors.muted}
                     />

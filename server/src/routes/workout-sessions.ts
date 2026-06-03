@@ -394,7 +394,7 @@ workoutSessionsRoutes.patch("/", async (c) => {
         );
         if (!notesUpd.rows[0]) jsonError(404, "Set not found.");
       } else {
-        const completed = body.completed === true;
+        const completed = body.completed === true || body.completed === "true";
         const reps =
           body.reps != null && body.reps !== "" && !Number.isNaN(Number(body.reps))
             ? Math.trunc(Number(body.reps))
@@ -411,24 +411,30 @@ workoutSessionsRoutes.patch("/", async (c) => {
              weight_kg = COALESCE($4, weight_kg),
              reps = COALESCE($5, reps),
              completed = $6,
-             completed_at = CASE WHEN $6 THEN NOW() ELSE NULL END,
-             notes = COALESCE($7, notes)
+             completed_at = CASE WHEN $6 THEN NOW() ELSE NULL END
            FROM session_exercises se
            JOIN workout_sessions ws ON ws.id = se.session_id
            WHERE sl.id = $1 AND sl.session_exercise_id = se.id
              AND ws.id = $2 AND ws.user_id = $3
            RETURNING sl.id`,
-          [
-            setLogId,
-            sessionId,
-            userId,
-            weightKg,
-            reps,
-            completed,
-            body.notes !== undefined ? String(body.notes ?? "").slice(0, 500) : null,
-          ]
+          [setLogId, sessionId, userId, weightKg, reps, completed]
         );
         if (!upd.rows[0]) jsonError(404, "Set not found.");
+
+        if (body.notes !== undefined) {
+          try {
+            await query(
+              `UPDATE set_logs sl SET notes = $4
+               FROM session_exercises se
+               JOIN workout_sessions ws ON ws.id = se.session_id
+               WHERE sl.id = $1 AND sl.session_exercise_id = se.id
+                 AND ws.id = $2 AND ws.user_id = $3`,
+              [setLogId, sessionId, userId, String(body.notes ?? "").slice(0, 500)]
+            );
+          } catch {
+            /* notes column optional until migration 014 is applied */
+          }
+        }
       }
     }
 
@@ -456,7 +462,9 @@ workoutSessionsRoutes.patch("/", async (c) => {
     );
 
     const setLogId = body.setLogId != null ? Math.trunc(Number(body.setLogId)) : null;
-    if (setLogId && body.completed === true) {
+    const completedResponse =
+      body.completed === true || body.completed === "true";
+    if (setLogId && completedResponse) {
       const setRes = await query<SetLogRow>(
         `SELECT sl.id, sl.set_number AS "setNumber", sl.weight_kg AS "weightKg", sl.reps,
                 sl.completed, sl.completed_at AS "completedAt"
