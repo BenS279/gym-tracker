@@ -5,6 +5,8 @@ export type EditorExercise = {
   exerciseName: string;
   restSeconds: number;
   notesTemplate: string;
+  /** User-facing rep range text, e.g. "8-12" or "8-12 / 10-15". */
+  repRangeText?: string;
   sets: Array<{ setNumber: number; repMin: number; repMax: number }>;
 };
 
@@ -30,6 +32,7 @@ export function exerciseRowFromPick(exercise: Exercise): EditorExercise {
     exerciseName: exercise.name,
     restSeconds: 90,
     notesTemplate: exercise.defaultNotes ?? "",
+    repRangeText: "8-12",
     sets: [
       { setNumber: 1, repMin: 8, repMax: 12 },
       { setNumber: 2, repMin: 8, repMax: 12 },
@@ -37,13 +40,65 @@ export function exerciseRowFromPick(exercise: Exercise): EditorExercise {
   };
 }
 
+/** Build display text from per-set rep values, e.g. "8-12 / 10-15". */
+export function repRangeTextFromSets(
+  sets: Array<{ repMin: number; repMax: number }>
+): string {
+  if (!sets.length) return "";
+  const groups: string[] = [];
+  let i = 0;
+  while (i < sets.length) {
+    const { repMin, repMax } = sets[i]!;
+    let j = i + 1;
+    while (j < sets.length && sets[j]!.repMin === repMin && sets[j]!.repMax === repMax) {
+      j++;
+    }
+    groups.push(repMin === repMax ? `${repMin}` : `${repMin}-${repMax}`);
+    i = j;
+  }
+  return groups.join(" / ");
+}
+
+export function displayRepRangeText(ex: EditorExercise): string {
+  return ex.repRangeText?.trim() || repRangeTextFromSets(ex.sets);
+}
+
+/** Parse "8-12", "8-12 / 10-15", etc. into one range per set. */
+export function parseRepRangeText(
+  raw: string,
+  setCount: number
+): Array<{ repMin: number; repMax: number }> {
+  const segments = raw
+    .split("/")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (segments.length === 0) {
+    return [{ repMin: 8, repMax: 12 }];
+  }
+
+  const ranges = segments.map((seg) => {
+    const parts = seg.split(/[-–]/).map((x) => Math.trunc(Number(x.trim())));
+    const repMin = parts[0] && Number.isFinite(parts[0]) && parts[0] > 0 ? parts[0] : 8;
+    const repMax =
+      parts[1] && Number.isFinite(parts[1]) && parts[1] > 0
+        ? Math.max(repMin, parts[1])
+        : repMin;
+    return { repMin, repMax };
+  });
+
+  const count = Math.max(1, setCount);
+  return Array.from({ length: count }, (_, i) => {
+    const rangeIndex =
+      ranges.length === 1
+        ? 0
+        : Math.min(ranges.length - 1, Math.floor((i * ranges.length) / count));
+    return ranges[rangeIndex]!;
+  });
+}
+
 export function repRangeLabel(ex: EditorExercise): string {
-  const first = ex.sets[0];
-  if (!first) return "—";
-  const last = ex.sets[ex.sets.length - 1];
-  const repMin = first.repMin;
-  const repMax = last?.repMax ?? first.repMax;
-  return repMin === repMax ? `${repMin}` : `${repMin}–${repMax}`;
+  return displayRepRangeText(ex) || "—";
 }
 
 export function editorDayToSavePayload(day: EditorDay, sortOrder: number) {

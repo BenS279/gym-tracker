@@ -9,7 +9,8 @@ import { SectionTitle } from "./SectionTitle";
 import type { EditorDay, EditorExercise } from "../lib/workoutProgramEditor";
 import {
   exerciseRowFromPick,
-  repRangeLabel,
+  displayRepRangeText,
+  parseRepRangeText,
 } from "../lib/workoutProgramEditor";
 import type { Exercise } from "../lib/workout";
 import { useColors } from "../theme/ThemeContext";
@@ -55,6 +56,10 @@ function digitsOnly(raw: string): boolean {
   return raw === "" || /^\d+$/.test(raw);
 }
 
+function isAllowedRepInput(raw: string): boolean {
+  return raw === "" || /^[\d\s\-–/]*$/.test(raw);
+}
+
 function ExerciseEditorBlock({
   exercise,
   index,
@@ -76,35 +81,42 @@ function ExerciseEditorBlock({
 }) {
   const colors = useColors();
   const [setsText, setSetsText] = useState(() => String(exercise.sets.length));
-  const [repsText, setRepsText] = useState(() => repRangeLabel(exercise));
+  const [repsText, setRepsText] = useState(() => displayRepRangeText(exercise));
   const [restText, setRestText] = useState(() => String(exercise.restSeconds));
 
   useEffect(() => {
     setSetsText(String(exercise.sets.length));
-    setRepsText(repRangeLabel(exercise));
+    setRepsText(displayRepRangeText(exercise));
     setRestText(String(exercise.restSeconds));
   }, [exercise.exerciseId, index]);
 
   const applySetsCount = (count: number) => {
     const n = Math.max(1, Math.min(12, count));
+    const repRanges = parseRepRangeText(repsText, n);
     const sets = Array.from({ length: n }, (_, i) => ({
       setNumber: i + 1,
-      repMin: exercise.sets[i]?.repMin ?? 8,
-      repMax: exercise.sets[i]?.repMax ?? 12,
+      repMin: repRanges[i]?.repMin ?? exercise.sets[i]?.repMin ?? 8,
+      repMax: repRanges[i]?.repMax ?? exercise.sets[i]?.repMax ?? 12,
     }));
     onChange({ ...exercise, sets });
     setSetsText(String(n));
   };
 
-  const applyRepRange = (raw: string) => {
-    const parts = raw.split(/[-–]/).map((x) => Math.trunc(Number(x.trim())));
-    const repMin = parts[0] && Number.isFinite(parts[0]) ? parts[0] : 8;
-    const repMax = parts[1] && Number.isFinite(parts[1]) ? parts[1] : repMin;
-    onChange({
-      ...exercise,
-      sets: exercise.sets.map((s) => ({ ...s, repMin, repMax })),
-    });
-    setRepsText(repMin === repMax ? `${repMin}` : `${repMin}-${repMax}`);
+  const applyRepRange = (raw: string, keepDisplay = true) => {
+    const trimmed = raw.trim();
+    const fallback = "8-12";
+    const text = trimmed || fallback;
+    const parsed = parseRepRangeText(text, exercise.sets.length);
+    const sets = exercise.sets.map((s, i) => ({
+      ...s,
+      setNumber: i + 1,
+      repMin: parsed[i]?.repMin ?? 8,
+      repMax: parsed[i]?.repMax ?? 12,
+    }));
+    onChange({ ...exercise, repRangeText: text, sets });
+    if (keepDisplay) {
+      setRepsText(text);
+    }
   };
 
   const handleSetsChange = (raw: string) => {
@@ -125,19 +137,11 @@ function ExerciseEditorBlock({
   };
 
   const handleRepsChange = (raw: string) => {
+    if (!isAllowedRepInput(raw)) return;
     setRepsText(raw);
-    if (raw.trim() === "") return;
-    const trimmed = raw.trim();
-    if (/^\d+(\s*[-–]\s*\d+)?$/.test(trimmed)) {
-      applyRepRange(trimmed);
-    }
   };
 
   const handleRepsBlur = () => {
-    if (repsText.trim() === "") {
-      applyRepRange("8-12");
-      return;
-    }
     applyRepRange(repsText);
   };
 
@@ -190,7 +194,7 @@ function ExerciseEditorBlock({
           value={repsText}
           onChangeText={handleRepsChange}
           onBlur={handleRepsBlur}
-          keyboardType="number-pad"
+          keyboardType="default"
         />
         <CompactStatInput
           label="Rest (s)"

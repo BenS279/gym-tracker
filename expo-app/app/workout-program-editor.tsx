@@ -16,6 +16,7 @@ import {
   editorDayToSavePayload,
   newEditorDay,
   repRangeLabel,
+  repRangeTextFromSets,
   type EditorDay,
 } from "../src/lib/workoutProgramEditor";
 import { fetchProgram, saveProgram, type ProgramDayDetail } from "../src/lib/workout";
@@ -163,17 +164,21 @@ export default function WorkoutProgramEditorScreen() {
             clientKey: `d-${d.id}`,
             name: d.name,
             dayType: "workout",
-            exercises: (day?.exercises ?? []).map((ex) => ({
-              exerciseId: ex.exerciseId,
-              exerciseName: ex.exerciseName,
-              restSeconds: ex.restSeconds,
-              notesTemplate: ex.notesTemplate ?? "",
-              sets: ex.sets.map((s) => ({
+            exercises: (day?.exercises ?? []).map((ex) => {
+              const sets = ex.sets.map((s) => ({
                 setNumber: s.setNumber,
                 repMin: s.repMin,
                 repMax: s.repMax,
-              })),
-            })),
+              }));
+              return {
+                exerciseId: ex.exerciseId,
+                exerciseName: ex.exerciseName,
+                restSeconds: ex.restSeconds,
+                notesTemplate: ex.notesTemplate ?? "",
+                repRangeText: repRangeTextFromSets(sets),
+                sets,
+              };
+            }),
           });
         }
         if (loadedDays.length) setDays(loadedDays);
