@@ -220,6 +220,7 @@ export default function WorkoutSessionScreen() {
     if (!payload) return;
     const repsStr = draftReps[setLogId] ?? "";
     const weightStr = draftWeights[setLogId] ?? "";
+    const notesStr = draftSetNotes[setLogId] ?? "";
     if (completed && !repsStr.trim()) {
       Alert.alert("Enter reps", "Add reps before marking the set complete.");
       return;
@@ -247,6 +248,7 @@ export default function WorkoutSessionScreen() {
                         completedAt: completed ? new Date().toISOString() : null,
                         weightDisplay: weightNum,
                         reps: repsNum,
+                        notes: notesStr || null,
                       }
                 ),
               }
@@ -261,6 +263,7 @@ export default function WorkoutSessionScreen() {
         setLogId,
         weight: weightNum,
         reps: repsNum,
+        notes: notesStr,
         completed,
         elapsedSeconds: elapsedRef.current,
       });
@@ -291,6 +294,8 @@ export default function WorkoutSessionScreen() {
 
   const saveSetNotes = async (setLogId: number) => {
     if (!payload) return;
+    const set = payload.exercises.flatMap((e) => e.sets).find((s) => s.id === setLogId);
+    if (set?.completed) return;
     try {
       await patchSetNotes({
         sessionId: payload.session.id,
@@ -516,6 +521,10 @@ export default function WorkoutSessionScreen() {
                 {ex.sets.map((set) => {
                   const lastPh = lastSetPlaceholder(ex.lastTime, set.setNumber, unit);
                   const isSaving = savingSetId === set.id;
+                  const locked = set.completed;
+                  const lockedInputStyle = locked
+                    ? { backgroundColor: colors.pillBg, opacity: 0.92 }
+                    : null;
                   return (
                   <View
                     key={set.id}
@@ -534,12 +543,18 @@ export default function WorkoutSessionScreen() {
                       style={[
                         styles.cellInput,
                         styles.colWeight,
-                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.inputBg,
+                        },
+                        lockedInputStyle,
                       ]}
                       keyboardType="decimal-pad"
+                      editable={!locked}
                       value={draftWeights[set.id] ?? ""}
                       onChangeText={(t) => setDraftWeights((prev) => ({ ...prev, [set.id]: t }))}
-                      placeholder={lastPh.weight ?? ""}
+                      placeholder={locked ? "" : (lastPh.weight ?? "")}
                       placeholderTextColor={ghostPhColor}
                     />
 
@@ -547,12 +562,18 @@ export default function WorkoutSessionScreen() {
                       style={[
                         styles.cellInput,
                         styles.colReps,
-                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.inputBg,
+                        },
+                        lockedInputStyle,
                       ]}
                       keyboardType="number-pad"
+                      editable={!locked}
                       value={draftReps[set.id] ?? ""}
                       onChangeText={(t) => setDraftReps((prev) => ({ ...prev, [set.id]: t }))}
-                      placeholder={lastPh.reps ?? ""}
+                      placeholder={locked ? "" : (lastPh.reps ?? "")}
                       placeholderTextColor={ghostPhColor}
                     />
 
@@ -560,12 +581,18 @@ export default function WorkoutSessionScreen() {
                       style={[
                         styles.setNotesInput,
                         styles.colNotes,
-                        { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                        {
+                          color: colors.text,
+                          borderColor: colors.border,
+                          backgroundColor: colors.inputBg,
+                        },
+                        lockedInputStyle,
                       ]}
+                      editable={!locked}
                       value={draftSetNotes[set.id] ?? ""}
                       onChangeText={(t) => setDraftSetNotes((prev) => ({ ...prev, [set.id]: t }))}
                       onBlur={() => saveSetNotes(set.id)}
-                      placeholder="Set notes"
+                      placeholder={locked ? "" : "Set notes"}
                       placeholderTextColor={colors.muted}
                     />
 

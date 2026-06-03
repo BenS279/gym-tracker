@@ -274,6 +274,7 @@ export async function patchSetLog(payload: {
   setLogId: number;
   weight?: number | null;
   reps?: number | null;
+  notes?: string;
   completed: boolean;
   elapsedSeconds?: number;
 }) {
@@ -284,6 +285,7 @@ export async function patchSetLog(payload: {
       setLogId: payload.setLogId,
       weight: payload.weight,
       reps: payload.reps,
+      notes: payload.notes,
       completed: payload.completed,
       elapsedSeconds: payload.elapsedSeconds,
     },

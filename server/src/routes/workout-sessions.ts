@@ -370,6 +370,19 @@ workoutSessionsRoutes.patch("/", async (c) => {
         body.weightKg === undefined;
 
       if (notesOnly) {
+        const locked = await query<{ completed: boolean }>(
+          `SELECT sl.completed
+           FROM set_logs sl
+           JOIN session_exercises se ON se.id = sl.session_exercise_id
+           JOIN workout_sessions ws ON ws.id = se.session_id
+           WHERE sl.id = $1 AND ws.id = $2 AND ws.user_id = $3`,
+          [setLogId, sessionId, userId]
+        );
+        if (!locked.rows[0]) jsonError(404, "Set not found.");
+        if (locked.rows[0].completed) {
+          jsonError(400, "Mark the set incomplete before editing notes.");
+        }
+
         const notesUpd = await query<{ id: number }>(
           `UPDATE set_logs sl SET notes = $4
            FROM session_exercises se
