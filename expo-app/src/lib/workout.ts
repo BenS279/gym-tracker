@@ -62,6 +62,7 @@ export interface LastSetSnapshot {
   setNumber: number;
   weightKg: number | null;
   reps: number | null;
+  notes?: string | null;
 }
 
 export interface SessionSetLog {
@@ -348,7 +349,7 @@ export function lastSetPlaceholder(
   lastTime: LastSetSnapshot[],
   setNumber: number,
   unit: WeightUnit
-): { weight?: string; reps?: string } {
+): { weight?: string; reps?: string; notes?: string } {
   const last = lastTime.find((l) => l.setNumber === setNumber);
   if (!last) return {};
   const weight =
@@ -356,7 +357,8 @@ export function lastSetPlaceholder(
       ? String(kgToLiftDisplay(last.weightKg, unit) ?? "")
       : undefined;
   const reps = last.reps != null ? String(last.reps) : undefined;
-  return { weight, reps };
+  const notes = last.notes?.trim() ? last.notes.trim() : undefined;
+  return { weight, reps, notes };
 }
 
 export function formatLastTime(

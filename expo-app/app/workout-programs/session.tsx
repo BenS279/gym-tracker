@@ -148,7 +148,7 @@ export default function WorkoutSessionScreen() {
       ex.sets.forEach((s) => {
         if (s.weightDisplay != null) w[s.id] = String(s.weightDisplay);
         if (s.reps != null) r[s.id] = String(s.reps);
-        sn[s.id] = s.notes ?? "";
+        if (s.notes?.trim()) sn[s.id] = s.notes;
       });
     });
     setDraftWeights(w);
@@ -607,8 +607,8 @@ export default function WorkoutSessionScreen() {
                         if (togglingSetRef.current.has(set.id)) return;
                         void saveSetNotes(set.id);
                       }}
-                      placeholder={locked ? "" : "Set notes"}
-                      placeholderTextColor={colors.muted}
+                      placeholder={locked ? "" : (lastPh.notes ?? "")}
+                      placeholderTextColor={ghostPhColor}
                     />
 
                     <Pressable

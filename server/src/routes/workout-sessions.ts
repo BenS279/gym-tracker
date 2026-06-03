@@ -32,14 +32,28 @@ interface SessionExerciseRow {
   repMax: number | null;
 }
 
-async function fetchPreviousSets(userId: string, programDayId: number) {
+async function fetchLastCompletedSessionId(
+  userId: string,
+  programDayId: number
+): Promise<number | null> {
   const sessionRes = await query<{ id: number }>(
     `SELECT id FROM workout_sessions
      WHERE user_id = $1 AND program_day_id = $2 AND status = 'completed'
      ORDER BY completed_at DESC NULLS LAST LIMIT 1`,
     [userId, programDayId]
   );
-  const sessionId = sessionRes.rows[0]?.id;
+  return sessionRes.rows[0]?.id ?? null;
+}
+
+type PreviousSetSnapshot = {
+  setNumber: number;
+  weightKg: number | null;
+  reps: number | null;
+  notes: string | null;
+};
+
+async function fetchPreviousSets(userId: string, programDayId: number) {
+  const sessionId = await fetchLastCompletedSessionId(userId, programDayId);
   if (!sessionId) return {};
 
   const res = await query<{
@@ -47,9 +61,10 @@ async function fetchPreviousSets(userId: string, programDayId: number) {
     setNumber: number;
     weightKg: string | null;
     reps: number | null;
+    notes: string | null;
   }>(
     `SELECT se.exercise_id AS "exerciseId", sl.set_number AS "setNumber",
-            sl.weight_kg AS "weightKg", sl.reps
+            sl.weight_kg AS "weightKg", sl.reps, sl.notes
      FROM session_exercises se
      JOIN set_logs sl ON sl.session_exercise_id = se.id
      WHERE se.session_id = $1 AND sl.completed = TRUE
@@ -57,15 +72,33 @@ async function fetchPreviousSets(userId: string, programDayId: number) {
     [sessionId]
   );
 
-  const map: Record<number, Array<{ setNumber: number; weightKg: number | null; reps: number | null }>> =
-    {};
+  const map: Record<number, PreviousSetSnapshot[]> = {};
   for (const row of res.rows) {
     if (!map[row.exerciseId]) map[row.exerciseId] = [];
     map[row.exerciseId].push({
       setNumber: row.setNumber,
       weightKg: row.weightKg != null ? Number(row.weightKg) : null,
       reps: row.reps,
+      notes: row.notes,
     });
+  }
+  return map;
+}
+
+async function fetchPreviousExerciseNotes(userId: string, programDayId: number) {
+  const sessionId = await fetchLastCompletedSessionId(userId, programDayId);
+  if (!sessionId) return {};
+
+  const res = await query<{ exerciseId: number; notes: string | null }>(
+    `SELECT se.exercise_id AS "exerciseId", se.notes
+     FROM session_exercises se
+     WHERE se.session_id = $1`,
+    [sessionId]
+  );
+
+  const map: Record<number, string | null> = {};
+  for (const row of res.rows) {
+    map[row.exerciseId] = row.notes;
   }
   return map;
 }
@@ -189,6 +222,8 @@ async function startSession(userId: string, programDayId: number) {
   );
   if (templateEx.rows.length === 0) jsonError(400, "This workout day has no exercises.");
 
+  const previousExerciseNotes = await fetchPreviousExerciseNotes(userId, programDayId);
+
   const pool = getPool();
   const client = await pool.connect();
   let sessionId = 0;
@@ -202,7 +237,9 @@ async function startSession(userId: string, programDayId: number) {
     sessionId = sessIns.rows[0]!.id;
 
     for (const tex of templateEx.rows) {
-      const notes = tex.notesTemplate ?? null;
+      const prevNotes = previousExerciseNotes[tex.exerciseId];
+      const notes =
+        prevNotes !== undefined ? prevNotes : (tex.notesTemplate ?? null);
       const seIns = await client.query<{ id: number }>(
         `INSERT INTO session_exercises
            (session_id, exercise_id, program_day_exercise_id, sort_order, notes)
@@ -440,11 +477,20 @@ workoutSessionsRoutes.patch("/", async (c) => {
 
     if (body.sessionExerciseId != null && body.notes !== undefined) {
       const seId = Math.trunc(Number(body.sessionExerciseId));
+      const notesText = String(body.notes ?? "").slice(0, 2000);
       await query(
         `UPDATE session_exercises se SET notes = $4
          FROM workout_sessions ws
          WHERE se.id = $1 AND se.session_id = ws.id AND ws.id = $2 AND ws.user_id = $3`,
-        [seId, sessionId, userId, String(body.notes ?? "").slice(0, 2000)]
+        [seId, sessionId, userId, notesText]
+      );
+      await query(
+        `UPDATE program_day_exercises pde SET notes_template = $4
+         FROM session_exercises se
+         JOIN workout_sessions ws ON ws.id = se.session_id
+         WHERE se.id = $1 AND ws.id = $2 AND ws.user_id = $3
+           AND pde.id = se.program_day_exercise_id`,
+        [seId, sessionId, userId, notesText]
       );
     }
 
