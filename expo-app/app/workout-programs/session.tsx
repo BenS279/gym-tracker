@@ -483,6 +483,7 @@ export default function WorkoutSessionScreen() {
                     {weightLabel(unit)}
                   </Text>
                   <Text style={[styles.tableHeadCell, styles.colReps, { color: colors.muted }]}>Reps</Text>
+                  <View style={styles.colSpacer} />
                   <Text style={[styles.tableHeadCell, styles.colDone, { color: colors.muted }]}>Done</Text>
                 </View>
 
@@ -529,6 +530,8 @@ export default function WorkoutSessionScreen() {
                       placeholderTextColor={colors.muted}
                     />
 
+                    <View style={styles.colSpacer} />
+
                     <Pressable
                       onPress={() => toggleSet(ex, set.id, !set.completed)}
                       disabled={isSaving}
@@ -536,20 +539,24 @@ export default function WorkoutSessionScreen() {
                         styles.colDone,
                         styles.completeBtn,
                         {
-                          borderColor: set.completed ? colors.accent : colors.accent,
-                          backgroundColor: set.completed ? colors.accent : `${colors.accent}20`,
+                          borderColor: set.completed ? colors.accent : colors.border,
+                          backgroundColor: set.completed ? colors.accent : colors.inputBg,
                           opacity: isSaving ? 0.6 : 1,
                         },
                       ]}
                       accessibilityLabel={set.completed ? "Mark incomplete" : "Mark complete"}
                     >
                       {isSaving ? (
-                        <ActivityIndicator size="small" color={set.completed ? "#fff" : colors.accent} />
+                        <ActivityIndicator
+                          size="small"
+                          color={set.completed ? "#fff" : colors.muted}
+                        />
                       ) : (
                         <Ionicons
                           name="checkmark"
-                          size={22}
-                          color={set.completed ? "#fff" : colors.accent}
+                          size={20}
+                          color={set.completed ? "#fff" : colors.muted}
+                          style={set.completed ? undefined : { opacity: 0.45 }}
                         />
                       )}
                     </Pressable>
@@ -702,20 +709,21 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingBottom: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 6,
+    gap: 10,
   },
   tableHeadCell: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.3 },
   tableRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  colSet: { width: 28 },
-  colWeight: { width: 76 },
-  colReps: { width: 64 },
-  colDone: { width: 44, textAlign: "center" },
+  colSet: { width: 28, flexShrink: 0 },
+  colWeight: { flex: 1, minWidth: 0, maxWidth: 112 },
+  colReps: { flex: 1, minWidth: 0, maxWidth: 96 },
+  colSpacer: { flex: 1, minWidth: 8 },
+  colDone: { width: 40, flexShrink: 0, alignItems: "center" },
   setNumberCell: {
     alignItems: "center",
     justifyContent: "center",
@@ -726,17 +734,18 @@ const styles = StyleSheet.create({
     fontVariant: ["tabular-nums"],
   },
   completeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 2,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: 1.5,
     alignItems: "center",
     justifyContent: "center",
   },
   cellInput: {
+    width: "100%",
     borderWidth: 1,
     borderRadius: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     paddingVertical: 8,
     fontSize: 15,
     fontWeight: "600",
