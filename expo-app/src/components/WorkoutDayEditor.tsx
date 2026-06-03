@@ -45,6 +45,7 @@ function CompactStatInput({
         onChangeText={onChangeText}
         onBlur={onBlur}
         keyboardType={keyboardType}
+        placeholder=""
         containerStyle={styles.statInputWrap}
         style={styles.statInput}
       />
@@ -181,6 +182,13 @@ function ExerciseEditorBlock({
         </View>
       </View>
 
+      <FormInput
+        label="Notes (optional)"
+        value={exercise.notesTemplate}
+        onChangeText={(v) => onChange({ ...exercise, notesTemplate: v })}
+        placeholder=""
+      />
+
       <View style={styles.statsRow}>
         <CompactStatInput
           label="Sets"
@@ -204,13 +212,6 @@ function ExerciseEditorBlock({
           keyboardType="number-pad"
         />
       </View>
-
-      <FormInput
-        label="Notes (optional)"
-        value={exercise.notesTemplate}
-        onChangeText={(v) => onChange({ ...exercise, notesTemplate: v })}
-        placeholder="Coaching cues for this movement"
-      />
 
       <Pressable onPress={onRemove} style={styles.removeLink}>
         <Text style={{ color: colors.error, fontWeight: "600", fontSize: 14 }}>Remove exercise</Text>

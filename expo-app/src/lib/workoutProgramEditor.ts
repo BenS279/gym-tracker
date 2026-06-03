@@ -98,7 +98,7 @@ export function parseRepRangeText(
 }
 
 export function repRangeLabel(ex: EditorExercise): string {
-  return displayRepRangeText(ex) || "—";
+  return displayRepRangeText(ex);
 }
 
 export function editorDayToSavePayload(day: EditorDay, sortOrder: number) {

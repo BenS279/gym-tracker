@@ -422,13 +422,25 @@ export default function WorkoutSessionScreen() {
                   </View>
                 </View>
 
+                <TextInput
+                  style={[
+                    styles.exerciseNotesInput,
+                    { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
+                  ]}
+                  value={draftNotes[ex.id] ?? ""}
+                  onChangeText={(t) => setDraftNotes((prev) => ({ ...prev, [ex.id]: t }))}
+                  onBlur={() => saveNotes(ex.id)}
+                  placeholder="Notes (optional)"
+                  placeholderTextColor={colors.muted}
+                  multiline
+                />
+
                 <View style={[styles.tableHeader, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.tableHeadCell, styles.colSet, { color: colors.muted }]}>Set</Text>
                   <Text style={[styles.tableHeadCell, styles.colWeight, { color: colors.muted }]}>
                     Weight ({weightLabel(unit)})
                   </Text>
                   <Text style={[styles.tableHeadCell, styles.colReps, { color: colors.muted }]}>Reps</Text>
-                  <Text style={[styles.tableHeadCell, styles.colNotes, { color: colors.muted }]}>Notes</Text>
                   <View style={styles.colDone} />
                 </View>
 
@@ -472,7 +484,7 @@ export default function WorkoutSessionScreen() {
                       keyboardType="decimal-pad"
                       value={draftWeights[set.id] ?? ""}
                       onChangeText={(t) => setDraftWeights((prev) => ({ ...prev, [set.id]: t }))}
-                      placeholder={lastPh.weight ?? "—"}
+                      placeholder={lastPh.weight ?? ""}
                       placeholderTextColor={colors.muted}
                     />
 
@@ -485,26 +497,9 @@ export default function WorkoutSessionScreen() {
                       keyboardType="number-pad"
                       value={draftReps[set.id] ?? ""}
                       onChangeText={(t) => setDraftReps((prev) => ({ ...prev, [set.id]: t }))}
-                      placeholder={lastPh.reps ?? "—"}
+                      placeholder={lastPh.reps ?? ""}
                       placeholderTextColor={colors.muted}
                     />
-
-                    {set.setNumber === 1 ? (
-                      <TextInput
-                        style={[
-                          styles.cellInput,
-                          styles.colNotes,
-                          { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
-                        ]}
-                        value={draftNotes[ex.id] ?? ""}
-                        onChangeText={(t) => setDraftNotes((prev) => ({ ...prev, [ex.id]: t }))}
-                        onBlur={() => saveNotes(ex.id)}
-                        placeholder="—"
-                        placeholderTextColor={colors.muted}
-                      />
-                    ) : (
-                      <View style={styles.colNotes} />
-                    )}
 
                     <Pressable
                       onPress={() => toggleSet(ex, set.id, !set.completed)}
@@ -652,6 +647,15 @@ const styles = StyleSheet.create({
   exerciseIndexText: { fontSize: 14, fontWeight: "800" },
   exerciseHeaderText: { flex: 1, gap: 2 },
   exerciseName: { fontSize: 16, fontWeight: "700" },
+  exerciseNotesInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    minHeight: 40,
+    textAlignVertical: "top",
+  },
   tableHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -669,8 +673,7 @@ const styles = StyleSheet.create({
   },
   colSet: { width: 32 },
   colWeight: { flex: 1, minWidth: 0 },
-  colReps: { width: 52 },
-  colNotes: { flex: 1.1, minWidth: 0 },
+  colReps: { width: 64 },
   colDone: { width: 28, alignItems: "center" },
   setBadge: {
     width: 28,
