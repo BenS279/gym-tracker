@@ -21,7 +21,9 @@
     "db:link-coach-client": "tsx scripts/link-coach-client.ts",
     "admin:build": "npm run build --prefix ../admin-web",
     "admin:build:prod": "npm run build:prod --prefix ../admin-web",
-    "admin:dev": "npm run dev --prefix ../admin-web"
+    "admin:dev": "npm run dev --prefix ../admin-web",
+    "portal:copy": "node scripts/copy-portal-static.mjs",
+    "portal:build": "npm run admin:build:prod && npm run build:prod --prefix ../coach-web && npm run portal:copy"
   },
   "dependencies": {
     "@hono/node-server": "^1.14.1",

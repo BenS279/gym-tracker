@@ -162,12 +162,21 @@ if (!API_PREFIX) {
   root.route("/coach/api", coachApi);
 }
 
-if (mountAdminStatic(root)) {
-  console.log("Admin UI static serving enabled (ADMIN_SERVE_STATIC=true)");
+const adminStatic = mountAdminStatic(root);
+const coachStatic = mountCoachStatic(root);
+if (adminStatic) {
+  console.log("Admin UI static serving enabled at /admin/");
+} else if (process.env.NODE_ENV === "production") {
+  console.warn(
+    "Admin UI not mounted — build portals and run: node scripts/copy-portal-static.mjs"
+  );
 }
-
-if (mountCoachStatic(root)) {
-  console.log("Coach UI static serving enabled (COACH_SERVE_STATIC=true)");
+if (coachStatic) {
+  console.log("Coach UI static serving enabled at /coach/");
+} else if (process.env.NODE_ENV === "production") {
+  console.warn(
+    "Coach UI not mounted — build portals and run: node scripts/copy-portal-static.mjs"
+  );
 }
 
 if (API_PREFIX) {

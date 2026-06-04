@@ -12,6 +12,8 @@ function resolveAdminDistDir(): string | null {
     return envDir;
   }
   const candidates = [
+    path.resolve(__dirname, "../../static/admin"),
+    path.resolve(process.cwd(), "static/admin"),
     path.resolve(__dirname, "../../../admin-web/dist"),
     path.resolve(process.cwd(), "admin-web/dist"),
     path.resolve(process.cwd(), "../admin-web/dist"),

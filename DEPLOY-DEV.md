@@ -143,6 +143,18 @@ After updating the App Spec, redeploy **both** the Web Service and the static si
 
 ---
 
+## Symptom: `/admin` and `/coach` return 404 (plain “Not Found”)
+
+**Cause:** Ingress sends `/admin` and `/coach` to the **Web Service**, but App Platform only deploys the `server/` folder. Builds that run `admin-web` / `coach-web` in `../` leave `dist/` **outside** the runtime image, so the API never mounts the SPAs.
+
+**Fix:** Web Service `build_command` must end with `node scripts/copy-portal-static.mjs` (copies into `server/static/admin` and `server/static/coach`). See `.do/app.dev.yaml`.
+
+**Emergency workaround:** Remove the `/admin` and `/coach` ingress rules so those paths hit the **static site** again (until the server build is fixed).
+
+Check Web Service **Runtime Logs** after deploy: you should see `Admin UI static serving enabled at /admin/`.
+
+---
+
 ## Coach portal on dev (`/coach/`)
 
 The coach UI is a static SPA bundled into the **same** static site as the member app and admin (no separate component).

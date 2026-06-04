@@ -12,6 +12,8 @@ function resolveCoachDistDir(): string | null {
     return envDir;
   }
   const candidates = [
+    path.resolve(__dirname, "../../static/coach"),
+    path.resolve(process.cwd(), "static/coach"),
     path.resolve(__dirname, "../../../coach-web/dist"),
     path.resolve(process.cwd(), "coach-web/dist"),
     path.resolve(process.cwd(), "../coach-web/dist"),
