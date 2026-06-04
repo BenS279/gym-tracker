@@ -9,9 +9,12 @@ ALTER TABLE users
   ADD COLUMN IF NOT EXISTS blocked_reason TEXT,
   ADD COLUMN IF NOT EXISTS last_login_at TIMESTAMPTZ;
 
+UPDATE users SET role = 'user'
+  WHERE role IS NULL OR trim(role) = '' OR role NOT IN ('user', 'admin', 'coach');
+
 ALTER TABLE users DROP CONSTRAINT IF EXISTS chk_users_role;
 ALTER TABLE users ADD CONSTRAINT chk_users_role
-  CHECK (role IN ('user', 'admin'));
+  CHECK (role IN ('user', 'admin', 'coach'));
 
 ALTER TABLE users DROP CONSTRAINT IF EXISTS chk_users_status;
 ALTER TABLE users ADD CONSTRAINT chk_users_status
