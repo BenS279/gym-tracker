@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { searchClientExercises } from "../../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { searchClientExercises, submitClientExercise } from "../../api";
 import type { ExerciseSearchResult } from "../../types/workout";
 
 type Props = {
@@ -36,6 +36,9 @@ export function InlineExerciseField({
   const [query, setQuery] = useState(exerciseName);
   const [results, setResults] = useState<ExerciseSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [hint, setHint] = useState("");
+  const [error, setError] = useState("");
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -46,12 +49,15 @@ export function InlineExerciseField({
     if (!active) {
       setResults([]);
       setLoading(false);
+      setHint("");
+      setError("");
       return;
     }
     const q = query.trim();
     if (q.length < 2) {
       setResults([]);
       setLoading(false);
+      setHint("");
       return;
     }
     const id = ++requestId.current;
@@ -61,9 +67,13 @@ export function InlineExerciseField({
         .then((data) => {
           if (id !== requestId.current) return;
           setResults(data.results);
+          setHint(data.results.length === 0 ? "Not in database — add it with the button below." : "");
         })
         .catch(() => {
-          if (id === requestId.current) setResults([]);
+          if (id === requestId.current) {
+            setResults([]);
+            setHint("Search failed.");
+          }
         })
         .finally(() => {
           if (id === requestId.current) setLoading(false);
@@ -71,6 +81,45 @@ export function InlineExerciseField({
     }, 200);
     return () => window.clearTimeout(timer);
   }, [active, clientId, query]);
+
+  const pick = useCallback(
+    (hit: ExerciseSearchResult) => {
+      onSelect(hit);
+      onClose();
+    },
+    [onClose, onSelect]
+  );
+
+  const addByName = useCallback(async () => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setError("Enter an exercise name.");
+      return;
+    }
+    setAdding(true);
+    setError("");
+    try {
+      const data = await submitClientExercise(clientId, {
+        name: trimmed,
+        muscleGroup: "other",
+      });
+      const exercise = data.exercise;
+      if (exercise) {
+        pick({
+          id: exercise.id,
+          name: exercise.name,
+          muscleGroup: exercise.muscleGroup,
+          equipment: exercise.equipment,
+        });
+      } else {
+        setHint(data.message ?? "Exercise added.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add exercise.");
+    } finally {
+      setAdding(false);
+    }
+  }, [clientId, pick, query]);
 
   if (!active) {
     return (
@@ -83,27 +132,34 @@ export function InlineExerciseField({
     );
   }
 
+  const q = query.trim();
+  const canSearch = q.length >= 2;
+  const canAddByName = q.length >= 1;
+
   return (
     <div className="we-exercise-search-wrap">
       <input
         className="we-input we-exercise-search-input"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search exercise database…"
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setError("");
+        }}
+        placeholder="Exercise name — search or add new"
         autoFocus
       />
       {loading ? <p className="we-muted">Searching…</p> : null}
-      {results.length > 0 ? (
+      {hint && !loading ? <p className="we-muted">{hint}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
+
+      {canSearch && !loading && results.length > 0 ? (
         <ul className="we-search-results">
           {results.slice(0, 8).map((hit) => (
             <li key={hit.id}>
               <button
                 type="button"
                 className="we-search-result-btn"
-                onClick={() => {
-                  onSelect(hit);
-                  onClose();
-                }}
+                onClick={() => pick(hit)}
               >
                 <span className="we-search-result-name">{hit.name}</span>
                 <span className="we-muted">{hit.muscleGroup}</span>
@@ -112,6 +168,20 @@ export function InlineExerciseField({
           ))}
         </ul>
       ) : null}
+
+      {canAddByName ? (
+        <div className="we-add-exercise-actions">
+          <button
+            type="button"
+            className="btn we-btn-primary"
+            disabled={adding}
+            onClick={() => void addByName()}
+          >
+            {adding ? "Adding…" : "Add exercise"}
+          </button>
+        </div>
+      ) : null}
+
       <button type="button" className="we-text-btn" onClick={onClose}>
         Cancel
       </button>

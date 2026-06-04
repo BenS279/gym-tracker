@@ -285,14 +285,14 @@ export default function WorkoutPlanScreen() {
                   {dayDetail.exercises.map((ex, idx) => (
                     <Card key={ex.id ?? idx} style={styles.exerciseCard}>
                       <View style={styles.exerciseHead}>
-                        <Text style={[styles.exerciseName, { color: colors.text }]}>
-                          {ex.exerciseName}
-                        </Text>
                         <View style={[styles.orderBadge, { backgroundColor: colors.buttonBg }]}>
                           <Text style={[styles.orderBadgeText, { color: colors.buttonText }]}>
                             {idx + 1}
                           </Text>
                         </View>
+                        <Text style={[styles.exerciseName, { color: colors.text }]}>
+                          {ex.exerciseName}
+                        </Text>
                       </View>
                       <View style={styles.badges}>
                         <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
@@ -418,13 +418,15 @@ const styles = StyleSheet.create({
   sectionLabel: { marginBottom: 4, fontWeight: "600" },
   exerciseCard: { gap: 8 },
   exerciseHead: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  exerciseName: { flex: 1, fontSize: 16, fontWeight: "700" },
+  exerciseName: { flex: 1, fontSize: 16, fontWeight: "700", minWidth: 0 },
   orderBadge: {
     width: 28,
     height: 28,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
+    marginTop: 2,
   },
   orderBadgeText: { fontSize: 13, fontWeight: "800" },
   badges: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

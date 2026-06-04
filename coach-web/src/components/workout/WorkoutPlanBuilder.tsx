@@ -38,10 +38,13 @@ function DayPreviewList({ day }: { day: EditorDay }) {
     <ul className="program-day-preview-list">
       {day.exercises.map((ex, i) => (
         <li key={`${day.clientKey}-ex-${i}`}>
-          <span className="we-preview-ex-name">{ex.exerciseName}</span>
-          <span className="we-muted">
-            {ex.sets.length}×{ex.repRangeText || repRangeTextFromSets(ex.sets)} · {ex.restSeconds}s
-          </span>
+          <span className="we-preview-ex-order">{i + 1}</span>
+          <div className="we-preview-ex-main">
+            <span className="we-preview-ex-name">{ex.exerciseName}</span>
+            <span className="we-muted">
+              {ex.sets.length}×{ex.repRangeText || repRangeTextFromSets(ex.sets)} · {ex.restSeconds}s
+            </span>
+          </div>
         </li>
       ))}
     </ul>
@@ -158,14 +161,26 @@ export function WorkoutPlanBuilder({
                       {!isEditing ? <DayPreviewList day={day} /> : null}
 
                       {isEditing ? (
-                        <WorkoutDayEditor
-                          clientId={clientId}
-                          day={day}
-                          dayIndex={di}
-                          onChange={(next) => updateDay(day.clientKey, next)}
-                          onRemove={() => removeDay(day.clientKey)}
-                          onDone={() => onEditingDayKeyChange(null)}
-                        />
+                        <>
+                          <WorkoutDayEditor
+                            clientId={clientId}
+                            day={day}
+                            dayIndex={di}
+                            onChange={(next) => updateDay(day.clientKey, next)}
+                            onRemove={() => removeDay(day.clientKey)}
+                            onDone={() => onEditingDayKeyChange(null)}
+                          />
+                          <div className="we-day-save-footer">
+                            <button
+                              type="button"
+                              className="btn we-btn-primary"
+                              disabled={saving}
+                              onClick={onSave}
+                            >
+                              {saving ? "Saving…" : isNew ? "Create plan" : "Save changes"}
+                            </button>
+                          </div>
+                        </>
                       ) : null}
                     </div>
                   );
@@ -198,15 +213,19 @@ export function WorkoutPlanBuilder({
           </div>
         </div>
 
-        <div className="builder-footer">
-          <button type="button" className="btn" disabled={saving} onClick={onSave}>
-            {saving ? "Saving…" : isNew ? "Create plan" : "Save plan"}
-          </button>
-          <button type="button" className="btn btn-ghost" disabled={saving} onClick={onCancel}>
-            Cancel
-          </button>
-          {hint ? <p className="error">{hint}</p> : null}
-        </div>
+        {editingDayKey == null ? (
+          <div className="builder-footer">
+            <button type="button" className="btn" disabled={saving} onClick={onSave}>
+              {saving ? "Saving…" : isNew ? "Create plan" : "Save plan"}
+            </button>
+            <button type="button" className="btn btn-ghost" disabled={saving} onClick={onCancel}>
+              Cancel
+            </button>
+            {hint ? <p className="error">{hint}</p> : null}
+          </div>
+        ) : hint ? (
+          <p className="error builder-footer-hint">{hint}</p>
+        ) : null}
       </div>
     </section>
   );

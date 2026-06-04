@@ -282,7 +282,7 @@ export function WorkoutDayEditor({
         <>
           <SectionTitle style={{ marginTop: 8, marginBottom: 4 }}>Exercises</SectionTitle>
           <MutedText style={{ marginBottom: 8 }}>
-            Search the exercise database or submit a missing movement for approval.
+            Search the database or type a name and tap Add exercise.
           </MutedText>
 
           {day.exercises.length === 0 && !addingExercise ? (
@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     paddingHorizontal: 10,
     fontSize: 15,
-    textAlign: "center",
+    textAlign: "left",
   },
   removeLink: { alignSelf: "flex-start", paddingVertical: 2 },
   addPanel: {

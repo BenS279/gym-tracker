@@ -194,7 +194,7 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
     <div className="workout-editor-app we-day-editor">
       <div className="we-edit-banner">
         <p className="we-edit-banner-text">
-          Editing day {dayIndex + 1}. Changes apply when you save the program.
+          Editing day {dayIndex + 1}. Save changes below when you are done.
         </p>
         <button type="button" className="we-done-btn" onClick={onDone}>
           Done
@@ -237,7 +237,7 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
         <>
           <h4 className="we-section-heading">Exercises</h4>
           <p className="we-muted we-section-hint">
-            Search the exercise database or submit a missing movement for approval.
+            Search the database or type a name and tap Add exercise.
           </p>
 
           {day.exercises.length === 0 && !addingExercise ? (

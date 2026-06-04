@@ -112,12 +112,17 @@ function DayPreviewList({ day }: { day: EditorDay }) {
     <View style={styles.previewList}>
       {day.exercises.slice(0, 5).map((ex, i) => (
         <View key={`${day.clientKey}-preview-${i}`} style={[styles.previewRow, { borderColor: colors.border }]}>
-          <Text style={[styles.previewName, { color: colors.text }]} numberOfLines={1}>
-            {ex.exerciseName || "Unnamed exercise"}
-          </Text>
-          <Text style={[styles.previewStats, { color: colors.muted }]}>
-            {ex.sets.length}×{repRangeLabel(ex)} · {ex.restSeconds}s
-          </Text>
+          <View style={[styles.previewOrder, { backgroundColor: colors.buttonBg }]}>
+            <Text style={[styles.previewOrderText, { color: colors.buttonText }]}>{i + 1}</Text>
+          </View>
+          <View style={styles.previewMain}>
+            <Text style={[styles.previewName, { color: colors.text }]} numberOfLines={1}>
+              {ex.exerciseName || "Unnamed exercise"}
+            </Text>
+            <Text style={[styles.previewStats, { color: colors.muted }]}>
+              {ex.sets.length}×{repRangeLabel(ex)} · {ex.restSeconds}s
+            </Text>
+          </View>
         </View>
       ))}
       {day.exercises.length > 5 ? (
@@ -365,13 +370,21 @@ export default function WorkoutProgramEditorScreen() {
                 {!isEditing ? <DayPreviewList day={day} /> : null}
 
                 {isEditing ? (
-                  <WorkoutDayEditor
-                    day={day}
-                    dayIndex={di}
-                    onChange={(next) => updateDay(day.clientKey, next)}
-                    onRemove={() => removeDay(day.clientKey)}
-                    onDone={() => setEditingDayKey(null)}
-                  />
+                  <>
+                    <WorkoutDayEditor
+                      day={day}
+                      dayIndex={di}
+                      onChange={(next) => updateDay(day.clientKey, next)}
+                      onRemove={() => removeDay(day.clientKey)}
+                      onDone={() => setEditingDayKey(null)}
+                    />
+                    <PrimaryButton
+                      title={saveLabel}
+                      onPress={save}
+                      loading={saving}
+                      style={styles.daySaveBtn}
+                    />
+                  </>
                 ) : null}
               </View>
             );
@@ -395,7 +408,9 @@ export default function WorkoutProgramEditorScreen() {
           />
         </View>
 
-        <PrimaryButton title={saveLabel} onPress={save} loading={saving} style={styles.saveBtn} />
+        {editingDayKey == null ? (
+          <PrimaryButton title={saveLabel} onPress={save} loading={saving} style={styles.saveBtn} />
+        ) : null}
       </Card>
 
       {hint ? <MutedText error>{hint}</MutedText> : null}
@@ -447,6 +462,9 @@ const styles = StyleSheet.create({
   saveBtn: {
     marginTop: 20,
   },
+  daySaveBtn: {
+    marginTop: 12,
+  },
   dayList: { gap: 12 },
   dayCard: {
     borderWidth: 1,
@@ -481,13 +499,23 @@ const styles = StyleSheet.create({
   previewList: { gap: 6 },
   previewRow: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 8,
+    alignItems: "flex-start",
+    gap: 10,
     paddingVertical: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  previewName: { flex: 1, fontSize: 14, fontWeight: "600" },
+  previewOrder: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    marginTop: 1,
+  },
+  previewOrderText: { fontSize: 12, fontWeight: "800" },
+  previewMain: { flex: 1, minWidth: 0, gap: 2 },
+  previewName: { fontSize: 14, fontWeight: "600" },
   previewStats: { fontSize: 12, fontWeight: "500" },
   addDayRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 },
 });

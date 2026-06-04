@@ -10,16 +10,18 @@ import {
   View,
 } from "react-native";
 import {
+  apiExerciseFromResponse,
   formatExerciseMeta,
   hitKey,
   hitToExercise,
   isCatalogExerciseHit,
   searchExercises,
+  submitExerciseForApproval,
   type ExerciseSearchHit,
 } from "../lib/exerciseSearch";
 import type { Exercise } from "../lib/workout";
-import { ManualExerciseSubmitForm } from "./ManualExerciseSubmitForm";
 import { MutedText } from "./MutedText";
+import { PrimaryButton } from "./PrimaryButton";
 import { useColors } from "../theme/ThemeContext";
 
 interface InlineExerciseFieldProps {
@@ -43,8 +45,9 @@ export function InlineExerciseField({
   const [query, setQuery] = useState(exerciseName);
   const [results, setResults] = useState<ExerciseSearchHit[]>([]);
   const [loading, setLoading] = useState(false);
-  const [showManual, setShowManual] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [hint, setHint] = useState("");
+  const [error, setError] = useState("");
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -55,8 +58,8 @@ export function InlineExerciseField({
     if (!active) {
       setResults([]);
       setLoading(false);
-      setShowManual(false);
       setHint("");
+      setError("");
       return;
     }
 
@@ -64,6 +67,7 @@ export function InlineExerciseField({
     if (q.length < 2) {
       setResults([]);
       setLoading(false);
+      setHint("");
       return;
     }
 
@@ -74,7 +78,9 @@ export function InlineExerciseField({
         const data = await searchExercises(q);
         if (id !== requestId.current) return;
         setResults(data.results);
-        setHint(data.results.length === 0 ? "Not in database yet." : "");
+        setHint(
+          data.results.length === 0 ? "Not in database — add it with the button below." : ""
+        );
       } catch {
         if (id === requestId.current) setResults([]);
       } finally {
@@ -93,6 +99,33 @@ export function InlineExerciseField({
     },
     [onClose, onSelect]
   );
+
+  const addByName = useCallback(async () => {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      setError("Enter an exercise name.");
+      return;
+    }
+    setAdding(true);
+    setError("");
+    try {
+      const data = await submitExerciseForApproval({
+        name: trimmed,
+        muscleGroup: "other",
+      });
+      const exercise = apiExerciseFromResponse(data.exercise);
+      if (exercise) {
+        onSelect(exercise);
+        onClose();
+      } else {
+        setHint(data.message ?? "Exercise added.");
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not add exercise.");
+    } finally {
+      setAdding(false);
+    }
+  }, [onClose, onSelect, query]);
 
   if (!active) {
     return (
@@ -122,6 +155,7 @@ export function InlineExerciseField({
 
   const q = query.trim();
   const canSearch = q.length >= 2;
+  const canAddByName = q.length >= 1;
 
   return (
     <View style={styles.editor}>
@@ -129,12 +163,12 @@ export function InlineExerciseField({
         value={query}
         onChangeText={(t) => {
           setQuery(t);
-          setShowManual(false);
+          setError("");
         }}
         autoFocus
-        placeholder="Search exercise database…"
+        placeholder="Exercise name — search or add new"
         placeholderTextColor={colors.muted}
-        autoCapitalize="none"
+        autoCapitalize="words"
         autoCorrect={false}
         style={[
           styles.input,
@@ -148,7 +182,8 @@ export function InlineExerciseField({
       />
       {loading ? <ActivityIndicator size="small" color={colors.accent} style={styles.spinner} /> : null}
       {hint && !loading ? <MutedText>{hint}</MutedText> : null}
-      {results.length > 0 ? (
+      {error ? <MutedText error>{error}</MutedText> : null}
+      {canSearch && !loading && results.length > 0 ? (
         <ScrollView
           style={[styles.results, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
           nestedScrollEnabled
@@ -176,25 +211,11 @@ export function InlineExerciseField({
         </ScrollView>
       ) : null}
 
-      {canSearch && !loading && results.length === 0 && !showManual ? (
-        <Pressable onPress={() => setShowManual(true)}>
-          <Text style={[styles.manualBtn, { color: colors.accent }]}>Add "{q}" manually</Text>
-        </Pressable>
-      ) : null}
-
-      {showManual ? (
-        <ManualExerciseSubmitForm
-          initialName={q}
-          compact
-          onCancel={() => setShowManual(false)}
-          onSubmitted={(msg, exercise) => {
-            setHint(msg);
-            setShowManual(false);
-            if (exercise) {
-              onSelect(exercise);
-              onClose();
-            }
-          }}
+      {canAddByName ? (
+        <PrimaryButton
+          title={adding ? "Adding…" : "Add exercise"}
+          onPress={addByName}
+          loading={adding}
         />
       ) : null}
     </View>
@@ -239,5 +260,4 @@ const styles = StyleSheet.create({
   resultName: { fontSize: 13, fontWeight: "700" },
   resultMeta: { fontSize: 11 },
   pending: { fontSize: 11, fontStyle: "italic" },
-  manualBtn: { fontSize: 12, fontWeight: "700" },
 });

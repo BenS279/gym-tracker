@@ -198,6 +198,26 @@ export function searchClientExercises(
   );
 }
 
+export function submitClientExercise(
+  clientId: string,
+  body: Record<string, unknown>
+): Promise<{
+  message?: string;
+  exercise?: {
+    id: number;
+    name: string;
+    muscleGroup: string;
+    equipment: string | null;
+    defaultNotes: string | null;
+    isBodyweight: boolean;
+  };
+}> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/exercises/submit`, {
+    method: "POST",
+    body,
+  });
+}
+
 export async function duplicateClientWorkoutProgram(
   clientId: string,
   sourceProgramId: number
