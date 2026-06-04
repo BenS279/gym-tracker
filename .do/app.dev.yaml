@@ -6,6 +6,12 @@
 name: gym-app-dev
 region: lon
 
+# REQUIRED: omitting domains when pasting this spec removes custom domains from the app.
+domains:
+  - domain: dev.sleeps.dev
+    type: PRIMARY
+    zone: sleeps.dev
+
 alerts:
   - rule: DEPLOYMENT_FAILED
   - rule: DOMAIN_FAILED
@@ -92,4 +98,4 @@ static_sites:
     envs:
       - key: EXPO_PUBLIC_API_BASE_URL
         scope: BUILD_TIME
-        value: https://gym-app-dev-pwpe4.ondigitalocean.app/api
+        value: https://dev.sleeps.dev/api

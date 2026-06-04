@@ -6,6 +6,21 @@ Dev app URL example: `https://gym-app-dev-pwpe4.ondigitalocean.app`
 
 ---
 
+## Symptom: custom domain gone after pasting App Spec
+
+Replacing the whole spec **without** a `domains:` block removes `dev.sleeps.dev` and leaves only the default `*.ondigitalocean.app` URL.
+
+**Fix (pick one):**
+
+1. **UI (fast):** Apps → **gym-app-dev** → **Settings** → **Domains** → **Add Domain** → `dev.sleeps.dev` → set as **Primary** → confirm DNS (CNAME to the app’s `ondigitalocean.app` hostname, or use **sleeps.dev** zone if DNS is on DigitalOcean).
+2. **Spec (persistent):** Paste the updated `.do/app.dev.yaml` (includes `domains:`) → **Save** → redeploy.
+
+After restoring the domain, set static-site build env **`EXPO_PUBLIC_API_BASE_URL`** to `https://dev.sleeps.dev/api` and redeploy the static component so the member app calls the right API.
+
+If `zone: sleeps.dev` fails (domain not on your DO account), remove the `zone` line from the spec and use a **CNAME** for `dev` → your app’s default hostname instead.
+
+---
+
 ## Symptom: `/api` and `/api/health` return 404, but `/` and `/admin/` work
 
 The **static site** is deployed; the **Web Service (API) is not receiving traffic**.
