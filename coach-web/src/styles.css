@@ -2232,6 +2232,73 @@ textarea {
   background: var(--accent-light);
 }
 
+.nu-manual-link {
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+}
+
+.nu-manual-food {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.nu-manual-food-compact {
+  margin-top: 0.35rem;
+}
+
+.nu-manual-food-title {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.nu-macro-input-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(72px, 1fr));
+  gap: 0.5rem;
+}
+
+.nu-switch-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.nu-switch-row input[type="checkbox"] {
+  margin-top: 0.35rem;
+  flex-shrink: 0;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
+.nu-item-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.nu-manual-food-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 640px) {
+  .nu-macro-input-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 .nu-search-panel {
   margin-top: 0.75rem;
   display: flex;

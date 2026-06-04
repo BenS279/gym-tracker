@@ -3,6 +3,7 @@ import { searchClientIngredients } from "../../api";
 import { searchLocalCatalog } from "../../lib/nutrition/catalogSearch";
 import { enrichCatalogItem } from "../../lib/nutrition/foodSearch";
 import type { IngredientCatalogItem } from "../../lib/nutrition/mealMacros";
+import { ManualFoodSubmitForm } from "./ManualFoodSubmitForm";
 
 type Props = {
   clientId: string;
@@ -77,6 +78,7 @@ export function InlineIngredientSearch({
   const [results, setResults] = useState<IngredientCatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [hint, setHint] = useState("");
+  const [showManual, setShowManual] = useState(false);
   const requestId = useRef(0);
 
   useEffect(() => {
@@ -85,6 +87,7 @@ export function InlineIngredientSearch({
       setResults([]);
       setLoading(false);
       setHint("");
+      setShowManual(false);
       return;
     }
 
@@ -135,18 +138,24 @@ export function InlineIngredientSearch({
     );
   }
 
+  const q = query.trim();
+  const canSearch = q.length >= 2;
+
   return (
     <div className="nu-search-panel nu-search-panel-active">
       <input
         className="we-input"
         type="search"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setShowManual(false);
+        }}
         placeholder="Search food database…"
         autoFocus
       />
       {loading ? <p className="we-muted">Searching…</p> : null}
-      {hint && !loading ? <p className="we-muted">{hint}</p> : null}
+      {hint && !loading && !showManual ? <p className="we-muted">{hint}</p> : null}
       {results.length > 0 ? (
         <ul className="we-search-results">
           {results.slice(0, 12).map((item) => (
@@ -162,9 +171,29 @@ export function InlineIngredientSearch({
           ))}
         </ul>
       ) : null}
-      {!loading && query.trim().length >= 2 && results.length === 0 && !hint ? (
-        <p className="we-muted">No matches.</p>
+
+      {canSearch && !loading && results.length === 0 && !showManual ? (
+        <button type="button" className="we-text-btn nu-manual-link" onClick={() => setShowManual(true)}>
+          Add &ldquo;{q}&rdquo; manually
+        </button>
       ) : null}
+
+      {showManual ? (
+        <ManualFoodSubmitForm
+          clientId={clientId}
+          initialName={q}
+          compact
+          onCancel={() => setShowManual(false)}
+          onSubmitted={(msg, ingredient) => {
+            setHint(msg);
+            setShowManual(false);
+            if (ingredient) {
+              pick(ingredient);
+            }
+          }}
+        />
+      ) : null}
+
       <button type="button" className="we-text-btn" onClick={onClose}>
         Cancel
       </button>

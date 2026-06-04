@@ -294,3 +294,13 @@ export function searchClientIngredients(
     `/clients/${encodeURIComponent(clientId)}/ingredients/search?${params}`
   );
 }
+
+export function submitClientIngredient(
+  clientId: string,
+  body: Record<string, unknown>
+): Promise<{ message?: string; ingredient?: unknown }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/ingredients/submit`, {
+    method: "POST",
+    body,
+  });
+}
