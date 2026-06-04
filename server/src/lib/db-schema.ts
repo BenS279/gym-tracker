@@ -131,6 +131,16 @@ export function schemaMigrationHint(schema: Record<string, boolean>): string | n
   return null;
 }
 
+export function exerciseSchemaMigrationHint(
+  hasApproval: boolean,
+  hasSubmissions: boolean
+): string | null {
+  if (!hasApproval || !hasSubmissions) {
+    return "Run: cd server && npm run db:migrate (013_exercise_catalog_shared.sql)";
+  }
+  return null;
+}
+
 export async function usersHasLastLoginAt(): Promise<boolean> {
   return columnExists("users", "last_login_at");
 }
@@ -141,6 +151,22 @@ export async function loginEventsTableExists(): Promise<boolean> {
 
 export async function coachClientsTableExists(): Promise<boolean> {
   return tableExists("coach_clients");
+}
+
+export async function exerciseCatalogHasApprovalColumns(): Promise<boolean> {
+  const [approval, submittedBy] = await Promise.all([
+    columnExists("exercise_catalog", "approval_status"),
+    columnExists("exercise_catalog", "submitted_by_user_id"),
+  ]);
+  return approval && submittedBy;
+}
+
+export async function exerciseSubmissionsTableExists(): Promise<boolean> {
+  return tableExists("exercise_submissions");
+}
+
+export async function coachingRoadmapTableExists(): Promise<boolean> {
+  return tableExists("coaching_roadmap");
 }
 
 /** Clears cached schema checks (for tests). */

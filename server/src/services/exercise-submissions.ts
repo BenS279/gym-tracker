@@ -1,7 +1,11 @@
 import { getPool, query } from "../db.js";
 import { exerciseFromCatalogRow } from "../lib/catalog-exercise.js";
+import {
+  exerciseCatalogHasApprovalColumns,
+  exerciseSubmissionsTableExists,
+} from "../lib/db-schema.js";
 import { ensureExerciseApprovalColumns } from "../lib/ensure-exercise-approval-schema.js";
-import { sanitizeExercisePayload } from "../lib/exercise-payload.js";
+import { sanitizeExercisePayload, type ExercisePayload } from "../lib/exercise-payload.js";
 
 export interface ExerciseSubmissionRow {
   id: number;
@@ -116,6 +120,58 @@ async function pendingSubmissionExists(name: string, userId: string): Promise<bo
   return Number(res.rows[0]?.c) > 0;
 }
 
+async function submitLegacyCatalogExercise(userId: string, exercise: ExercisePayload) {
+  const res = await query<{ id: number }>(
+    `INSERT INTO exercise_catalog (
+       user_id, name, muscle_group, equipment, default_notes, is_bodyweight
+     ) VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id`,
+    [
+      userId,
+      exercise.name,
+      exercise.muscleGroup,
+      exercise.equipment,
+      exercise.defaultNotes,
+      exercise.isBodyweight,
+    ]
+  );
+  const catalogId = res.rows[0]?.id;
+  if (!catalogId) throw new Error("Could not create exercise for your program.");
+  const savedExercise = await fetchCatalogExercise(catalogId);
+  return {
+    submission: null,
+    exercise: savedExercise,
+    message: "Exercise saved for your program.",
+  };
+}
+
+async function submitCatalogPendingOnly(userId: string, exercise: ExercisePayload) {
+  const res = await query<{ id: number }>(
+    `INSERT INTO exercise_catalog (
+       name, muscle_group, equipment, default_notes, is_bodyweight,
+       approval_status, submitted_by_user_id
+     ) VALUES ($1, $2, $3, $4, $5, 'pending', $6)
+     RETURNING id`,
+    [
+      exercise.name,
+      exercise.muscleGroup,
+      exercise.equipment,
+      exercise.defaultNotes,
+      exercise.isBodyweight,
+      userId,
+    ]
+  );
+  const catalogId = res.rows[0]?.id;
+  if (!catalogId) throw new Error("Could not create exercise for your program.");
+  const savedExercise = await fetchCatalogExercise(catalogId);
+  return {
+    submission: null,
+    exercise: savedExercise,
+    message:
+      "Exercise saved for your program. You can use it now; it will appear for everyone after admin approval.",
+  };
+}
+
 export async function submitExerciseForApproval(
   userId: string,
   body: Record<string, unknown>
@@ -123,8 +179,19 @@ export async function submitExerciseForApproval(
   await ensureExerciseApprovalColumns();
   const exercise = sanitizeExercisePayload(body, false);
 
+  const hasApproval = await exerciseCatalogHasApprovalColumns();
+  if (!hasApproval) {
+    return submitLegacyCatalogExercise(userId, exercise);
+  }
+
   const blockMsg = await catalogBlocksNewSubmission(exercise.name, userId);
   if (blockMsg) throw new Error(blockMsg);
+
+  const hasSubmissions = await exerciseSubmissionsTableExists();
+  if (!hasSubmissions) {
+    return submitCatalogPendingOnly(userId, exercise);
+  }
+
   if (await pendingSubmissionExists(exercise.name, userId)) {
     throw new Error("You already submitted this exercise and it is waiting for approval.");
   }

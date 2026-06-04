@@ -1,6 +1,7 @@
 import { query } from "../db.js";
 import { exerciseFromCatalogRow } from "../lib/catalog-exercise.js";
 import { catalogVisibilityClause } from "../lib/catalog-visibility.js";
+import { exerciseCatalogHasApprovalColumns } from "../lib/db-schema.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import {
   buildCoreTokenOrWhere,
@@ -57,16 +58,26 @@ function rowToHit(row: CatalogRow, score: number): ExerciseSearchHit {
   };
 }
 
-function visibilitySuffix(ctx: ExerciseSearchContext | undefined, paramStart: number): {
-  sql: string;
-  params: string[];
-} {
+async function visibilitySuffix(
+  ctx: ExerciseSearchContext | undefined,
+  paramStart: number,
+  hasApproval: boolean
+): Promise<{ sql: string; params: string[] }> {
   if (!ctx || ctx.isAdmin) return { sql: "", params: [] };
+  if (!hasApproval) {
+    return {
+      sql: ` AND (user_id = $${paramStart} OR user_id IS NULL)`,
+      params: [ctx.userId],
+    };
+  }
   return {
     sql: ` AND ${catalogVisibilityClause("", paramStart)}`,
     params: [ctx.userId],
   };
 }
+
+const CATALOG_SELECT_LEGACY = `id, name, muscle_group, equipment, default_notes, is_bodyweight`;
+const CATALOG_SELECT_APPROVAL = `${CATALOG_SELECT_LEGACY}, approval_status`;
 
 export async function searchExerciseCatalog(
   searchQuery: string,
@@ -81,11 +92,13 @@ export async function searchExerciseCatalog(
 
   const phrase = tokens.join(" ");
   const { whereSql, params } = buildSearchTokenWhere("name", tokens);
-  const vis = visibilitySuffix(ctx, params.length + 1);
+  const hasApproval = await exerciseCatalogHasApprovalColumns();
+  const selectCols = hasApproval ? CATALOG_SELECT_APPROVAL : CATALOG_SELECT_LEGACY;
+  const vis = await visibilitySuffix(ctx, params.length + 1, hasApproval);
   const queryParams = [...params, ...vis.params];
 
   const res = await query<CatalogRow>(
-    `SELECT id, name, muscle_group, equipment, default_notes, is_bodyweight, approval_status
+    `SELECT ${selectCols}
      FROM exercise_catalog
      WHERE ${whereSql}${vis.sql}
      ORDER BY LENGTH(name) ASC
@@ -98,9 +111,9 @@ export async function searchExerciseCatalog(
     const relaxed = buildCoreTokenOrWhere("name", tokens, params.length + 1);
     if (relaxed) {
       const relaxedBase = [...params, ...relaxed.params];
-      const relaxedVis = visibilitySuffix(ctx, relaxedBase.length + 1);
+      const relaxedVis = await visibilitySuffix(ctx, relaxedBase.length + 1, hasApproval);
       const relaxedRes = await query<CatalogRow>(
-        `SELECT id, name, muscle_group, equipment, default_notes, is_bodyweight, approval_status
+        `SELECT ${selectCols}
          FROM exercise_catalog
          WHERE ${relaxed.whereSql}${relaxedVis.sql}
          ORDER BY LENGTH(name) ASC

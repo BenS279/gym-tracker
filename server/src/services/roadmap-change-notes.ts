@@ -1,5 +1,6 @@
 import { query } from "../db.js";
 import { effectiveTodayIso, mondayOnOrBefore } from "../lib/dates.js";
+import { coachingRoadmapTableExists } from "../lib/db-schema.js";
 import {
   planChangesApplyToFromRoadmap,
   resolvePlanChangesWeekStart,
@@ -654,6 +655,7 @@ export async function appendRoadmapChangeNotes(
   devDateHeader?: string
 ): Promise<void> {
   if (lines.length === 0) return;
+  if (!(await coachingRoadmapTableExists())) return;
 
   const today = effectiveTodayIso(devDateHeader);
   const res = await query<{ roadmap_json: unknown }>(

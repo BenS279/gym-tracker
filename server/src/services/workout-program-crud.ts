@@ -1,6 +1,7 @@
 import { getPool, query } from "../db.js";
 import { effectiveTodayIso } from "../lib/dates.js";
 import { exerciseIdsAllowedForUser } from "../lib/exercise-catalog-access.js";
+import { ensureExerciseApprovalColumns } from "../lib/ensure-exercise-approval-schema.js";
 import { jsonError } from "../lib/http.js";
 import { ensurePreferencesRow } from "../lib/workout.js";
 import {
@@ -145,6 +146,8 @@ export async function saveProgram(
   body: Record<string, unknown>,
   isAdmin: boolean
 ): Promise<number> {
+  await ensureExerciseApprovalColumns();
+
   const name = String(body.name ?? "").trim();
   if (!name) jsonError(400, "name is required.");
   const description = body.description != null ? String(body.description).slice(0, 500) : null;
@@ -357,7 +360,11 @@ export async function postProgramForUser(
   const programId = await saveProgram(userId, body, opts.isAdmin);
 
   if (changeLines.length > 0) {
-    await appendRoadmapChangeNotes(userId, changeLines, opts.devDateHeader);
+    try {
+      await appendRoadmapChangeNotes(userId, changeLines, opts.devDateHeader);
+    } catch (err) {
+      console.error("Roadmap change notes skipped:", err);
+    }
   }
 
   const program = await fetchProgramMeta(userId, programId);
