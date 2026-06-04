@@ -149,9 +149,9 @@ After updating the App Spec, redeploy **both** the Web Service and the static si
 
 **Fix:** Web Service `build_command` must end with `node scripts/copy-portal-static.mjs` (copies into `server/static/admin` and `server/static/coach`). See `.do/app.dev.yaml`.
 
-**Emergency workaround:** Remove the `/admin` and `/coach` ingress rules so those paths hit the **static site** again (until the server build is fixed).
+**Fix in `.do/app.dev.yaml`:** `/admin` and `/coach` must **not** be in ingress (they belong on the static site). Only `/api` and `/` should be listed.
 
-Check Web Service **Runtime Logs** after deploy: you should see `Admin UI static serving enabled at /admin/`.
+After redeploying the static site, verify `GET /api/health` → `checks.portals.admin.indexExists` is only needed if you route portals to the API again.
 
 ---
 

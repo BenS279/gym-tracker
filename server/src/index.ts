@@ -1,4 +1,6 @@
 import "dotenv/config";
+import fs from "node:fs";
+import path from "node:path";
 import { serve } from "@hono/node-server";
 import { Hono } from "hono";
 import { appCors } from "./lib/cors.js";
@@ -24,8 +26,8 @@ import { clearDataRoutes } from "./routes/clear-data.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
-import { mountAdminStatic } from "./lib/admin-static.js";
-import { mountCoachStatic } from "./lib/coach-static.js";
+import { adminStaticStatus, mountAdminStatic } from "./lib/admin-static.js";
+import { coachStaticStatus, mountCoachStatic } from "./lib/coach-static.js";
 import { getSchemaHealth, schemaMigrationHint } from "./lib/db-schema.js";
 
 const REQUIRED_TABLES = [
@@ -93,6 +95,25 @@ api.get("/health", async (c) => {
     if (migrateHint) {
       checks.migrate = migrateHint;
     }
+
+    const adminStatic = adminStaticStatus();
+    const coachStatic = coachStaticStatus();
+    checks.portals = {
+      admin: {
+        enabled: adminStatic.enabled,
+        dist: adminStatic.distDir,
+        indexExists: adminStatic.distDir
+          ? fs.existsSync(path.join(adminStatic.distDir, "index.html"))
+          : false,
+      },
+      coach: {
+        enabled: coachStatic.enabled,
+        dist: coachStatic.distDir,
+        indexExists: coachStatic.distDir
+          ? fs.existsSync(path.join(coachStatic.distDir, "index.html"))
+          : false,
+      },
+    };
 
     return c.json({ ok: true, checks });
   } catch (err) {

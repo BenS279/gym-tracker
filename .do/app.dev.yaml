@@ -25,19 +25,8 @@ ingress:
       component:
         name: gym-tracker-server-dev
         preserve_path_prefix: true
-    # Admin/coach SPAs need server SPA fallback (DO static catchall only serves root index.html)
-    - match:
-        path:
-          prefix: /admin
-      component:
-        name: gym-tracker-server-dev
-        preserve_path_prefix: true
-    - match:
-        path:
-          prefix: /coach
-      component:
-        name: gym-tracker-server-dev
-        preserve_path_prefix: true
+    # Admin/coach are served by the static site (dist/admin, dist/coach + spa-fallback-indexes).
+    # Do NOT route /admin or /coach to the Web Service unless server/static is verified in /api/health.
     - match:
         path:
           prefix: /
