@@ -19,7 +19,7 @@ const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
 
 export function ClientDetailPage() {
   const { id } = useParams();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [client, setClient] = useState<CoachClient | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -95,13 +95,23 @@ export function ClientDetailPage() {
             type="button"
             role="tab"
             className={`tab${tab === t ? " active" : ""}`}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              setTab(t);
+              if (t === "Programs") {
+                setSearchParams({ tab: "programs" });
+              } else if (tabParam) {
+                setSearchParams({});
+              }
+            }}
           >
             {t}
           </button>
         ))}
       </div>
 
+      {tab === "Programs" ? (
+        <ClientWorkoutPlanPage clientId={client.id} embedded />
+      ) : (
       <div className="panel">
         <div className="panel-body">
           {tab === "Overview" && (
@@ -133,7 +143,6 @@ export function ClientDetailPage() {
           {tab === "Check-ins" && (
             <p className="muted">Check-in review queue — coming in a later phase.</p>
           )}
-          {tab === "Programs" && <ClientWorkoutPlanPage clientId={client.id} embedded />}
           {tab === "Nutrition" && (
             <p className="muted">Nutrition and roadmap editing — coming soon.</p>
           )}
@@ -150,6 +159,7 @@ export function ClientDetailPage() {
           )}
         </div>
       </div>
+      )}
     </>
   );
 }

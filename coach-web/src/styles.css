@@ -1012,6 +1012,158 @@ textarea {
   margin-top: 1rem;
 }
 
+.workout-program-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.workout-program-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.workout-program-row.is-default {
+  border-width: 2px;
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.workout-program-row.is-editing {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.workout-program-row-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workout-program-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.workout-default-toggle,
+.workout-day-rest-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.85rem 0 0;
+  cursor: pointer;
+}
+
+.program-day-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.program-day-preview-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.program-day-preview-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.program-day-card.is-editing-day {
+  border-color: var(--accent);
+  background: var(--surface-muted);
+}
+
+.inline-exercise-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.65rem;
+  background: var(--surface-muted);
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+
+.inline-exercise-edit {
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.inline-exercise-editor {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.program-exercise-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.program-exercise-order {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-top: 0.25rem;
+}
+
+.workout-day-editor {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.workout-day-editor-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--accent-light);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.workout-day-section-title {
+  margin: 0.5rem 0 0;
+  font-size: 0.9375rem;
+}
+
 .program-editor-days {
   display: flex;
   flex-direction: column;
