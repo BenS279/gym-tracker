@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { authLogin, getToken, setToken } from "./api";
+import { authLogin, authMe, getToken, setToken } from "./api";
 
 export interface CoachUser {
   id: string;
@@ -13,43 +13,57 @@ interface AuthContextValue {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+function toCoachUser(u: {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+}): CoachUser {
+  return {
+    id: u.id,
+    username: u.username,
+    displayName: u.displayName,
+    role: u.role as "coach" | "admin",
+  };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CoachUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const token = getToken();
-    if (!token) {
-      setLoading(false);
+  const refreshUser = useCallback(async () => {
+    if (!getToken()) {
+      setUser(null);
       return;
     }
     try {
-      const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
-      setUser({
-        id: payload.sub,
-        username: payload.username ?? "",
-        displayName: payload.displayName ?? payload.sub,
-        role: "coach",
-      });
+      const data = await authMe();
+      setUser(toCoachUser(data.user));
     } catch {
       setToken(null);
+      setUser(null);
     }
-    setLoading(false);
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        await refreshUser();
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [refreshUser]);
 
   const login = useCallback(async (username: string, password: string) => {
     const data = await authLogin(username, password);
     setToken(data.token);
-    setUser({
-      id: data.user.id,
-      username: data.user.username,
-      displayName: data.user.displayName,
-      role: data.user.role as "coach" | "admin",
-    });
+    setUser(toCoachUser(data.user));
   }, []);
 
   const logout = useCallback(() => {
@@ -58,7 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );

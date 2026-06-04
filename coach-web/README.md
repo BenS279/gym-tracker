@@ -23,9 +23,15 @@ npm run dev
 
 Open http://localhost:3000/coach/
 
-## UI preview auth
+## Auth & clients API
 
-Login accepts any username/password and stores a placeholder session (`James Carter`). Real coach/admin JWT auth will replace this in the API phase.
+- Sign in with a **coach** or **admin** account (`/api/auth/login`).
+- **Clients** page uses `GET/POST /api/coach/clients` (real roster from `coach_clients`).
+
+```powershell
+npm run db:migrate
+npm run db:link-coach-client -- coach ben
+```
 
 ## Production bundle
 

@@ -1,0 +1,311 @@
+import { query } from "../db.js";
+import {
+  coachClientsTableExists,
+  userProfileSelectColumns,
+  usersHasAdminProfileColumns,
+} from "../lib/db-schema.js";
+import { jsonError } from "../lib/http.js";
+import { hashPassword } from "../lib/password.js";
+import {
+  normalizeUsername,
+  slugUserId,
+  validatePassword,
+  type UserRole,
+} from "../lib/user-account.js";
+import { assertCoachCanAccessClient } from "./coaching-access.js";
+
+export type CoachClientLinkStatus = "active" | "paused" | "archived";
+
+export interface CoachClientSummary {
+  id: string;
+  username: string;
+  displayName: string;
+  linkStatus: CoachClientLinkStatus;
+  coachManagesPlans: boolean;
+  assignedAt: string;
+  lastCheckInDate: string | null;
+  lastCheckInLabel: string;
+  adherencePercent: number;
+  activeProgramName: string | null;
+}
+
+function formatLastCheckIn(date: string | null): string {
+  if (!date) return "Never";
+  const d = new Date(`${date}T12:00:00Z`);
+  const today = new Date();
+  today.setUTCHours(12, 0, 0, 0);
+  const diffDays = Math.round((today.getTime() - d.getTime()) / 86400000);
+  if (diffDays <= 0) return "Today";
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays} days ago`;
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+async function adherenceForUser(userId: string): Promise<number> {
+  const res = await query<{ c: string }>(
+    `SELECT COUNT(DISTINCT date)::text AS c
+     FROM daily_log
+     WHERE user_id = $1
+       AND date >= CURRENT_DATE - INTERVAL '6 days'
+       AND submitted_at IS NOT NULL`,
+    [userId]
+  );
+  const days = Number(res.rows[0]?.c) || 0;
+  return Math.min(100, Math.round((days / 7) * 100));
+}
+
+async function activeProgramName(userId: string): Promise<string | null> {
+  const res = await query<{ name: string }>(
+    `SELECT name FROM workout_programs
+     WHERE user_id = $1 AND is_active = TRUE
+     LIMIT 1`,
+    [userId]
+  );
+  return res.rows[0]?.name ?? null;
+}
+
+function mapRow(row: {
+  id: string;
+  username: string;
+  display_name: string;
+  link_status: string;
+  coach_manages_plans: boolean;
+  assigned_at: Date;
+  last_check_in_date: string | null;
+}): CoachClientSummary {
+  const lastDate = row.last_check_in_date
+    ? String(row.last_check_in_date).slice(0, 10)
+    : null;
+  return {
+    id: row.id,
+    username: row.username,
+    displayName: row.display_name,
+    linkStatus: row.link_status as CoachClientLinkStatus,
+    coachManagesPlans: row.coach_manages_plans,
+    assignedAt: row.assigned_at.toISOString(),
+    lastCheckInDate: lastDate,
+    lastCheckInLabel: formatLastCheckIn(lastDate),
+    adherencePercent: 0,
+    activeProgramName: null,
+  };
+}
+
+export async function listCoachClients(
+  coachId: string,
+  isAdmin: boolean,
+  opts: { status?: string; q?: string; attention?: boolean }
+): Promise<CoachClientSummary[]> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+
+  const hasDeleted = await usersHasAdminProfileColumns();
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+
+  if (!isAdmin) {
+    params.push(coachId);
+    conditions.push(`cc.coach_id = $${params.length}`);
+  }
+
+  if (opts.status === "active" || opts.status === "paused" || opts.status === "archived") {
+    params.push(opts.status);
+    conditions.push(`cc.status = $${params.length}`);
+  } else if (!opts.status) {
+    conditions.push(`cc.status = 'active'`);
+  }
+
+  if (opts.q) {
+    params.push(`%${opts.q.toLowerCase()}%`);
+    conditions.push(
+      `(LOWER(u.username) LIKE $${params.length} OR LOWER(u.display_name) LIKE $${params.length})`
+    );
+  }
+
+  if (hasDeleted) {
+    conditions.push("u.deleted_at IS NULL");
+  }
+
+  const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
+
+  const res = await query<{
+    id: string;
+    username: string;
+    display_name: string;
+    link_status: string;
+    coach_manages_plans: boolean;
+    assigned_at: Date;
+    last_check_in_date: string | null;
+  }>(
+    `SELECT u.id, u.username, u.display_name, cc.status AS link_status,
+            cc.coach_manages_plans, cc.assigned_at,
+            (SELECT MAX(dl.date)::text FROM daily_log dl
+             WHERE dl.user_id = u.id AND dl.submitted_at IS NOT NULL) AS last_check_in_date
+     FROM coach_clients cc
+     JOIN users u ON u.id = cc.client_id
+     ${where}
+     ORDER BY u.display_name, u.username`,
+    params
+  );
+
+  const clients = await Promise.all(
+    res.rows.map(async (row) => {
+      const base = mapRow(row);
+      const [adherence, program] = await Promise.all([
+        adherenceForUser(row.id),
+        activeProgramName(row.id),
+      ]);
+      return { ...base, adherencePercent: adherence, activeProgramName: program };
+    })
+  );
+
+  if (opts.attention) {
+    return clients.filter((c) => {
+      if (c.adherencePercent < 70) return true;
+      if (!c.lastCheckInDate) return true;
+      const d = new Date(`${c.lastCheckInDate}T12:00:00Z`);
+      const days = Math.round((Date.now() - d.getTime()) / 86400000);
+      return days >= 2;
+    });
+  }
+
+  return clients;
+}
+
+export async function getCoachClient(
+  coachId: string,
+  clientId: string,
+  isAdmin: boolean
+): Promise<CoachClientSummary> {
+  await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+
+  const hasDeleted = await usersHasAdminProfileColumns();
+  const deletedClause = hasDeleted ? "AND u.deleted_at IS NULL" : "";
+
+  const res = await query<{
+    id: string;
+    username: string;
+    display_name: string;
+    link_status: string;
+    coach_manages_plans: boolean;
+    assigned_at: Date;
+    last_check_in_date: string | null;
+  }>(
+    `SELECT u.id, u.username, u.display_name, cc.status AS link_status,
+            cc.coach_manages_plans, cc.assigned_at,
+            (SELECT MAX(dl.date)::text FROM daily_log dl
+             WHERE dl.user_id = u.id AND dl.submitted_at IS NOT NULL) AS last_check_in_date
+     FROM coach_clients cc
+     JOIN users u ON u.id = cc.client_id
+     WHERE cc.client_id = $1 ${deletedClause}
+     LIMIT 1`,
+    [clientId]
+  );
+
+  const row = res.rows[0];
+  if (!row) {
+    jsonError(404, "Client not found.");
+  }
+
+  const base = mapRow(row);
+  const [adherence, program] = await Promise.all([
+    adherenceForUser(row.id),
+    activeProgramName(row.id),
+  ]);
+  return { ...base, adherencePercent: adherence, activeProgramName: program };
+}
+
+export async function linkOrCreateCoachClient(
+  coachId: string,
+  isAdmin: boolean,
+  body: Record<string, unknown>
+): Promise<CoachClientSummary> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+
+  const username = normalizeUsername(String(body.username ?? ""));
+  const displayNameInput = String(body.displayName ?? "").trim();
+  const password = String(body.password ?? "");
+  const coachManagesPlans = body.coachManagesPlans !== false;
+  const targetCoachId =
+    isAdmin && typeof body.coachId === "string" && body.coachId.trim()
+      ? body.coachId.trim()
+      : coachId;
+
+  if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
+    jsonError(400, "Username must be 2–64 characters (letters, numbers, underscore, hyphen).");
+  }
+
+  const profileCols = await userProfileSelectColumns();
+  const userRes = await query<{ id: string; role: string; display_name: string }>(
+    `SELECT id, display_name, ${profileCols}
+     FROM users WHERE username = $1 LIMIT 1`,
+    [username]
+  );
+
+  let clientId: string;
+
+  if (userRes.rows[0]) {
+    const existing = userRes.rows[0];
+    if ((existing.role as UserRole) === "admin" || (existing.role as UserRole) === "coach") {
+      jsonError(400, "Cannot add an admin or coach account as a client.");
+    }
+    clientId = existing.id;
+
+    const link = await query<{ coach_id: string }>(
+      `SELECT coach_id FROM coach_clients WHERE client_id = $1 LIMIT 1`,
+      [clientId]
+    );
+    if (link.rows[0] && link.rows[0].coach_id !== targetCoachId) {
+      jsonError(409, "This user is already assigned to another coach.");
+    }
+    if (!link.rows[0]) {
+      await query(
+        `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+         VALUES ($1, $2, 'active', $3)`,
+        [targetCoachId, clientId, coachManagesPlans]
+      );
+    } else {
+      await query(
+        `UPDATE coach_clients SET status = 'active', coach_manages_plans = $3
+         WHERE client_id = $1 AND coach_id = $2`,
+        [clientId, targetCoachId, coachManagesPlans]
+      );
+    }
+  } else {
+    if (!password) {
+      jsonError(400, "Password is required when creating a new client account.");
+    }
+    try {
+      validatePassword(password);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
+    }
+
+    clientId = slugUserId(username);
+    const idTaken = await query<{ id: string }>(`SELECT id FROM users WHERE id = $1 LIMIT 1`, [
+      clientId,
+    ]);
+    if (idTaken.rows[0]) {
+      jsonError(409, "That username is already taken.");
+    }
+
+    const displayName = displayNameInput || username;
+    const passwordHash = hashPassword(password);
+
+    await query(
+      `INSERT INTO users (id, username, display_name, password_hash, role, status)
+       VALUES ($1, $2, $3, $4, 'user', 'active')`,
+      [clientId, username, displayName, passwordHash]
+    );
+
+    await query(
+      `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+       VALUES ($1, $2, 'active', $3)`,
+      [targetCoachId, clientId, coachManagesPlans]
+    );
+  }
+
+  return getCoachClient(coachId, clientId, isAdmin);
+}
