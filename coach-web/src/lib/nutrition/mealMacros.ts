@@ -1,4 +1,11 @@
 import { effectiveGrams, isItemMode, normalizeIngredient, type MealRow } from "./ingredientServings";
+import {
+  mealOptionView,
+  resolveActiveOption,
+  type MealAlternative,
+  type MealOptionKey,
+  type MealWithOptions,
+} from "./mealVariants";
 
 export interface IngredientCatalogItem {
   id: number;
@@ -22,14 +29,6 @@ export interface MacroTotals {
   carbs: number;
   fat: number;
 }
-
-import {
-  mealOptionView,
-  resolveActiveOption,
-  type MealAlternative,
-  type MealOptionKey,
-  type MealWithOptions,
-} from "./mealVariants";
 
 export type { MealAlternative, MealOptionKey, MealWithOptions };
 
@@ -115,8 +114,6 @@ export function dailyTotalsFromMeals(
     { calories: 0, protein: 0, carbs: 0, fat: 0 }
   );
 }
-
-export { mealOptionView, resolveActiveOption };
 
 /** Whole-number macros for UI — same rounding for per-meal and daily totals. */
 export function roundMacrosForDisplay(totals: MacroTotals): MacroTotals {

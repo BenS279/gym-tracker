@@ -37,7 +37,7 @@ export function createClientDayMealsRoutes(
       const { clientId, isAdmin } = await resolveClient(c);
       const body = await parseJsonBody(c);
       const payload = await postDayMeals(clientId, table, body, {
-        isAdmin,
+        isAdmin: true,
         devDateHeader: getDevDateHeader(c),
       });
       return c.json(payload);

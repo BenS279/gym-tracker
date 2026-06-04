@@ -16,7 +16,10 @@ import { coachClientsTableExists } from "../../lib/db-schema.js";
 import { createClientDayMealsRoutes } from "./client-day-meals.js";
 import { clientCoachingRoadmapRoutes } from "./client-coaching-roadmap.js";
 import { clientExercisesRoutes } from "./client-exercises.js";
-import { clientIngredientsRoutes } from "./client-ingredients.js";
+import {
+  clientIngredientsRoutes,
+  handleClientIngredientSearch,
+} from "./client-ingredients.js";
 import { clientWorkoutProgramsRoutes } from "./client-workout-programs.js";
 
 export const coachClientsRoutes = new Hono();
@@ -28,6 +31,7 @@ coachClientsRoutes.route("/:clientId/exercises", clientExercisesRoutes);
 coachClientsRoutes.route("/:clientId/training-day-meals", createClientDayMealsRoutes("training_day_meals"));
 coachClientsRoutes.route("/:clientId/rest-day-meals", createClientDayMealsRoutes("rest_day_meals"));
 coachClientsRoutes.route("/:clientId/coaching-roadmap", clientCoachingRoadmapRoutes);
+coachClientsRoutes.get("/:clientId/ingredients/search", handleClientIngredientSearch);
 coachClientsRoutes.route("/:clientId/ingredients", clientIngredientsRoutes);
 
 coachClientsRoutes.get("/", async (c) => {

@@ -20,19 +20,18 @@ import {
   formatCaloriesDisplay,
   formatGramMacroDisplay,
   ingredientById,
-  mealOptionView,
   roundMacrosForDisplay,
   rowMacros,
   slotTotals,
   type IngredientCatalogItem,
   type Meal,
 } from "../../lib/nutrition/mealMacros";
+import { mealOptionView, resolveActiveOption, sanitizeMealForSave } from "../../lib/nutrition/mealVariants";
 import {
   defaultMealsFromCatalog,
   MEAL_PLAN_DAY_LABELS,
   type MealPlanDay,
 } from "../../lib/nutrition/mealPlanDay";
-import { resolveActiveOption, sanitizeMealForSave } from "../../lib/nutrition/mealVariants";
 import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../../lib/nutrition/normalizeMeals";
 import { IngredientSearchField } from "./IngredientSearchField";
 
@@ -73,7 +72,8 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
     setHintError(false);
     try {
       const ingRes = await fetchClientIngredients(clientId);
-      const items = (ingRes.ingredients ?? [])
+      const rawList = Array.isArray(ingRes.ingredients) ? ingRes.ingredients : [];
+      const items = rawList
         .map((row) => apiIngredientToCatalogItem(row))
         .filter((row): row is IngredientCatalogItem => row != null);
       if (items.length === 0) {
@@ -283,6 +283,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                           {isEditing && isReplacing ? (
                             <IngredientSearchField
                               clientId={clientId}
+                              catalog={catalog}
                               onSelect={(item) => {
                                 mergeCatalogItem(item);
                                 mutateActiveRows(mealIndex, (rows) => {
@@ -374,6 +375,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
             {isEditing && addingToMeal === mealIndex ? (
               <IngredientSearchField
                 clientId={clientId}
+                catalog={catalog}
                 onSelect={(item) => {
                   mergeCatalogItem(item);
                   mutateActiveRows(mealIndex, (rows) => [

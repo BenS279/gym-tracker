@@ -23,14 +23,16 @@ function normalizeMealRows(rowsRaw: unknown): MealRow[] {
 export function normalizeMealsFromApi(
   rawMeals: unknown,
   catalog: IngredientCatalogItem[],
-  fallback: (catalog: IngredientCatalogItem[]) => Meal[] = defaultMealsFromCatalog
+  fallback?: (catalog: IngredientCatalogItem[]) => Meal[]
 ): Meal[] {
+  const defaultMeals =
+    typeof fallback === "function" ? fallback : defaultMealsFromCatalog;
   if (
     !Array.isArray(rawMeals) ||
     rawMeals.length < MIN_MEALS ||
     rawMeals.length > MAX_MEALS
   ) {
-    return fallback(catalog);
+    return defaultMeals(catalog);
   }
   return rawMeals.map((meal, idx) => {
     const raw = meal as Record<string, unknown>;
