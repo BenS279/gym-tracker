@@ -1,6 +1,6 @@
+import { DaySummaryHeader } from "./DaySummaryHeader";
 import { WorkoutDayEditor } from "./WorkoutDayEditor";
 import {
-  editorDayToSavePayload,
   newEditorDay,
   repRangeTextFromSets,
   type EditorDay,
@@ -38,9 +38,9 @@ function DayPreviewList({ day }: { day: EditorDay }) {
     <ul className="program-day-preview-list">
       {day.exercises.map((ex, i) => (
         <li key={`${day.clientKey}-ex-${i}`}>
-          <span>{ex.exerciseName}</span>
-          <span className="muted">
-            {ex.sets.length}×{ex.repRangeText || repRangeTextFromSets(ex.sets)} · {ex.restSeconds}s rest
+          <span className="we-preview-ex-name">{ex.exerciseName}</span>
+          <span className="we-muted">
+            {ex.sets.length}×{ex.repRangeText || repRangeTextFromSets(ex.sets)} · {ex.restSeconds}s
           </span>
         </li>
       ))}
@@ -135,37 +135,25 @@ export function WorkoutPlanBuilder({
             {days.length === 0 ? (
               <p className="muted">Add your first workout or rest day below.</p>
             ) : (
-              <div className="program-editor-days">
+              <div className="program-editor-days workout-editor-app">
                 {days.map((day, di) => {
                   const isEditing = editingDayKey === day.clientKey;
                   const isRest = day.dayType === "rest";
                   return (
                     <div
                       key={day.clientKey}
-                      className={`program-day-card builder-day-card${isEditing ? " is-editing-day" : ""}`}
+                      className={`we-day-card builder-day-card${isEditing ? " is-editing-day" : ""}`}
                     >
-                      <div className="builder-day-card-head">
-                        <span className="builder-day-index">{di + 1}</span>
-                        <div className="builder-day-card-title">
-                          <strong>
-                            {day.name.trim() || (isRest ? "Rest day" : `Day ${di + 1}`)}
-                          </strong>
-                          <span className="muted">
-                            {isRest
-                              ? "Recovery"
-                              : `${day.exercises.length} exercise${day.exercises.length === 1 ? "" : "s"}`}
-                          </span>
-                        </div>
-                        {!isEditing ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => onEditingDayKeyChange(day.clientKey)}
-                          >
-                            Edit day
-                          </button>
-                        ) : null}
-                      </div>
+                      <DaySummaryHeader
+                        day={day}
+                        dayIndex={di}
+                        isEditing={isEditing}
+                        onEdit={
+                          isEditing
+                            ? undefined
+                            : () => onEditingDayKeyChange(day.clientKey)
+                        }
+                      />
 
                       {!isEditing ? <DayPreviewList day={day} /> : null}
 

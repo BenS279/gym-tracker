@@ -75,30 +75,36 @@ function ExerciseEditorBlock({
   };
 
   return (
-    <div className="program-exercise-row">
-      <div className="program-exercise-top">
-        <span className="program-exercise-order">{index + 1}</span>
-        <InlineExerciseField
-          clientId={clientId}
-          exerciseName={exercise.exerciseName}
-          active={isReplacing}
-          onActivate={onStartReplace}
-          onSelect={onSelectReplace}
-          onClose={onCancelReplace}
-        />
+    <div className="we-exercise-card">
+      <div className="we-exercise-card-top">
+        <span className="we-exercise-order">{index + 1}</span>
+        <div className="we-exercise-name-field">
+          <InlineExerciseField
+            clientId={clientId}
+            exerciseName={exercise.exerciseName}
+            active={isReplacing}
+            onActivate={onStartReplace}
+            onSelect={onSelectReplace}
+            onClose={onCancelReplace}
+          />
+        </div>
       </div>
-      <div className="field">
-        <label>Notes (optional)</label>
-        <input
-          value={exercise.notesTemplate}
-          onChange={(e) => onChange({ ...exercise, notesTemplate: e.target.value })}
-        />
-      </div>
-      <div className="program-exercise-fields">
-        <div className="field">
-          <label>Sets</label>
+
+      <label className="we-field-label">Notes (optional)</label>
+      <input
+        className="we-input"
+        value={exercise.notesTemplate}
+        onChange={(e) => onChange({ ...exercise, notesTemplate: e.target.value })}
+        placeholder=""
+      />
+
+      <div className="we-stats-row">
+        <div className="we-stat-cell">
+          <span className="we-stat-label">Sets</span>
           <input
+            className="we-input we-stat-input"
             value={setsText}
+            inputMode="numeric"
             onChange={(e) => {
               const raw = e.target.value;
               if (raw !== "" && !/^\d+$/.test(raw)) return;
@@ -116,9 +122,10 @@ function ExerciseEditorBlock({
             }}
           />
         </div>
-        <div className="field">
-          <label>Reps</label>
+        <div className="we-stat-cell">
+          <span className="we-stat-label">Reps</span>
           <input
+            className="we-input we-stat-input"
             value={repsText}
             onChange={(e) => {
               const raw = e.target.value;
@@ -128,10 +135,12 @@ function ExerciseEditorBlock({
             onBlur={() => applyRepRange(repsText)}
           />
         </div>
-        <div className="field">
-          <label>Rest (s)</label>
+        <div className="we-stat-cell">
+          <span className="we-stat-label">Rest (s)</span>
           <input
+            className="we-input we-stat-input"
             value={restText}
+            inputMode="numeric"
             onChange={(e) => {
               const raw = e.target.value;
               if (raw !== "" && !/^\d+$/.test(raw)) return;
@@ -153,7 +162,8 @@ function ExerciseEditorBlock({
           />
         </div>
       </div>
-      <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} onClick={onRemove}>
+
+      <button type="button" className="we-remove-link" onClick={onRemove}>
         Remove exercise
       </button>
     </div>
@@ -178,48 +188,63 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
     setAddingExercise(false);
   };
 
+  const isRest = day.dayType === "rest";
+
   return (
-    <div className="workout-day-editor">
-      <div className="workout-day-editor-banner">
-        <p className="muted" style={{ margin: 0, flex: 1 }}>
+    <div className="workout-editor-app we-day-editor">
+      <div className="we-edit-banner">
+        <p className="we-edit-banner-text">
           Editing day {dayIndex + 1}. Changes apply when you save the program.
         </p>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onDone}>
+        <button type="button" className="we-done-btn" onClick={onDone}>
           Done
         </button>
       </div>
 
-      <div className="field">
-        <label>Day name</label>
-        <input
-          value={day.name}
-          onChange={(e) => onChange({ ...day, name: e.target.value })}
-          placeholder="e.g. Push, Pull, Legs"
-        />
+      <label className="we-field-label" htmlFor={`we-day-name-${day.clientKey}`}>
+        Day name
+      </label>
+      <input
+        id={`we-day-name-${day.clientKey}`}
+        className="we-input"
+        value={day.name}
+        onChange={(e) => onChange({ ...day, name: e.target.value })}
+        placeholder="e.g. Push, Pull, Legs"
+      />
+
+      <div className="we-rest-row">
+        <div className="we-rest-copy">
+          <strong>Rest day</strong>
+          <p className="we-muted">No exercises — recovery only</p>
+        </div>
+        <label className="we-switch">
+          <input
+            type="checkbox"
+            checked={isRest}
+            onChange={(e) =>
+              onChange({
+                ...day,
+                dayType: e.target.checked ? "rest" : "workout",
+                exercises: e.target.checked ? [] : day.exercises,
+              })
+            }
+          />
+          <span className="we-switch-track" />
+        </label>
       </div>
 
-      <label className="workout-day-rest-toggle">
-        <input
-          type="checkbox"
-          checked={day.dayType === "rest"}
-          onChange={(e) =>
-            onChange({
-              ...day,
-              dayType: e.target.checked ? "rest" : "workout",
-              exercises: e.target.checked ? [] : day.exercises,
-            })
-          }
-        />
-        <span>
-          <strong>Rest day</strong>
-          <span className="muted"> — no exercises, recovery only</span>
-        </span>
-      </label>
-
-      {day.dayType === "workout" ? (
+      {!isRest ? (
         <>
-          <h4 className="workout-day-section-title">Exercises</h4>
-          <p className="muted">Search the exercise database to add movements.</p>
+          <h4 className="we-section-heading">Exercises</h4>
+          <p className="we-muted we-section-hint">
+            Search the exercise database or submit a missing movement for approval.
+          </p>
+
+          {day.exercises.length === 0 && !addingExercise ? (
+            <div className="we-empty-exercises">
+              <p className="we-muted">No exercises yet. Add your first movement below.</p>
+            </div>
+          ) : null}
 
           {day.exercises.map((ex, ei) => (
             <ExerciseEditorBlock
@@ -247,10 +272,8 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
           ))}
 
           {addingExercise ? (
-            <div className="program-exercise-search">
-              <p className="muted" style={{ fontWeight: 600 }}>
-                Add exercise
-              </p>
+            <div className="we-add-exercise-panel">
+              <p className="we-add-exercise-label">Add exercise</p>
               <InlineExerciseField
                 clientId={clientId}
                 exerciseName=""
@@ -259,11 +282,14 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
                 onSelect={appendExercise}
                 onClose={() => setAddingExercise(false)}
               />
+              <button type="button" className="we-text-btn" onClick={() => setAddingExercise(false)}>
+                Cancel
+              </button>
             </div>
           ) : (
             <button
               type="button"
-              className="btn btn-secondary"
+              className="we-btn-primary"
               onClick={() => {
                 setReplacingIndex(null);
                 setAddingExercise(true);
@@ -274,10 +300,13 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
           )}
         </>
       ) : (
-        <p className="muted">Rest day — toggle off to add a workout.</p>
+        <div className="we-rest-box">
+          <strong>Rest day</strong>
+          <p className="we-muted">No exercises scheduled. Toggle off to add a workout.</p>
+        </div>
       )}
 
-      <button type="button" className="btn btn-ghost btn-sm" style={{ color: "var(--danger)" }} onClick={onRemove}>
+      <button type="button" className="we-delete-day" onClick={onRemove}>
         Delete this day
       </button>
     </div>

@@ -11,6 +11,20 @@ type Props = {
   onClose: () => void;
 };
 
+function PencilIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M4 20h4l10.5-10.5a2.12 2.12 0 0 0-3-3L5 17v3z"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M13.5 6.5l3 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function InlineExerciseField({
   clientId,
   exerciseName,
@@ -60,42 +74,45 @@ export function InlineExerciseField({
 
   if (!active) {
     return (
-      <button type="button" className="inline-exercise-name" onClick={onActivate}>
-        <span>{exerciseName || "Tap to search exercises"}</span>
-        <span className="inline-exercise-edit">Edit</span>
+      <button type="button" className="we-exercise-name-btn" onClick={onActivate}>
+        <span className="we-exercise-name-text">{exerciseName || "Tap to search exercises"}</span>
+        <span className="we-exercise-name-edit">
+          <PencilIcon />
+        </span>
       </button>
     );
   }
 
   return (
-    <div className="inline-exercise-editor">
+    <div className="we-exercise-search-wrap">
       <input
+        className="we-input we-exercise-search-input"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search exercise database…"
         autoFocus
       />
-      {loading ? <p className="muted">Searching…</p> : null}
+      {loading ? <p className="we-muted">Searching…</p> : null}
       {results.length > 0 ? (
-        <ul className="program-search-results">
+        <ul className="we-search-results">
           {results.slice(0, 8).map((hit) => (
             <li key={hit.id}>
               <button
                 type="button"
-                className="btn btn-ghost btn-sm"
+                className="we-search-result-btn"
                 onClick={() => {
                   onSelect(hit);
                   onClose();
                 }}
               >
-                {hit.name}
-                <span className="muted"> · {hit.muscleGroup}</span>
+                <span className="we-search-result-name">{hit.name}</span>
+                <span className="we-muted">{hit.muscleGroup}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-      <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
+      <button type="button" className="we-text-btn" onClick={onClose}>
         Cancel
       </button>
     </div>
