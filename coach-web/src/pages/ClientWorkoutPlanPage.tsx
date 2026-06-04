@@ -1,7 +1,8 @@
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
-import { ClientWorkoutProgramsPanel } from "../components/workout/ClientWorkoutProgramsPanel";
-import { WorkoutDayEditor } from "../components/workout/WorkoutDayEditor";
+import { ClientDefaultWorkoutSection } from "../components/workout/ClientDefaultWorkoutSection";
+import { ClientProgramsLibrary } from "../components/workout/ClientProgramsLibrary";
+import { WorkoutPlanBuilder } from "../components/workout/WorkoutPlanBuilder";
 import {
   fetchClient,
   loadClientProgramForEditor,
@@ -11,74 +12,30 @@ import {
   editorDayFromDetail,
   editorDayToSavePayload,
   newEditorDay,
-  repRangeTextFromSets,
   type EditorDay,
 } from "../lib/workoutProgramEditor";
 import type { ProgramDayDetail } from "../types/workout";
 
 type Props = {
-  /** Render inside client detail Programs tab (no extra page chrome). */
   embedded?: boolean;
   clientId?: string;
 };
 
-function DaySummaryCard({
-  day,
-  dayIndex,
-  isEditing,
-  onEdit,
-}: {
-  day: EditorDay;
-  dayIndex: number;
-  isEditing: boolean;
-  onEdit: () => void;
-}) {
-  const isRest = day.dayType === "rest";
-  return (
-    <div className="program-day-summary">
-      <div>
-        <div className="muted" style={{ fontSize: "0.7rem", fontWeight: 600, textTransform: "uppercase" }}>
-          Day {dayIndex + 1}
-        </div>
-        <strong>{day.name.trim() || (isRest ? "Rest day" : `Day ${dayIndex + 1}`)}</strong>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginTop: "0.35rem" }}>
-          <span className={`badge${isRest ? "" : " badge-success"}`}>{isRest ? "Rest" : "Workout"}</span>
-          {!isRest ? (
-            <span className="muted" style={{ fontSize: "0.8125rem" }}>
-              {day.exercises.length} exercise{day.exercises.length === 1 ? "" : "s"}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      {!isEditing ? (
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onEdit}>
-          Edit day
-        </button>
-      ) : null}
-    </div>
-  );
-}
-
-function DayPreviewList({ day }: { day: EditorDay }) {
-  if (day.dayType === "rest") {
-    return <p className="muted">Recovery day — no exercises.</p>;
+function parseBuilderMode(searchParams: URLSearchParams): {
+  open: boolean;
+  programId: number;
+  isNew: boolean;
+} {
+  const edit = searchParams.get("edit");
+  const rawId = searchParams.get("programId");
+  if (edit === "new") {
+    return { open: true, programId: 0, isNew: true };
   }
-  if (day.exercises.length === 0) {
-    return <p className="muted">No exercises yet. Tap Edit day to add movements.</p>;
+  const programId = Math.trunc(Number(rawId || 0));
+  if (programId > 0) {
+    return { open: true, programId, isNew: false };
   }
-  return (
-    <ul className="program-day-preview-list">
-      {day.exercises.slice(0, 5).map((ex, i) => (
-        <li key={`${day.clientKey}-preview-${i}`}>
-          <span>{ex.exerciseName || "Unnamed exercise"}</span>
-          <span className="muted">
-            {ex.sets.length}×{ex.repRangeText || repRangeTextFromSets(ex.sets)} · {ex.restSeconds}s
-          </span>
-        </li>
-      ))}
-      {day.exercises.length > 5 ? <li className="muted">+{day.exercises.length - 5} more</li> : null}
-    </ul>
-  );
+  return { open: false, programId: 0, isNew: false };
 }
 
 export function ClientWorkoutPlanPage({ embedded, clientId: clientIdProp }: Props) {
@@ -86,226 +43,180 @@ export function ClientWorkoutPlanPage({ embedded, clientId: clientIdProp }: Prop
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const clientId = clientIdProp ?? routeClientId ?? "";
-  const programId = Math.trunc(Number(searchParams.get("programId") || 0));
+  const builder = parseBuilderMode(searchParams);
 
   const [clientName, setClientName] = useState("");
   const [name, setName] = useState("");
   const [days, setDays] = useState<EditorDay[]>([newEditorDay(0)]);
-  const [isActive, setIsActive] = useState(false);
+  const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
   const [hint, setHint] = useState("");
   const [editingDayKey, setEditingDayKey] = useState<string | null>(null);
-  const [panelKey, setPanelKey] = useState(0);
-  const [loadingProgram, setLoadingProgram] = useState(programId > 0);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [loadingProgram, setLoadingProgram] = useState(false);
+
+  const closeBuilder = useCallback(() => {
+    if (embedded) {
+      setSearchParams({ tab: "programs" });
+    } else {
+      navigate(`/clients/${clientId}?tab=programs`);
+    }
+  }, [clientId, embedded, navigate, setSearchParams]);
+
+  const openBuilder = useCallback(
+    (opts: { programId?: number; isNew?: boolean }) => {
+      if (embedded) {
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("tab", "programs");
+          next.delete("programId");
+          next.delete("edit");
+          if (opts.isNew) {
+            next.set("edit", "new");
+          } else if (opts.programId && opts.programId > 0) {
+            next.set("programId", String(opts.programId));
+          }
+          return next;
+        });
+      } else {
+        const base = `/clients/${clientId}/workout-plan`;
+        if (opts.isNew) {
+          navigate(`${base}?edit=new`);
+        } else if (opts.programId) {
+          navigate(`${base}?programId=${opts.programId}`);
+        } else {
+          navigate(base);
+        }
+      }
+    },
+    [clientId, embedded, navigate, setSearchParams]
+  );
 
   const resetForNewProgram = useCallback(() => {
     setName("");
     setDays([newEditorDay(0)]);
-    setIsActive(false);
+    setIsActive(true);
     setEditingDayKey(null);
     setHint("");
   }, []);
 
-  const load = useCallback(async () => {
-    if (!clientId) return;
+  const loadProgram = useCallback(async () => {
+    if (!clientId || !builder.open) return;
+    if (builder.isNew) {
+      resetForNewProgram();
+      return;
+    }
+    setLoadingProgram(true);
     try {
-      if (programId > 0) {
-        setLoadingProgram(true);
-        const data = await loadClientProgramForEditor(clientId, programId);
-        setName(data.program.name);
-        setIsActive(data.program.isActive);
-        const loadedDays: EditorDay[] = data.days.map((d, i) => editorDayFromDetail(d as ProgramDayDetail, i));
-        if (loadedDays.length) setDays(loadedDays);
-      } else {
-        resetForNewProgram();
-      }
+      const data = await loadClientProgramForEditor(clientId, builder.programId);
+      setName(data.program.name);
+      setIsActive(data.program.isActive);
+      const loaded = data.days.map((d, i) => editorDayFromDetail(d as ProgramDayDetail, i));
+      if (loaded.length) setDays(loaded);
       setHint("");
     } catch (err) {
-      setHint(err instanceof Error ? err.message : "Could not load.");
+      setHint(err instanceof Error ? err.message : "Could not load program.");
     } finally {
       setLoadingProgram(false);
     }
-  }, [clientId, programId, resetForNewProgram]);
+  }, [builder.isNew, builder.open, builder.programId, clientId, resetForNewProgram]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void loadProgram();
+  }, [loadProgram]);
 
   useEffect(() => {
     if (!clientId) return;
     void fetchClient(clientId).then((r) => setClientName(r.client.displayName));
   }, [clientId]);
 
-  const updateDay = (clientKey: string, next: EditorDay) => {
-    setDays((prev) => prev.map((d) => (d.clientKey === clientKey ? next : d)));
-  };
-
-  const removeDay = (clientKey: string) => {
-    setDays((prev) => prev.filter((d) => d.clientKey !== clientKey));
-    setEditingDayKey((key) => (key === clientKey ? null : key));
-  };
+  const bumpRefresh = () => setRefreshKey((k) => k + 1);
 
   const save = async () => {
     if (!clientId) return;
     if (!name.trim()) {
-      setHint("Enter a program name.");
+      setHint("Enter a plan name.");
       return;
     }
     setSaving(true);
     setHint("");
     try {
       const saved = await saveClientWorkoutProgram(clientId, {
-        id: programId > 0 ? programId : undefined,
+        id: builder.isNew ? undefined : builder.programId,
         name: name.trim(),
         isActive,
         days: days.map((d, i) => editorDayToSavePayload(d, i)),
       });
-      setPanelKey((k) => k + 1);
-      if (embedded) {
-        setSearchParams({ programId: String(saved.program.id) });
-      } else {
-        navigate(`/clients/${clientId}?tab=programs`, { replace: true });
-      }
+      bumpRefresh();
+      closeBuilder();
     } catch (err) {
-      setHint(err instanceof Error ? err.message : "Could not save program.");
+      setHint(err instanceof Error ? err.message : "Could not save plan.");
     } finally {
       setSaving(false);
     }
   };
 
-  const isCreating = programId === 0;
-  const saveLabel = isCreating ? "Create program" : "Save changes";
-
   if (!clientId) {
     return <div className="empty-state">Missing client.</div>;
   }
 
-  if (loadingProgram && programId > 0) {
-    return <p className="muted">Loading program…</p>;
-  }
-
   return (
-    <>
+    <div className="programs-page">
       {!embedded ? (
         <div className="page-header">
           <div>
             <p className="muted" style={{ margin: "0 0 0.25rem" }}>
               <Link to={`/clients/${clientId}?tab=programs`}>← {clientName || "Client"}</Link>
             </p>
-            <h1>{isCreating ? "New workout plan" : "Edit workout plan"}</h1>
+            <h1>Workout plans</h1>
           </div>
         </div>
       ) : null}
 
-      <ClientWorkoutProgramsPanel
-        key={panelKey}
+      <ClientDefaultWorkoutSection
         clientId={clientId}
-        embedded={embedded}
-        showIntro
-        activeProgramId={programId > 0 ? programId : undefined}
-        onProgramsChanged={() => setPanelKey((k) => k + 1)}
-        onActiveProgramDeleted={() => {
-          resetForNewProgram();
-          setSearchParams(embedded ? { tab: "programs" } : {});
+        clientName={clientName || "this client"}
+        refreshKey={refreshKey}
+        onEditDefault={(id) => openBuilder({ programId: id })}
+        onCreateFirst={() => openBuilder({ isNew: true })}
+      />
+
+      <ClientProgramsLibrary
+        clientId={clientId}
+        refreshKey={refreshKey}
+        editingProgramId={builder.open && !builder.isNew ? builder.programId : null}
+        onEdit={(id) => openBuilder({ programId: id })}
+        onCreate={() => openBuilder({ isNew: true })}
+        onProgramsChanged={() => {
+          bumpRefresh();
+          if (builder.isNew) resetForNewProgram();
         }}
       />
 
-      <div className="panel">
-        <div className="panel-body">
-          <h3 style={{ margin: "0 0 0.35rem", fontSize: "1rem" }}>
-            {isCreating ? "Build workout plan" : "Workout plan"}
-          </h3>
-          <p className="muted" style={{ margin: "0 0 1rem", lineHeight: 1.5 }}>
-            {isCreating
-              ? "Give the plan a name, add training days, then tap Edit day on each one to add exercises."
-              : "Update the plan name, default setting, or training days. Tap Edit day to change exercises."}
+      {builder.open ? (
+        loadingProgram && !builder.isNew ? (
+          <p className="muted" style={{ marginTop: "1rem" }}>
+            Loading plan…
           </p>
-
-          <div className="field" style={{ maxWidth: 420 }}>
-            <label htmlFor="prog-name">Program name</label>
-            <input
-              id="prog-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Push Pull Legs"
-            />
-          </div>
-
-          <label className="workout-default-toggle">
-            <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
-            <span>
-              <strong>Default plan</strong>
-              <span className="muted"> — opens when they tap Workouts on the home screen</span>
-            </span>
-          </label>
-
-          <hr style={{ border: "none", borderTop: "1px solid var(--border)", margin: "1.25rem 0" }} />
-
-          <h4 style={{ margin: "0 0 0.35rem" }}>Training days</h4>
-          <p className="muted" style={{ margin: "0 0 1rem" }}>
-            Add workout and rest days in order — for example Push, Pull, Legs, then Rest.
-          </p>
-
-          <div className="program-editor-days">
-            {days.map((day, di) => {
-              const isEditing = editingDayKey === day.clientKey;
-              return (
-                <div
-                  key={day.clientKey}
-                  className={`program-day-card${isEditing ? " is-editing-day" : ""}`}
-                >
-                  <DaySummaryCard
-                    day={day}
-                    dayIndex={di}
-                    isEditing={isEditing}
-                    onEdit={() => setEditingDayKey(day.clientKey)}
-                  />
-                  {!isEditing ? <DayPreviewList day={day} /> : null}
-                  {isEditing ? (
-                    <WorkoutDayEditor
-                      clientId={clientId}
-                      day={day}
-                      dayIndex={di}
-                      onChange={(next) => updateDay(day.clientKey, next)}
-                      onRemove={() => removeDay(day.clientKey)}
-                      onDone={() => setEditingDayKey(null)}
-                    />
-                  ) : null}
-                </div>
-              );
-            })}
-          </div>
-
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "1rem" }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setEditingDayKey(null);
-                setDays((prev) => [...prev, newEditorDay(prev.length)]);
-              }}
-            >
-              + Workout day
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => {
-                setEditingDayKey(null);
-                setDays((prev) => [...prev, newEditorDay(prev.length, "rest")]);
-              }}
-            >
-              + Rest day
-            </button>
-          </div>
-
-          <button type="button" className="btn" disabled={saving} style={{ marginTop: "1.25rem" }} onClick={() => void save()}>
-            {saving ? "Saving…" : saveLabel}
-          </button>
-
-          {hint ? <p className="error">{hint}</p> : null}
-        </div>
-      </div>
-    </>
+        ) : (
+          <WorkoutPlanBuilder
+            clientId={clientId}
+            programId={builder.programId}
+            name={name}
+            isActive={isActive}
+            days={days}
+            saving={saving}
+            hint={hint}
+            editingDayKey={editingDayKey}
+            onNameChange={setName}
+            onIsActiveChange={setIsActive}
+            onDaysChange={setDays}
+            onEditingDayKeyChange={setEditingDayKey}
+            onSave={() => void save()}
+            onCancel={closeBuilder}
+          />
+        )
+      ) : null}
+    </div>
   );
 }

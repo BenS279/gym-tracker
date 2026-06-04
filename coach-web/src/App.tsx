@@ -6,13 +6,11 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { ClientDetailPage } from "./pages/ClientDetailPage";
 import { CheckInsPage } from "./pages/CheckInsPage";
-import { ProgramsPage } from "./pages/ProgramsPage";
 import { ClientWorkoutPlanPage } from "./pages/ClientWorkoutPlanPage";
 import {
   RedirectClientWorkoutPlanEdit,
   RedirectClientWorkoutPlanNew,
 } from "./pages/RedirectClientWorkoutPlan";
-import { NutritionPage } from "./pages/NutritionPage";
 import { MessagingPage } from "./pages/MessagingPage";
 import { FormsPage } from "./pages/FormsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -39,8 +37,6 @@ function ProtectedRoutes() {
         <Route path="clients/:id/programs/new" element={<RedirectClientWorkoutPlanNew />} />
         <Route path="clients/:id/programs/:programId/edit" element={<RedirectClientWorkoutPlanEdit />} />
         <Route path="check-ins" element={<CheckInsPage />} />
-        <Route path="programs" element={<ProgramsPage />} />
-        <Route path="nutrition" element={<NutritionPage />} />
         <Route path="messaging" element={<MessagingPage />} />
         <Route path="forms" element={<FormsPage />} />
         <Route path="settings" element={<SettingsPage />} />

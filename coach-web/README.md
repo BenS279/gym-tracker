@@ -48,6 +48,6 @@ Copies `coach-web/dist` → `expo-app/public/coach/`. Included automatically in 
 
 ## Must-have sections (UI)
 
-- Dashboard, Clients, Check-ins, Programs, Nutrition, Messaging, Forms, Settings
+- Dashboard, Clients (workout & nutrition per client), Check-ins, Messaging, Forms, Settings
 
 Check-ins, messaging, nutrition editing, and program templates are still mock/placeholder UI.
