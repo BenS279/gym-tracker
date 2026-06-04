@@ -198,7 +198,7 @@ Deploy **`expo-app/dist/`** to the member static site component (`routes: /`). A
 
 
 
-`expo-app/public/_redirects` includes `/admin/* → /admin/index.html` for client-side admin routes.
+`expo-app/public/_redirects` includes `/admin/* → /admin/index.html` for Netlify-style hosts. **DigitalOcean** only supports a single root catchall, so production also uses `scripts/spa-fallback-indexes.mjs` at export time and routes `/admin` + `/coach` to the API (see `.do/app.yaml` server routes).
 
 
 

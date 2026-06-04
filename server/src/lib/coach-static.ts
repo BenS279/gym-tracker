@@ -25,12 +25,15 @@ function resolveCoachDistDir(): string | null {
 }
 
 function coachServeStaticEnabled(): boolean {
-  return process.env.COACH_SERVE_STATIC === "true";
+  const flag = process.env.COACH_SERVE_STATIC?.trim().toLowerCase();
+  if (flag === "false") return false;
+  if (flag === "true") return true;
+  return process.env.NODE_ENV === "production" && resolveCoachDistDir() !== null;
 }
 
 /**
  * Serve coach SPA at /coach/ (register on root before the main API at /).
- * Disabled in production — set COACH_SERVE_STATIC=true for local dev only.
+ * Local dev: set COACH_SERVE_STATIC=true. Production serves automatically when dist exists.
  */
 export function mountCoachStatic(root: Hono): boolean {
   if (!coachServeStaticEnabled()) {

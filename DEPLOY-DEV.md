@@ -115,6 +115,19 @@ Merging `main` → `dev` updates `app.yaml` on the dev branch; that is fine **if
 
 ---
 
+## Symptom: refresh on `/admin/food` or `/coach/clients` shows “Unmatched Route”
+
+**Cause:** DigitalOcean’s static site `catchall_document` only applies to the **root** `index.html`. Deep paths like `/admin/food` do not find `admin/food/index.html` (until the export script adds them) and fall back to the **member** Expo app, which has no matching route.
+
+**Fix (use both):**
+
+1. **Static export** — `export:web:prod` runs `scripts/spa-fallback-indexes.mjs` so known routes get `dist/admin/<route>/index.html` (and the same under `coach/`).
+2. **Ingress + API** — route `/admin` and `/coach` to the **Web Service** (see `.do/app.dev.yaml`). The API serves those SPAs with proper SPA fallback and handles dynamic URLs (e.g. `/admin/users/123`, `/coach/clients/5`).
+
+After updating the App Spec, redeploy **both** the Web Service and the static site.
+
+---
+
 ## Coach portal on dev (`/coach/`)
 
 The coach UI is a static SPA bundled into the **same** static site as the member app and admin (no separate component).

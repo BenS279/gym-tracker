@@ -19,6 +19,19 @@ ingress:
       component:
         name: gym-tracker-server-dev
         preserve_path_prefix: true
+    # Admin/coach SPAs need server SPA fallback (DO static catchall only serves root index.html)
+    - match:
+        path:
+          prefix: /admin
+      component:
+        name: gym-tracker-server-dev
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /coach
+      component:
+        name: gym-tracker-server-dev
+        preserve_path_prefix: true
     - match:
         path:
           prefix: /
@@ -40,7 +53,7 @@ services:
       branch: dev
       deploy_on_push: true
     source_dir: server
-    build_command: npm ci
+    build_command: npm ci && cd ../admin-web && npm ci && npm run build:prod && cd ../coach-web && npm ci && npm run build:prod
     run_command: npm start
     http_port: 3000
     instance_count: 1

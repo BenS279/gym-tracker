@@ -78,4 +78,6 @@ if (!coachHtml.includes("Gym Tracker Coach")) {
 }
 console.log(`Coach bundle OK — coach ${fs.statSync(coachIndex).size}B`);
 
+execSync("node scripts/spa-fallback-indexes.mjs", { cwd: expoApp, stdio: "inherit" });
+
 console.log("Production export ready at expo-app/dist/");

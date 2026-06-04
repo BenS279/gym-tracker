@@ -18,7 +18,7 @@ services:
       branch: main
       deploy_on_push: true
     source_dir: /server
-    build_command: npm ci
+    build_command: npm ci && cd ../admin-web && npm ci && npm run build:prod && cd ../coach-web && npm ci && npm run build:prod
     run_command: npm start
     http_port: 3000
     instance_count: 1
@@ -38,6 +38,10 @@ services:
         value: /api
     routes:
       - path: /api
+        preserve_path_prefix: true
+      - path: /admin
+        preserve_path_prefix: true
+      - path: /coach
         preserve_path_prefix: true
     health_check:
       http_path: /api/health

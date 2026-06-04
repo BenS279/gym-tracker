@@ -25,12 +25,15 @@ function resolveAdminDistDir(): string | null {
 }
 
 function adminServeStaticEnabled(): boolean {
-  return process.env.ADMIN_SERVE_STATIC === "true";
+  const flag = process.env.ADMIN_SERVE_STATIC?.trim().toLowerCase();
+  if (flag === "false") return false;
+  if (flag === "true") return true;
+  return process.env.NODE_ENV === "production" && resolveAdminDistDir() !== null;
 }
 
 /**
  * Serve admin SPA at /admin/ (register on root before the main API at /).
- * Disabled in production — set ADMIN_SERVE_STATIC=true for local dev only.
+ * Local dev: set ADMIN_SERVE_STATIC=true. Production serves automatically when dist exists.
  */
 export function mountAdminStatic(root: Hono): boolean {
   if (!adminServeStaticEnabled()) {
