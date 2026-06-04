@@ -1,8 +1,8 @@
 import type { AuthUser } from "./authTypes";
 
+/** View/follow plans when coached; structural edits are coach-portal only. */
 export function canEditPlans(user: AuthUser | null | undefined): boolean {
-  if (!user?.coaching?.isCoached) return true;
-  return !user.coaching.coachManagesPlans;
+  return !user?.coaching?.isCoached;
 }
 
 /** Create/edit workout programs — coach portal only when client has a coach. */

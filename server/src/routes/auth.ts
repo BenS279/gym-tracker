@@ -3,7 +3,7 @@ import { dbErrorMessage, routeErrorMessage } from "../config.js";
 import { query } from "../db.js";
 import { createAuthToken } from "../lib/jwt.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import {
   normalizeUsername,
   slugUserId,
@@ -109,9 +109,7 @@ authRoutes.post("/login", async (c) => {
       mustResetPassword: user.must_reset_password,
     });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: routeErrorMessage(err) }, 500);
   }
 });
@@ -162,9 +160,7 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
 
     return c.json({ ok: true });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -217,9 +213,7 @@ authRoutes.post("/users", authMiddleware, async (c) => {
       201
     );
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

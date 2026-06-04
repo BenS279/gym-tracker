@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { query, getPool } from "../db.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import {
   displayToKg,
   getWeightUnit,
@@ -378,7 +378,7 @@ workoutSessionsRoutes.post("/", async (c) => {
     const payload = await startSession(userId, programDayId);
     return c.json(payload, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

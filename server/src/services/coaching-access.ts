@@ -48,17 +48,20 @@ export async function fetchMemberCoachingStatus(
   };
 }
 
+/** Members without a coach may edit plans; coached members use the coach portal. */
 export function memberCanEditPlans(status: MemberCoachingStatus): boolean {
-  if (!status.isCoached) return true;
-  return !status.coachManagesPlans;
+  return !status.isCoached;
 }
 
 export async function assertMemberCanEditPlans(userId: string): Promise<void> {
   const status = await fetchMemberCoachingStatus(userId);
   if (!memberCanEditPlans(status)) {
+    const coach = status.coachDisplayName?.trim();
     jsonError(
       403,
-      "Your coach manages your workout and nutrition plans. Ask your coach to make changes."
+      coach
+        ? `${coach} builds your workout and nutrition plans in the coach portal. Ask your coach to make changes.`
+        : "Your coach builds your workout and nutrition plans in the coach portal. Ask your coach to make changes."
     );
   }
 }

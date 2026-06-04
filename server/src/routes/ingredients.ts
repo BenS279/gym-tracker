@@ -6,7 +6,7 @@ import { getAuthRole, getAuthUserId, requireAdminRoleMiddleware } from "../middl
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { sanitizeFoodPayload } from "../lib/food-payload.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { importFoodToCatalog } from "../services/catalog-import.js";
 import {
   isUniqueViolation as submissionUniqueViolation,
@@ -98,9 +98,7 @@ ingredientsRoutes.post("/submit", async (c) => {
     const result = await submitIngredientForApproval(getAuthUserId(c), body);
     return c.json(result, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (submissionUniqueViolation(err)) {
       return c.json({ error: "A submission with this name already exists." }, 409);
     }
@@ -174,9 +172,7 @@ ingredientsRoutes.post("/", async (c) => {
     const ingredient = id != null ? await fetchIngredientById(id) : null;
     return c.json({ ingredient }, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That food name already exists in the database." }, 409);
     }
@@ -216,9 +212,7 @@ ingredientsRoutes.put("/", async (c) => {
     const ingredient = await fetchIngredientById(food.id);
     return c.json({ ingredient });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That food name already exists in the database." }, 409);
     }

@@ -5,7 +5,7 @@ import { exerciseFromCatalogRow } from "../lib/catalog-exercise.js";
 import { sanitizeExercisePayload, MUSCLE_GROUPS } from "../lib/exercise-payload.js";
 import { getAuthRole, getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
 import { query } from "../db.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { exerciseUsedInAnyProgram } from "../lib/exercise-catalog-access.js";
 import { searchExerciseCatalog } from "../services/exercise-catalog-search.js";
 import {
@@ -76,9 +76,7 @@ exercisesRoutes.post("/submit", async (c) => {
     const result = await submitExerciseForApproval(getAuthUserId(c), body);
     return c.json(result, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (submissionUniqueViolation(err)) {
       return c.json({ error: "A submission with this name already exists." }, 409);
     }
@@ -151,9 +149,7 @@ exercisesRoutes.post("/", async (c) => {
     const saved = id != null ? await fetchExerciseById(id) : null;
     return c.json({ exercise: saved }, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That exercise name already exists in the database." }, 409);
     }
@@ -193,9 +189,7 @@ exercisesRoutes.put("/", async (c) => {
     const saved = await fetchExerciseById(exercise.id!);
     return c.json({ exercise: saved });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That exercise name already exists in the database." }, 409);
     }

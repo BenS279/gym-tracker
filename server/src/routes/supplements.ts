@@ -3,7 +3,7 @@ import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { effectiveTodayIso } from "../lib/dates.js";
-import { getDevDateHeader, jsonError, parseJsonBody } from "../lib/http.js";
+import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { upsertUserJson } from "../lib/upsert.js";
 import {
   appendRoadmapChangeNotes,
@@ -78,9 +78,7 @@ supplementsRoutes.post("/", async (c) => {
     await upsertUserJson("supplements", userId, supplements);
     return c.json({ supplements });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

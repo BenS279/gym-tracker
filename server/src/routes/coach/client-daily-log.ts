@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import { query } from "../../db.js";
+import { rethrowHttpException } from "../../lib/http.js";
 import { assertCoachCanAccessClient } from "../../services/coaching-access.js";
 
 interface DailyLogRow {
@@ -56,7 +57,7 @@ clientDailyLogRoutes.get("/", async (c) => {
     );
     return c.json({ entries: res.rows.map(normalizeRow) });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

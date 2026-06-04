@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { dbErrorMessage } from "../../config.js";
-import { parseJsonBody } from "../../lib/http.js";
+import { parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import { assertCoachCanAccessClient } from "../../services/coaching-access.js";
 import { searchExerciseCatalog } from "../../services/exercise-catalog-search.js";
@@ -26,7 +26,7 @@ export async function handleClientExerciseSubmit(c: Context) {
     const result = await submitExerciseForApproval(clientId, body);
     return c.json(result, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     if (submissionUniqueViolation(err)) {
       return c.json({ error: "A submission with this name already exists." }, 409);
     }
@@ -62,7 +62,7 @@ clientExercisesRoutes.get("/search", async (c) => {
     });
     return c.json({ results, stage: results.length ? ("catalog" as const) : ("none" as const) });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

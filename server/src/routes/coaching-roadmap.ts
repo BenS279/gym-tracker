@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
-import { parseJsonBody } from "../lib/http.js";
+import { parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import {
   getRoadmapForUser,
   saveRoadmapForUser,
@@ -27,7 +27,7 @@ coachingRoadmapRoutes.post("/", async (c) => {
     const payload = await saveRoadmapForUser(userId, body);
     return c.json(payload);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

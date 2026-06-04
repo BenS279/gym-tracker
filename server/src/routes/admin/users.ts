@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
-import { jsonError, parseJsonBody } from "../../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import {
   isUserRole,
   normalizeUsername,
@@ -137,9 +137,7 @@ adminUsersRoutes.patch("/:id/password", async (c) => {
 
     return c.json({ ok: true, mustResetPassword: forceResetOnLogin });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -184,9 +182,7 @@ adminUsersRoutes.patch("/:id/role", async (c) => {
 
     return c.json({ ok: true, role });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -216,9 +212,7 @@ adminUsersRoutes.patch("/:id/must-reset-password", async (c) => {
 
     return c.json({ ok: true, mustResetPassword });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -305,9 +299,7 @@ adminUsersRoutes.post("/", async (c) => {
 
     return c.json({ user: { id, username, displayName, role: "user", status: "active" } }, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -358,9 +350,7 @@ adminUsersRoutes.patch("/:id/status", async (c) => {
 
     return c.json({ ok: true, status });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -440,9 +430,7 @@ adminUsersRoutes.delete("/:id", async (c) => {
     });
     return c.json({ ok: true, hard: false });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

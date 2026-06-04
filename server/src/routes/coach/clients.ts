@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
-import { jsonError, parseJsonBody } from "../../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { coachPortalAuthMiddleware, getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import {
   assertCoachCanAccessClient,
@@ -50,7 +50,7 @@ coachClientsRoutes.get("/", async (c) => {
     const clients = await listCoachClients(coachId, isAdmin, { status, q, attention });
     return c.json({ clients });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -63,7 +63,7 @@ coachClientsRoutes.post("/", async (c) => {
     const client = await linkOrCreateCoachClient(coachId, isAdmin, body);
     return c.json({ client }, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -76,7 +76,7 @@ coachClientsRoutes.get("/:clientId", async (c) => {
     const client = await getCoachClient(coachId, clientId, isAdmin);
     return c.json({ client });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -95,7 +95,7 @@ coachClientsRoutes.get("/:clientId/plan-control", async (c) => {
       isCoached: coaching.isCoached,
     });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -158,7 +158,7 @@ coachClientsRoutes.patch("/:clientId/plan-control", async (c) => {
       isCoached: coaching.isCoached,
     });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

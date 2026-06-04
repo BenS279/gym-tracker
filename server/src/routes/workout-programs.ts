@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthRole, getAuthUserId } from "../middleware/auth.js";
-import { getDevDateHeader, jsonError, parseJsonBody } from "../lib/http.js";
+import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { requireMemberPlanEdit } from "../lib/member-plan-edit.js";
 import {
   deleteProgram,
@@ -22,7 +22,7 @@ workoutProgramsRoutes.get("/", async (c) => {
     });
     return c.json(payload);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -38,7 +38,7 @@ workoutProgramsRoutes.post("/", async (c) => {
     });
     return c.json(payload);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -51,7 +51,7 @@ workoutProgramsRoutes.delete("/", async (c) => {
     await deleteProgram(userId, id);
     return c.json({ ok: true, id });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

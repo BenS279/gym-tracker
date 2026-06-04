@@ -7,7 +7,7 @@ import {
   userAuthStateAllowsLogin,
 } from "../../lib/user-auth-state.js";
 import { createAuthToken } from "../../lib/jwt.js";
-import { jsonError, parseJsonBody } from "../../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { verifyPassword } from "../../lib/password.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
@@ -83,9 +83,7 @@ adminRoutes.post("/login", async (c) => {
       },
     });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: routeErrorMessage(err) }, 500);
   }
 });

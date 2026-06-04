@@ -3,7 +3,7 @@ import { dbErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
 import { ingredientFromCatalogRow } from "../../lib/catalog-ingredient.js";
 import { ingredientUsedInAnyMealPlan } from "../../lib/ingredient-usage.js";
-import { jsonError, parseJsonBody } from "../../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { sanitizeFoodPayload } from "../../lib/food-payload.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
@@ -104,9 +104,7 @@ adminIngredientsRoutes.post("/", async (c) => {
     }
     return c.json({ ingredient }, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That food name already exists in the database." }, 409);
     }
@@ -152,9 +150,7 @@ adminIngredientsRoutes.put("/:id", async (c) => {
     });
     return c.json({ ingredient });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (isUniqueViolation(err)) {
       return c.json({ error: "That food name already exists in the database." }, 409);
     }

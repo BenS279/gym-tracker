@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { dbErrorMessage } from "../../config.js";
-import { getDevDateHeader, jsonError, parseJsonBody } from "../../lib/http.js";
+import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import { assertCoachCanAccessClient } from "../../services/coaching-access.js";
 import {
@@ -26,7 +26,7 @@ clientCoachingRoadmapRoutes.get("/", async (c) => {
     const payload = await getRoadmapForUser(clientId);
     return c.json(payload);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
@@ -39,7 +39,7 @@ clientCoachingRoadmapRoutes.post("/", async (c) => {
     const payload = await saveRoadmapForUser(clientId, body);
     return c.json(payload);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

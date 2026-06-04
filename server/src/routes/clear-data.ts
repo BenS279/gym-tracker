@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import {
   clearUserData,
   clearUserDataPreview,
@@ -42,9 +42,7 @@ clearDataRoutes.post("/", async (c) => {
     const result = await clearUserData(userId, options);
     return c.json(result);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     if (err instanceof Error && err.message.includes("Select at least one")) {
       return c.json({ error: err.message }, 400);
     }

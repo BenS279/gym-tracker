@@ -3,7 +3,7 @@ import type { Context } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { catalogVisibilityClause } from "../../lib/catalog-visibility.js";
 import { ingredientFromCatalogRow } from "../../lib/catalog-ingredient.js";
-import { parseJsonBody } from "../../lib/http.js";
+import { parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import { query } from "../../db.js";
 import { assertCoachCanAccessClient } from "../../services/coaching-access.js";
@@ -53,7 +53,7 @@ export async function handleClientIngredientSubmit(c: Context) {
     const result = await submitIngredientForApproval(clientId, body);
     return c.json(result, 201);
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     if (submissionUniqueViolation(err)) {
       return c.json({ error: "A submission with this name already exists." }, 409);
     }
@@ -88,7 +88,7 @@ export async function handleClientIngredientSearch(c: Context) {
       })
     );
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 }
@@ -108,7 +108,7 @@ clientIngredientsRoutes.get("/", async (c) => {
     const ingredients = await fetchIngredientsForUser(clientId);
     return c.json({ ingredients });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") throw err;
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

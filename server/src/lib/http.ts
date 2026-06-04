@@ -30,6 +30,13 @@ export function jsonError(
   });
 }
 
+/** Hono HTTPException uses name "Error" — do not compare err.name to "HTTPException". */
+export function rethrowHttpException(err: unknown): void {
+  if (err instanceof HTTPException) {
+    throw err;
+  }
+}
+
 export function getDevDateHeader(c: Context): string | undefined {
   return c.req.header("X-Dev-Date");
 }

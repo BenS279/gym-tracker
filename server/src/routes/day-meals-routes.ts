@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthRole, getAuthUserId } from "../middleware/auth.js";
-import { getDevDateHeader, parseJsonBody } from "../lib/http.js";
+import { getDevDateHeader, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { getDayMeals, postDayMeals } from "../services/day-meals-crud.js";
 import { syncRestMealsToCoachingRoadmap, syncTrainingMealsToCoachingRoadmap } from "../services/roadmap-sync.js";
 import { requireMemberPlanEdit } from "../lib/member-plan-edit.js";
@@ -34,7 +34,7 @@ export function createDayMealsRoutes(config: {
       });
       return c.json(payload);
     } catch (err) {
-      if (err instanceof Error && err.name === "HTTPException") throw err;
+      rethrowHttpException(err);
       return c.json({ error: dbErrorMessage(err) }, 500);
     }
   });

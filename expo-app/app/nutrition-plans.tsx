@@ -254,20 +254,25 @@ export default function NutritionPlansScreen() {
           method: "POST",
           body: { meals: payload },
         });
-        const sync = await syncRoadmap(payload, catalog);
         setMeals(nextMeals);
         try {
           setTemplates(await loadTemplates());
         } catch {
           /* templates refresh is best-effort */
         }
+        let roadmapNote = "";
+        try {
+          const sync = await syncRoadmap(payload, catalog);
+          if (sync.ok && sync.weekStart) {
+            roadmapNote = ` Roadmap week from ${formatPlanChangesWeekUk(sync.weekStart)}.`;
+          } else if (sync.ok) {
+            roadmapNote = " Coaching roadmap updated.";
+          }
+        } catch (syncErr) {
+          console.warn("Client roadmap sync after meal save failed:", syncErr);
+          roadmapNote = " (Roadmap sync skipped — meals are saved.)";
+        }
         if (successMessage) {
-          const roadmapNote =
-            sync.ok && sync.weekStart
-              ? ` Roadmap week from ${formatPlanChangesWeekUk(sync.weekStart)}.`
-              : sync.ok
-                ? " Coaching roadmap updated."
-                : "";
           setHint(`${successMessage}${roadmapNote}`);
           setHintError(false);
         }

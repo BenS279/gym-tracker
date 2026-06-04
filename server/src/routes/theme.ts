@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { query } from "../db.js";
-import { jsonError, parseJsonBody } from "../lib/http.js";
+import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { upsertUserJson } from "../lib/upsert.js";
 
 function defaultTheme() {
@@ -62,9 +62,7 @@ themeRoutes.post("/", async (c) => {
     await upsertUserJson("app_theme", userId, theme);
     return c.json({ theme });
   } catch (err) {
-    if (err instanceof Error && err.name === "HTTPException") {
-      throw err;
-    }
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
