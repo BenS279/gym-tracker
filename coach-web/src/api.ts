@@ -1,5 +1,5 @@
 import type { CoachClient } from "./types/coach";
-import type { Roadmap } from "./lib/nutrition/coachingRoadmap";
+import type { Roadmap } from "./lib/roadmap/coachingRoadmap";
 import type { MealPlanDay } from "./lib/nutrition/mealPlanDay";
 import type {
   ExerciseSearchResult,
@@ -293,6 +293,20 @@ export function searchClientIngredients(
   return apiFetch(
     `/clients/${encodeURIComponent(clientId)}/ingredients/search?${params}`
   );
+}
+
+export function fetchClientDailyLog(
+  clientId: string
+): Promise<{ entries: Array<Record<string, unknown>> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/daily-log`);
+}
+
+export function fetchClientCardioTargets(
+  clientId: string
+): Promise<{
+  targets: { stepsTarget: number; cardioCalories: number; cardioSessions: number };
+}> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`);
 }
 
 export function submitClientIngredient(

@@ -1,16 +1,13 @@
 import { useState } from "react";
 import type { MealPlanDay } from "../../lib/nutrition/mealPlanDay";
 import { ClientMealPlanEditor } from "./ClientMealPlanEditor";
-import { ClientRoadmapEditor } from "./ClientRoadmapEditor";
-
-type Section = "training" | "rest" | "roadmap";
 
 type Props = {
   clientId: string;
 };
 
 export function ClientNutritionPanel({ clientId }: Props) {
-  const [section, setSection] = useState<Section>("training");
+  const [planDay, setPlanDay] = useState<MealPlanDay>("training");
 
   return (
     <div className="panel">
@@ -19,37 +16,22 @@ export function ClientNutritionPanel({ clientId }: Props) {
           <button
             type="button"
             role="tab"
-            className={`tab${section === "training" ? " active" : ""}`}
-            onClick={() => setSection("training")}
+            className={`tab${planDay === "training" ? " active" : ""}`}
+            onClick={() => setPlanDay("training")}
           >
             Training meals
           </button>
           <button
             type="button"
             role="tab"
-            className={`tab${section === "rest" ? " active" : ""}`}
-            onClick={() => setSection("rest")}
+            className={`tab${planDay === "rest" ? " active" : ""}`}
+            onClick={() => setPlanDay("rest")}
           >
             Rest meals
           </button>
-          <button
-            type="button"
-            role="tab"
-            className={`tab${section === "roadmap" ? " active" : ""}`}
-            onClick={() => setSection("roadmap")}
-          >
-            Roadmap
-          </button>
         </div>
 
-        {section === "roadmap" ? (
-          <ClientRoadmapEditor clientId={clientId} />
-        ) : (
-          <ClientMealPlanEditor
-            clientId={clientId}
-            planDay={section as MealPlanDay}
-          />
-        )}
+        <ClientMealPlanEditor clientId={clientId} planDay={planDay} />
       </div>
     </div>
   );

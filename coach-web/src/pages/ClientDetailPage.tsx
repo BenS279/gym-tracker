@@ -3,16 +3,26 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchClient } from "../api";
 import { Avatar } from "../components/Avatar";
 import { ClientNutritionPanel } from "../components/nutrition/ClientNutritionPanel";
+import { ClientRoadmapPage } from "./ClientRoadmapPage";
 import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { avatarHueFromId } from "../lib/avatarHue";
 import type { CoachClient } from "../types/coach";
 
-const TABS = ["Overview", "Check-ins", "Programs", "Nutrition", "App settings", "Messages"] as const;
+const TABS = [
+  "Overview",
+  "Check-ins",
+  "Programs",
+  "Nutrition",
+  "Roadmap",
+  "App settings",
+  "Messages",
+] as const;
 
 const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
   programs: "Programs",
   nutrition: "Nutrition",
+  roadmap: "Roadmap",
   settings: "App settings",
   messages: "Messages",
   checkins: "Check-ins",
@@ -102,6 +112,8 @@ export function ClientDetailPage() {
                 setSearchParams({ tab: "programs" });
               } else if (t === "Nutrition") {
                 setSearchParams({ tab: "nutrition" });
+              } else if (t === "Roadmap") {
+                setSearchParams({ tab: "roadmap" });
               } else if (tabParam) {
                 setSearchParams({});
               }
@@ -116,6 +128,8 @@ export function ClientDetailPage() {
         <ClientWorkoutPlanPage clientId={client.id} embedded />
       ) : tab === "Nutrition" ? (
         <ClientNutritionPanel clientId={client.id} />
+      ) : tab === "Roadmap" ? (
+        <ClientRoadmapPage clientId={client.id} />
       ) : (
       <div className="panel">
         <div className="panel-body">

@@ -21,6 +21,8 @@ import {
   handleClientIngredientSearch,
   handleClientIngredientSubmit,
 } from "./client-ingredients.js";
+import { clientCardioTargetsRoutes } from "./client-cardio-targets.js";
+import { clientDailyLogRoutes } from "./client-daily-log.js";
 import { clientWorkoutProgramsRoutes } from "./client-workout-programs.js";
 
 export const coachClientsRoutes = new Hono();
@@ -32,6 +34,8 @@ coachClientsRoutes.route("/:clientId/exercises", clientExercisesRoutes);
 coachClientsRoutes.route("/:clientId/training-day-meals", createClientDayMealsRoutes("training_day_meals"));
 coachClientsRoutes.route("/:clientId/rest-day-meals", createClientDayMealsRoutes("rest_day_meals"));
 coachClientsRoutes.route("/:clientId/coaching-roadmap", clientCoachingRoadmapRoutes);
+coachClientsRoutes.route("/:clientId/daily-log", clientDailyLogRoutes);
+coachClientsRoutes.route("/:clientId/cardio-targets", clientCardioTargetsRoutes);
 coachClientsRoutes.get("/:clientId/ingredients/search", handleClientIngredientSearch);
 coachClientsRoutes.post("/:clientId/ingredients/submit", handleClientIngredientSubmit);
 coachClientsRoutes.route("/:clientId/ingredients", clientIngredientsRoutes);
