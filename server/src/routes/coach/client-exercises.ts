@@ -58,7 +58,7 @@ clientExercisesRoutes.get("/search", async (c) => {
     }
     const results = await searchExerciseCatalog(q, 30, {
       userId: clientId,
-      isAdmin,
+      isAdmin: false,
     });
     return c.json({ results, stage: results.length ? ("catalog" as const) : ("none" as const) });
   } catch (err) {

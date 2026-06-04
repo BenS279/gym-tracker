@@ -29,7 +29,7 @@ export function createDayMealsRoutes(config: {
       const userId = await requireMemberPlanEdit(c);
       const body = await parseJsonBody(c);
       const payload = await postDayMeals(userId, config.table, body, {
-        isAdmin: getAuthRole(c) === "admin",
+        bypassCatalogChecks: getAuthRole(c) === "admin",
         devDateHeader: getDevDateHeader(c),
       });
       return c.json(payload);

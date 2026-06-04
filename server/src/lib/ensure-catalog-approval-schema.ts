@@ -1,4 +1,5 @@
 import { query } from "../db.js";
+import { ingredientCatalogHasApprovalColumns } from "./db-schema.js";
 
 let ensured = false;
 
@@ -13,8 +14,10 @@ export async function ensureCatalogApprovalColumns(): Promise<void> {
       `ALTER TABLE ingredient_catalog
          ADD COLUMN IF NOT EXISTS submitted_by_user_id VARCHAR(36) REFERENCES users(id) ON DELETE SET NULL`
     );
-    ensured = true;
   } catch {
     // Migration 012 may not be applied yet
+  }
+  if (await ingredientCatalogHasApprovalColumns()) {
+    ensured = true;
   }
 }

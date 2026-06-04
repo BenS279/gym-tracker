@@ -7,6 +7,7 @@ import { parseJsonBody } from "../../lib/http.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { query } from "../../db.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
+import { exerciseCatalogHasApprovalColumns } from "../../lib/db-schema.js";
 import { searchExerciseCatalog } from "../../services/exercise-catalog-search.js";
 
 interface ExerciseRow {
@@ -42,8 +43,10 @@ export const adminExercisesRoutes = new Hono();
 
 adminExercisesRoutes.get("/", async (c) => {
   try {
+    const hasApproval = await exerciseCatalogHasApprovalColumns();
+    const where = hasApproval ? `WHERE approval_status = 'approved'` : "";
     const res = await query<ExerciseRow>(
-      `${SELECT_SQL} FROM exercise_catalog ORDER BY name ASC`
+      `${SELECT_SQL} FROM exercise_catalog ${where} ORDER BY name ASC`
     );
     return c.json({ exercises: res.rows.map(exerciseFromCatalogRow) });
   } catch (err) {

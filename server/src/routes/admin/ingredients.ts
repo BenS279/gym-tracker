@@ -8,6 +8,7 @@ import { sanitizeFoodPayload } from "../../lib/food-payload.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { importFoodToCatalog } from "../../services/catalog-import.js";
+import { ingredientCatalogHasApprovalColumns } from "../../lib/db-schema.js";
 import { searchUnifiedFoods } from "../../services/unified-food-search.js";
 
 interface IngredientRow {
@@ -47,8 +48,10 @@ export const adminIngredientsRoutes = new Hono();
 
 adminIngredientsRoutes.get("/", async (c) => {
   try {
+    const hasApproval = await ingredientCatalogHasApprovalColumns();
+    const where = hasApproval ? `WHERE approval_status = 'approved'` : "";
     const res = await query<IngredientRow>(
-      `${SELECT_SQL} FROM ingredient_catalog ORDER BY name ASC`
+      `${SELECT_SQL} FROM ingredient_catalog ${where} ORDER BY name ASC`
     );
     return c.json({ ingredients: res.rows.map(ingredientFromCatalogRow) });
   } catch (err) {

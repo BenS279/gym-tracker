@@ -29,16 +29,7 @@ const SELECT_SQL = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per
   carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
   track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"`;
 
-/** Coaches editing client meals need the full approved catalog (not member-filtered search). */
-const COACH_CATALOG_SEARCH_CTX = { isAdmin: true } as const;
-
-async function fetchIngredientsForUser(userId: string, isAdmin: boolean) {
-  if (isAdmin) {
-    const res = await query<IngredientRow>(
-      `${SELECT_SQL} FROM ingredient_catalog ORDER BY name ASC`
-    );
-    return res.rows.map(ingredientFromCatalogRow);
-  }
+async function fetchIngredientsForUser(userId: string) {
   const res = await query<IngredientRow>(
     `${SELECT_SQL} FROM ingredient_catalog
      WHERE ${catalogVisibilityClause("", 1)}
@@ -93,7 +84,7 @@ export async function handleClientIngredientSearch(c: Context) {
     return c.json(
       await searchUnifiedFoods(q, {
         userId: clientId,
-        ...COACH_CATALOG_SEARCH_CTX,
+        isAdmin: false,
       })
     );
   } catch (err) {
@@ -114,7 +105,7 @@ clientIngredientsRoutes.get("/", async (c) => {
 
   try {
     await assertCoachCanAccessClient(coachId, clientId, coachIsAdmin);
-    const ingredients = await fetchIngredientsForUser(clientId, true);
+    const ingredients = await fetchIngredientsForUser(clientId);
     return c.json({ ingredients });
   } catch (err) {
     if (err instanceof Error && err.name === "HTTPException") throw err;

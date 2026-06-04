@@ -271,6 +271,20 @@ export async function fetchSubmissionById(id: number): Promise<ExerciseSubmissio
   return res.rows[0] ?? null;
 }
 
+type OrphanPendingRow = {
+  id: number;
+  submittedByUserId: string;
+  submitterUsername: string | null;
+  submitterDisplayName: string | null;
+  name: string;
+  muscleGroup: string;
+  equipment: string | null;
+  defaultNotes: string | null;
+  isBodyweight: boolean;
+  catalogExerciseId: number;
+  createdAt: string;
+};
+
 export async function listExerciseSubmissionsForAdmin(status = "pending") {
   const res = await query<ExerciseSubmissionRow>(
     `${SELECT_SUBMISSION}
@@ -278,13 +292,102 @@ export async function listExerciseSubmissionsForAdmin(status = "pending") {
      ORDER BY s.created_at ASC`,
     [status]
   );
-  return res.rows.map(formatSubmission);
+  const rows = res.rows.map(formatSubmission);
+
+  if (status !== "pending" || !(await exerciseCatalogHasApprovalColumns())) {
+    return rows;
+  }
+
+  const orphans = await query<OrphanPendingRow>(
+    `SELECT e.id AS "catalogExerciseId",
+            COALESCE(e.submitted_by_user_id, '') AS "submittedByUserId",
+            u.username AS "submitterUsername",
+            u.display_name AS "submitterDisplayName",
+            e.name,
+            e.muscle_group AS "muscleGroup",
+            e.equipment,
+            e.default_notes AS "defaultNotes",
+            e.is_bodyweight AS "isBodyweight",
+            e.created_at AS "createdAt"
+     FROM exercise_catalog e
+     LEFT JOIN users u ON u.id = e.submitted_by_user_id
+     WHERE e.approval_status = 'pending'
+       AND NOT EXISTS (
+         SELECT 1 FROM exercise_submissions s
+         WHERE s.catalog_exercise_id = e.id AND s.status = 'pending'
+       )
+     ORDER BY e.created_at ASC`
+  );
+
+  for (const row of orphans.rows) {
+    rows.push({
+      id: -row.catalogExerciseId,
+      submittedByUserId: row.submittedByUserId || "unknown",
+      submitterUsername: row.submitterUsername,
+      submitterDisplayName: row.submitterDisplayName,
+      name: row.name,
+      muscleGroup: row.muscleGroup,
+      equipment: row.equipment,
+      defaultNotes: row.defaultNotes,
+      isBodyweight: row.isBodyweight,
+      status: "pending",
+      rejectionReason: null,
+      catalogExerciseId: row.catalogExerciseId,
+      createdAt: String(row.createdAt),
+      reviewedAt: null,
+    });
+  }
+
+  return rows;
 }
 
 export async function approveExerciseSubmission(
   submissionId: number,
   adminUserId: string
 ): Promise<{ submission: ReturnType<typeof formatSubmission>; exercise: NonNullable<Awaited<ReturnType<typeof fetchCatalogExercise>>> }> {
+  if (submissionId < 0) {
+    const catalogId = -submissionId;
+    const clash = await query<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM exercise_catalog
+       WHERE LOWER(name) = LOWER(
+         (SELECT name FROM exercise_catalog WHERE id = $1)
+       ) AND approval_status = 'approved' AND id <> $1`,
+      [catalogId]
+    );
+    if (Number(clash.rows[0]?.c) > 0) {
+      throw new Error("An approved exercise with this name already exists.");
+    }
+    await query(
+      `UPDATE exercise_catalog SET approval_status = 'approved', user_id = NULL WHERE id = $1`,
+      [catalogId]
+    );
+    const exercise = await fetchCatalogExercise(catalogId);
+    if (!exercise) throw new Error("Could not load approved exercise.");
+    const catalogRow = await query<{ name: string }>(
+      `SELECT name FROM exercise_catalog WHERE id = $1`,
+      [catalogId]
+    );
+    return {
+      submission: {
+        id: submissionId,
+        submittedByUserId: "",
+        submitterUsername: null,
+        submitterDisplayName: null,
+        name: catalogRow.rows[0]?.name ?? exercise.name,
+        muscleGroup: exercise.muscleGroup,
+        equipment: exercise.equipment,
+        defaultNotes: exercise.defaultNotes,
+        isBodyweight: exercise.isBodyweight,
+        status: "approved",
+        rejectionReason: null,
+        catalogExerciseId: catalogId,
+        createdAt: new Date().toISOString(),
+        reviewedAt: new Date().toISOString(),
+      },
+      exercise,
+    };
+  }
+
   const row = await fetchSubmissionById(submissionId);
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");
@@ -357,6 +460,31 @@ export async function rejectExerciseSubmission(
   adminUserId: string,
   reason?: string
 ) {
+  if (submissionId < 0) {
+    const catalogId = -submissionId;
+    await query(
+      `UPDATE exercise_catalog SET approval_status = 'rejected' WHERE id = $1`,
+      [catalogId]
+    );
+    const exercise = await fetchCatalogExercise(catalogId);
+    return {
+      id: submissionId,
+      submittedByUserId: "",
+      submitterUsername: null,
+      submitterDisplayName: null,
+      name: exercise?.name ?? "Exercise",
+      muscleGroup: exercise?.muscleGroup ?? "other",
+      equipment: exercise?.equipment ?? null,
+      defaultNotes: exercise?.defaultNotes ?? null,
+      isBodyweight: exercise?.isBodyweight ?? false,
+      status: "rejected",
+      rejectionReason: reason?.slice(0, 200) ?? null,
+      catalogExerciseId: catalogId,
+      createdAt: new Date().toISOString(),
+      reviewedAt: new Date().toISOString(),
+    };
+  }
+
   const row = await fetchSubmissionById(submissionId);
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");

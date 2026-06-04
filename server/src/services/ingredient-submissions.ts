@@ -1,6 +1,7 @@
 import { getPool, query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { sanitizeFoodPayload } from "../lib/food-payload.js";
+import { ingredientCatalogHasApprovalColumns } from "../lib/db-schema.js";
 import { ensureCatalogApprovalColumns } from "../lib/ensure-catalog-approval-schema.js";
 
 export interface SubmissionRow {
@@ -220,6 +221,22 @@ export async function fetchSubmissionById(id: number): Promise<SubmissionRow | n
   return res.rows[0] ?? null;
 }
 
+type OrphanIngredientRow = {
+  catalogIngredientId: number;
+  submittedByUserId: string;
+  submitterUsername: string | null;
+  submitterDisplayName: string | null;
+  name: string;
+  kcalPer100g: string;
+  proteinPer100g: string;
+  carbsPer100g: string;
+  fatPer100g: string;
+  trackMode: string;
+  gramsPerItem: string | null;
+  itemLabel: string | null;
+  createdAt: string | Date;
+};
+
 export async function listSubmissionsForAdmin(status = "pending"): Promise<ReturnType<typeof formatSubmission>[]> {
   const res = await query<SubmissionRow>(
     `${SELECT_SUBMISSION}
@@ -227,13 +244,97 @@ export async function listSubmissionsForAdmin(status = "pending"): Promise<Retur
      ORDER BY s.created_at ASC`,
     [status]
   );
-  return res.rows.map(formatSubmission);
+  const rows = res.rows.map(formatSubmission);
+
+  if (status !== "pending" || !(await ingredientCatalogHasApprovalColumns())) {
+    return rows;
+  }
+
+  const orphans = await query<OrphanIngredientRow>(
+    `SELECT i.id AS "catalogIngredientId",
+            COALESCE(i.submitted_by_user_id, '') AS "submittedByUserId",
+            u.username AS "submitterUsername",
+            u.display_name AS "submitterDisplayName",
+            i.name,
+            i.kcal_per_100g AS "kcalPer100g",
+            i.protein_per_100g AS "proteinPer100g",
+            i.carbs_per_100g AS "carbsPer100g",
+            i.fat_per_100g AS "fatPer100g",
+            i.track_mode AS "trackMode",
+            i.grams_per_item AS "gramsPerItem",
+            i.item_label AS "itemLabel",
+            i.created_at AS "createdAt"
+     FROM ingredient_catalog i
+     LEFT JOIN users u ON u.id = i.submitted_by_user_id
+     WHERE i.approval_status = 'pending'
+       AND NOT EXISTS (
+         SELECT 1 FROM ingredient_submissions s
+         WHERE s.catalog_ingredient_id = i.id AND s.status = 'pending'
+       )
+     ORDER BY i.created_at ASC`
+  );
+
+  for (const row of orphans.rows) {
+    rows.push({
+      id: -row.catalogIngredientId,
+      submittedByUserId: row.submittedByUserId || "unknown",
+      submitterUsername: row.submitterUsername,
+      submitterDisplayName: row.submitterDisplayName,
+      name: row.name,
+      kcalPer100g: Number(row.kcalPer100g),
+      proteinPer100g: Number(row.proteinPer100g),
+      carbsPer100g: Number(row.carbsPer100g),
+      fatPer100g: Number(row.fatPer100g),
+      trackMode: row.trackMode === "items" ? "items" : "grams",
+      gramsPerItem: row.gramsPerItem != null ? Number(row.gramsPerItem) : null,
+      itemLabel: row.itemLabel,
+      status: "pending",
+      rejectionReason: null,
+      catalogIngredientId: row.catalogIngredientId,
+      createdAt: String(row.createdAt),
+      reviewedAt: null,
+    });
+  }
+
+  return rows;
 }
 
 export async function approveSubmission(
   submissionId: number,
   adminUserId: string
 ): Promise<{ submission: ReturnType<typeof formatSubmission>; ingredient: ReturnType<typeof ingredientFromCatalogRow> }> {
+  if (submissionId < 0) {
+    const catalogId = -submissionId;
+    await query(
+      `UPDATE ingredient_catalog SET approval_status = 'approved' WHERE id = $1`,
+      [catalogId]
+    );
+    const ingredient = await fetchCatalogIngredient(catalogId);
+    if (!ingredient) throw new Error("Could not load approved food.");
+    return {
+      submission: {
+        id: submissionId,
+        submittedByUserId: "",
+        submitterUsername: null,
+        submitterDisplayName: null,
+        name: ingredient.name,
+        kcalPer100g: ingredient.kcalPer100g,
+        proteinPer100g: ingredient.proteinPer100g,
+        carbsPer100g: ingredient.carbsPer100g,
+        fatPer100g: ingredient.fatPer100g,
+        trackMode: ingredient.trackMode,
+        gramsPerItem: ingredient.gramsPerItem,
+        itemLabel: ingredient.itemLabel,
+        status: "approved",
+        rejectionReason: null,
+        catalogIngredientId: catalogId,
+        createdAt: new Date().toISOString(),
+        reviewedAt: new Date().toISOString(),
+      },
+      ingredient,
+    };
+  }
+
   const row = await fetchSubmissionById(submissionId);
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");
@@ -309,6 +410,34 @@ export async function rejectSubmission(
   adminUserId: string,
   reason?: string
 ): Promise<ReturnType<typeof formatSubmission>> {
+  if (submissionId < 0) {
+    const catalogId = -submissionId;
+    await query(
+      `UPDATE ingredient_catalog SET approval_status = 'rejected' WHERE id = $1`,
+      [catalogId]
+    );
+    const ingredient = await fetchCatalogIngredient(catalogId);
+    return {
+      id: submissionId,
+      submittedByUserId: "",
+      submitterUsername: null,
+      submitterDisplayName: null,
+      name: ingredient?.name ?? "Food",
+      kcalPer100g: ingredient?.kcalPer100g ?? 0,
+      proteinPer100g: ingredient?.proteinPer100g ?? 0,
+      carbsPer100g: ingredient?.carbsPer100g ?? 0,
+      fatPer100g: ingredient?.fatPer100g ?? 0,
+      trackMode: ingredient?.trackMode ?? "grams",
+      gramsPerItem: ingredient?.gramsPerItem ?? null,
+      itemLabel: ingredient?.itemLabel ?? null,
+      status: "rejected",
+      rejectionReason: reason?.slice(0, 200) ?? null,
+      catalogIngredientId: catalogId,
+      createdAt: new Date().toISOString(),
+      reviewedAt: new Date().toISOString(),
+    };
+  }
+
   const row = await fetchSubmissionById(submissionId);
   if (!row) throw new Error("Submission not found.");
   if (row.status !== "pending") throw new Error("This submission was already reviewed.");

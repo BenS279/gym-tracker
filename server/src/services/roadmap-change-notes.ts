@@ -1,5 +1,5 @@
 import { query } from "../db.js";
-import { effectiveTodayIso, mondayOnOrBefore } from "../lib/dates.js";
+import { effectiveTodayIso, isValidDateIso, mondayOnOrBefore } from "../lib/dates.js";
 import { coachingRoadmapTableExists } from "../lib/db-schema.js";
 import {
   planChangesApplyToFromRoadmap,
@@ -681,7 +681,7 @@ export async function appendRoadmapChangeNotes(
       : defaultRoadmap();
 
   let startDate = String(roadmap.startDate ?? "").trim();
-  if (!startDate) {
+  if (!isValidDateIso(startDate)) {
     startDate = mondayOnOrBefore(today);
     roadmap.startDate = startDate;
   }

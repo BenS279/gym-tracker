@@ -34,10 +34,10 @@ export function createClientDayMealsRoutes(
 
   routes.post("/", async (c) => {
     try {
-      const { clientId, isAdmin } = await resolveClient(c);
+      const { clientId } = await resolveClient(c);
       const body = await parseJsonBody(c);
       const payload = await postDayMeals(clientId, table, body, {
-        isAdmin: true,
+        bypassCatalogChecks: false,
         devDateHeader: getDevDateHeader(c),
       });
       return c.json(payload);

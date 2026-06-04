@@ -141,10 +141,19 @@ export async function fetchDayDetail(userId: string, programId: number, dayId: n
   return { ...day, exercises };
 }
 
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: string }).code === "23505"
+  );
+}
+
 export async function saveProgram(
   userId: string,
   body: Record<string, unknown>,
-  isAdmin: boolean
+  bypassCatalogChecks: boolean
 ): Promise<number> {
   await ensureExerciseApprovalColumns();
 
@@ -165,7 +174,7 @@ export async function saveProgram(
   const allowedExerciseIds = await exerciseIdsAllowedForUser(
     [...new Set(exerciseIds)],
     userId,
-    isAdmin
+    bypassCatalogChecks
   );
   for (const id of exerciseIds) {
     if (!allowedExerciseIds.has(id)) {
@@ -268,6 +277,12 @@ export async function saveProgram(
     return programId;
   } catch (err) {
     await client.query("ROLLBACK");
+    if (isUniqueViolation(err)) {
+      jsonError(
+        400,
+        "Duplicate set numbers on an exercise. Adjust sets so each set number is unique."
+      );
+    }
     throw err;
   } finally {
     client.release();
@@ -335,7 +350,7 @@ export async function getProgramsPayload(
 export async function postProgramForUser(
   userId: string,
   body: Record<string, unknown>,
-  opts: { isAdmin: boolean; devDateHeader?: string }
+  opts: { bypassCatalogChecks: boolean; devDateHeader?: string }
 ) {
   const action = String(body.action ?? "");
   if (action === "setActive") {
@@ -349,15 +364,19 @@ export async function postProgramForUser(
   const existingProgramId = body.id != null ? Math.trunc(Number(body.id)) : 0;
   let changeLines: string[] = [];
 
-  if (existingProgramId > 0) {
-    const previous = await fetchWorkoutProgramSnapshot(userId, existingProgramId);
-    const next = await buildWorkoutSnapFromSaveBody(body);
-    if (previous && programHasWorkoutContent(previous)) {
-      changeLines = diffWorkoutProgramChanges(previous, next, todayIso);
+  try {
+    if (existingProgramId > 0) {
+      const previous = await fetchWorkoutProgramSnapshot(userId, existingProgramId);
+      const next = await buildWorkoutSnapFromSaveBody(body);
+      if (previous && programHasWorkoutContent(previous)) {
+        changeLines = diffWorkoutProgramChanges(previous, next, todayIso);
+      }
     }
+  } catch (err) {
+    console.error("Workout change diff skipped:", err);
   }
 
-  const programId = await saveProgram(userId, body, opts.isAdmin);
+  const programId = await saveProgram(userId, body, opts.bypassCatalogChecks);
 
   if (changeLines.length > 0) {
     try {

@@ -32,7 +32,7 @@ workoutProgramsRoutes.post("/", async (c) => {
     const userId = await requireMemberPlanEdit(c);
     const body = await parseJsonBody(c);
     const payload = await postProgramForUser(userId, body, {
-      isAdmin: getAuthRole(c) === "admin",
+      bypassCatalogChecks: getAuthRole(c) === "admin",
       devDateHeader: getDevDateHeader(c),
     });
     return c.json(payload);

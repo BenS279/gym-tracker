@@ -161,6 +161,14 @@ export async function exerciseCatalogHasApprovalColumns(): Promise<boolean> {
   return approval && submittedBy;
 }
 
+export async function ingredientCatalogHasApprovalColumns(): Promise<boolean> {
+  const [approval, submittedBy] = await Promise.all([
+    columnExists("ingredient_catalog", "approval_status"),
+    columnExists("ingredient_catalog", "submitted_by_user_id"),
+  ]);
+  return approval && submittedBy;
+}
+
 export async function exerciseSubmissionsTableExists(): Promise<boolean> {
   return tableExists("exercise_submissions");
 }

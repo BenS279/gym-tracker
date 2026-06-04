@@ -39,10 +39,10 @@ clientWorkoutProgramsRoutes.get("/", async (c) => {
 
 clientWorkoutProgramsRoutes.post("/", async (c) => {
   try {
-    const { clientId, isAdmin } = await resolveClient(c);
+    const { clientId } = await resolveClient(c);
     const body = await parseJsonBody(c);
     const payload = await postProgramForUser(clientId, body, {
-      isAdmin,
+      bypassCatalogChecks: false,
       devDateHeader: getDevDateHeader(c),
     });
     return c.json(payload);

@@ -50,7 +50,7 @@ export async function postDayMeals(
   userId: string,
   table: Extract<UserJsonTable, "training_day_meals" | "rest_day_meals">,
   body: Record<string, unknown>,
-  opts: { isAdmin: boolean; devDateHeader?: string }
+  opts: { bypassCatalogChecks: boolean; devDateHeader?: string }
 ) {
   const meals = sanitizeMealsPayload(body.meals);
   const todayIso = effectiveTodayIso(opts.devDateHeader);
@@ -68,7 +68,7 @@ export async function postDayMeals(
 
   if (ingredientIds.size > 0) {
     const ids = [...ingredientIds];
-    const valid = await ingredientIdsAllowedForUser(ids, userId, opts.isAdmin);
+    const valid = await ingredientIdsAllowedForUser(ids, userId, opts.bypassCatalogChecks);
     for (const id of ids) {
       if (!valid.has(id)) {
         jsonError(400, "Invalid ingredient selected in one or more rows.");
