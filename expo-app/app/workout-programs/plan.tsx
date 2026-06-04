@@ -83,7 +83,11 @@ export default function WorkoutPlanScreen() {
       setProgram(data.program);
       const dayList = data.days ?? [];
       setDays(dayList);
-      setSelectedDayId((prev) => prev ?? dayList[0]?.id ?? null);
+      // Saves recreate program_days with new ids — drop stale selection after editor save.
+      setSelectedDayId((prev) => {
+        if (prev != null && dayList.some((d) => d.id === prev)) return prev;
+        return dayList[0]?.id ?? null;
+      });
       setHint("");
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not load program.");
@@ -97,11 +101,16 @@ export default function WorkoutPlanScreen() {
       try {
         const data = await fetchProgram(programId, dayId);
         setDayDetail(data.day ?? null);
+        setHint("");
       } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          await loadProgram();
+          return;
+        }
         setHint(err instanceof Error ? err.message : "Could not load day.");
       }
     },
-    [programId]
+    [programId, loadProgram]
   );
 
   useFocusEffect(
@@ -113,8 +122,10 @@ export default function WorkoutPlanScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      if (selectedDayId) loadDay(selectedDayId);
-    }, [selectedDayId, loadDay])
+      if (selectedDayId != null && days.some((d) => d.id === selectedDayId)) {
+        void loadDay(selectedDayId);
+      }
+    }, [selectedDayId, loadDay, days])
   );
 
   const handleSetActive = async () => {

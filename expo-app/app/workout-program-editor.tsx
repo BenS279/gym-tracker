@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { showAlert } from "../src/lib/confirm";
 import { AppHeader } from "../src/components/AppHeader";
@@ -147,6 +147,7 @@ export default function WorkoutProgramEditorScreen() {
   const [hint, setHint] = useState("");
   const [editingDayKey, setEditingDayKey] = useState<string | null>(null);
   const [panelKey, setPanelKey] = useState(0);
+  const loadGeneration = useRef(0);
 
   const resetForNewProgram = useCallback(() => {
     setName("");
@@ -157,13 +158,16 @@ export default function WorkoutProgramEditorScreen() {
   }, []);
 
   const load = useCallback(async () => {
+    const generation = ++loadGeneration.current;
     try {
       if (programId > 0) {
         const data = await fetchProgram(programId);
+        if (generation !== loadGeneration.current) return;
         setName(data.program.name);
         setIsActive(data.program.isActive);
         const loadedDays: EditorDay[] = [];
         for (const d of data.days ?? []) {
+          if (generation !== loadGeneration.current) return;
           if (d.dayType === "rest") {
             loadedDays.push({
               clientKey: `d-${d.id}`,
@@ -242,6 +246,7 @@ export default function WorkoutProgramEditorScreen() {
       return;
     }
     setSaving(true);
+    loadGeneration.current += 1;
     try {
       await saveProgram({
         id: programId > 0 ? programId : undefined,
