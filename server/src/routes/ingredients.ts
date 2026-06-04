@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import { catalogVisibilityClause } from "../lib/catalog-visibility.js";
+import { ingredientCatalogHasApprovalColumns } from "../lib/db-schema.js";
 import { getAuthRole, getAuthUserId, requireAdminRoleMiddleware } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
@@ -36,6 +37,15 @@ function normalizeIngredientRow(row: IngredientRow) {
 
 async function fetchIngredients(userId: string, isAdmin: boolean) {
   if (isAdmin) {
+    const hasApproval = await ingredientCatalogHasApprovalColumns();
+    const where = hasApproval ? `WHERE approval_status = 'approved'` : "";
+    const res = await query<IngredientRow>(
+      `${SELECT_SQL} FROM ingredient_catalog ${where} ORDER BY name ASC`
+    );
+    return res.rows.map(normalizeIngredientRow);
+  }
+  const hasApproval = await ingredientCatalogHasApprovalColumns();
+  if (!hasApproval) {
     const res = await query<IngredientRow>(
       `${SELECT_SQL} FROM ingredient_catalog ORDER BY name ASC`
     );

@@ -12,6 +12,12 @@ function migrationHintFromDbError(message: string): string | null {
   if (m.includes("coaching_roadmap")) {
     return "Database is missing coaching_roadmap. Run migrations from postgres/migrations or postgres/init.";
   }
+  if (m.includes("ingredient_catalog") && m.includes("user_id")) {
+    return "Food catalog schema is out of date. Run: cd server && npm run db:migrate (011–012 ingredient approval).";
+  }
+  if (m.includes("ingredient_submissions") || m.includes("meal_templates")) {
+    return "Database is missing meal/food tables. Run: cd server && npm run db:migrate";
+  }
   return null;
 }
 

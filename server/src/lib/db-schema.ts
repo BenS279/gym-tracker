@@ -177,6 +177,10 @@ export async function coachingRoadmapTableExists(): Promise<boolean> {
   return tableExists("coaching_roadmap");
 }
 
+export async function mealTemplatesTableExists(): Promise<boolean> {
+  return tableExists("meal_templates");
+}
+
 /** Clears cached schema checks (for tests). */
 export function clearDbSchemaCache(): void {
   cache.clear();

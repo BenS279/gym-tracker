@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { query } from "../db.js";
+import { mealTemplatesTableExists } from "../lib/db-schema.js";
 import type { Meal, MealAlternative, MealRow } from "./roadmap-sync.js";
 
 export interface MealTemplate {
@@ -109,6 +110,7 @@ function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
 }
 
 export async function loadMealTemplates(userId: string): Promise<MealTemplate[]> {
+  if (!(await mealTemplatesTableExists())) return [];
   const res = await query<{ templates_json: unknown }>(
     "SELECT templates_json FROM meal_templates WHERE user_id = $1 LIMIT 1",
     [userId]
@@ -126,6 +128,7 @@ export async function loadMealTemplates(userId: string): Promise<MealTemplate[]>
 }
 
 async function saveMealTemplates(userId: string, templates: MealTemplate[]): Promise<void> {
+  if (!(await mealTemplatesTableExists())) return;
   await query(
     `INSERT INTO meal_templates (user_id, templates_json, updated_at)
      VALUES ($1, $2::jsonb, NOW())
@@ -138,6 +141,7 @@ async function saveMealTemplates(userId: string, templates: MealTemplate[]): Pro
 
 /** Upsert templates from meals that have at least one ingredient row. */
 export async function mergeMealsIntoTemplates(userId: string, meals: Meal[]): Promise<void> {
+  if (!(await mealTemplatesTableExists())) return;
   const snapshots = meals.filter(mealHasTemplateContent).map(snapshotFromMeal);
   if (snapshots.length === 0) return;
 

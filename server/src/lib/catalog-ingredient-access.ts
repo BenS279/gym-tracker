@@ -33,12 +33,10 @@ export async function ingredientIdsAllowedForUser(
 
   try {
     if (!hasApproval) {
-      const visIdx = ids.length + 1;
+      // ingredient_catalog has no per-user ownership column — shared catalog before approval migrations
       const res = await query<{ id: number }>(
-        `SELECT id FROM ingredient_catalog
-         WHERE id IN (${placeholders})
-           AND (user_id = $${visIdx} OR user_id IS NULL)`,
-        [...ids, userId]
+        `SELECT id FROM ingredient_catalog WHERE id IN (${placeholders})`,
+        ids
       );
       return new Set(res.rows.map((r) => r.id));
     }
@@ -50,22 +48,16 @@ export async function ingredientIdsAllowedForUser(
          AND (
            ${catalogVisibilityClause("", visIdx)}
            OR (approval_status = 'rejected' AND submitted_by_user_id = $${visIdx})
-           OR (
-             approval_status = 'pending'
-             AND (submitted_by_user_id = $${visIdx} OR user_id = $${visIdx})
-           )
+           OR (approval_status = 'pending' AND submitted_by_user_id = $${visIdx})
          )`,
       [...ids, userId]
     );
     return new Set(res.rows.map((r) => r.id));
   } catch (err) {
     if (!isPgUndefinedColumn(err)) throw err;
-    const visIdx = ids.length + 1;
     const res = await query<{ id: number }>(
-      `SELECT id FROM ingredient_catalog
-       WHERE id IN (${placeholders})
-         AND (user_id = $${visIdx} OR user_id IS NULL)`,
-      [...ids, userId]
+      `SELECT id FROM ingredient_catalog WHERE id IN (${placeholders})`,
+      ids
     );
     return new Set(res.rows.map((r) => r.id));
   }

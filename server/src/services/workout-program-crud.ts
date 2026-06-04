@@ -141,6 +141,49 @@ export async function fetchDayDetail(userId: string, programId: number, dayId: n
   return { ...day, exercises };
 }
 
+/** Exercise ids already on a saved program (re-save may keep these even if visibility rules changed). */
+async function fetchProgramExerciseIds(
+  userId: string,
+  programId: number
+): Promise<Set<number>> {
+  const res = await query<{ exerciseId: number }>(
+    `SELECT DISTINCT pde.exercise_id AS "exerciseId"
+     FROM program_day_exercises pde
+     JOIN program_days pd ON pd.id = pde.program_day_id
+     JOIN workout_programs wp ON wp.id = pd.program_id
+     WHERE wp.id = $1 AND wp.user_id = $2`,
+    [programId, userId]
+  );
+  return new Set(res.rows.map((r) => r.exerciseId));
+}
+
+async function resolveAllowedExerciseIds(
+  exerciseIds: number[],
+  userId: string,
+  programId: number,
+  bypassCatalogChecks: boolean
+): Promise<Set<number>> {
+  const unique = [...new Set(exerciseIds)];
+  if (unique.length === 0) return new Set();
+
+  try {
+    const allowed = await exerciseIdsAllowedForUser(unique, userId, bypassCatalogChecks);
+    if (programId > 0) {
+      const existing = await fetchProgramExerciseIds(userId, programId);
+      for (const id of existing) allowed.add(id);
+    }
+    return allowed;
+  } catch (err) {
+    console.error("Exercise visibility check failed, using catalog existence fallback:", err);
+    const placeholders = unique.map((_, i) => `$${i + 1}`).join(", ");
+    const res = await query<{ id: number }>(
+      `SELECT id FROM exercise_catalog WHERE id IN (${placeholders})`,
+      unique
+    );
+    return new Set(res.rows.map((r) => r.id));
+  }
+}
+
 function isUniqueViolation(err: unknown): boolean {
   return (
     typeof err === "object" &&
@@ -171,9 +214,10 @@ export async function saveProgram(
           .map((ex) => Math.trunc(Number(ex?.exerciseId)))
           .filter((id) => Number.isFinite(id) && id > 0)
   );
-  const allowedExerciseIds = await exerciseIdsAllowedForUser(
-    [...new Set(exerciseIds)],
+  const allowedExerciseIds = await resolveAllowedExerciseIds(
+    exerciseIds,
     userId,
+    programId,
     bypassCatalogChecks
   );
   for (const id of exerciseIds) {
@@ -386,7 +430,15 @@ export async function postProgramForUser(
     }
   }
 
-  const program = await fetchProgramMeta(userId, programId);
-  const days = await fetchProgramDays(programId);
-  return { program, days };
+  try {
+    const program = await fetchProgramMeta(userId, programId);
+    const days = await fetchProgramDays(programId);
+    if (!program) jsonError(404, "Program not found.");
+    return { program, days };
+  } catch (err) {
+    console.error("Post-save program reload failed:", err);
+    const program = await fetchProgramMeta(userId, programId);
+    if (!program) throw err;
+    return { program, days: [] };
+  }
 }

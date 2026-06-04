@@ -32,7 +32,8 @@ workoutProgramsRoutes.post("/", async (c) => {
     const userId = await requireMemberPlanEdit(c);
     const body = await parseJsonBody(c);
     const payload = await postProgramForUser(userId, body, {
-      bypassCatalogChecks: getAuthRole(c) === "admin",
+      // Match coach portal: validate against this member's catalog access, not coach/admin bypass.
+      bypassCatalogChecks: false,
       devDateHeader: getDevDateHeader(c),
     });
     return c.json(payload);

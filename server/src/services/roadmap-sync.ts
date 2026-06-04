@@ -1,6 +1,8 @@
 import { query } from "../db.js";
+import { coachingRoadmapTableExists } from "../lib/db-schema.js";
 import {
   effectiveTodayIso,
+  isValidDateIso,
   mondayOnOrBefore,
 } from "../lib/dates.js";
 import {
@@ -50,6 +52,9 @@ function defaultRoadmap(todayIso: string) {
 }
 
 async function loadRoadmap(userId: string, todayIso: string) {
+  if (!(await coachingRoadmapTableExists())) {
+    return defaultRoadmap(todayIso);
+  }
   const res = await query<{ roadmap_json: unknown }>(
     "SELECT roadmap_json FROM coaching_roadmap WHERE user_id = $1 LIMIT 1",
     [userId]
@@ -67,7 +72,17 @@ async function loadRoadmap(userId: string, todayIso: string) {
 }
 
 async function saveRoadmap(userId: string, roadmap: unknown): Promise<void> {
+  if (!(await coachingRoadmapTableExists())) return;
   await upsertUserJson("coaching_roadmap", userId, roadmap);
+}
+
+function normalizeRoadmapStartDate(roadmap: { startDate?: string }, todayIso: string): string {
+  let startDate = String(roadmap.startDate ?? "").trim();
+  if (!isValidDateIso(startDate)) {
+    startDate = mondayOnOrBefore(todayIso);
+    roadmap.startDate = startDate;
+  }
+  return startDate;
 }
 
 export async function computeMealTotals(meals: Meal[]): Promise<MacroTotals> {
@@ -159,11 +174,7 @@ export async function syncTrainingMealsToCoachingRoadmap(
 
   const today = effectiveTodayIso(devDateHeader);
   const roadmap = await loadRoadmap(userId, today);
-  let startDate = String(roadmap.startDate ?? "").trim();
-  if (!startDate) {
-    startDate = mondayOnOrBefore(today);
-    roadmap.startDate = startDate;
-  }
+  const startDate = normalizeRoadmapStartDate(roadmap, today);
 
   const applyTo = planChangesApplyToFromRoadmap(roadmap);
   const weekStart = resolvePlanChangesWeekStart(startDate, today, applyTo);
@@ -208,11 +219,7 @@ export async function syncRestMealsToCoachingRoadmap(
 
   const today = effectiveTodayIso(devDateHeader);
   const roadmap = await loadRoadmap(userId, today);
-  let startDate = String(roadmap.startDate ?? "").trim();
-  if (!startDate) {
-    startDate = mondayOnOrBefore(today);
-    roadmap.startDate = startDate;
-  }
+  const startDate = normalizeRoadmapStartDate(roadmap, today);
 
   const applyTo = planChangesApplyToFromRoadmap(roadmap);
   const weekStart = resolvePlanChangesWeekStart(startDate, today, applyTo);
@@ -253,11 +260,7 @@ export async function syncCardioTargetsToCoachingRoadmap(
   const normalized = sanitizeCardioTargets(targets);
   const today = effectiveTodayIso(devDateHeader);
   const roadmap = await loadRoadmap(userId, today);
-  let startDate = String(roadmap.startDate ?? "").trim();
-  if (!startDate) {
-    startDate = mondayOnOrBefore(today);
-    roadmap.startDate = startDate;
-  }
+  const startDate = normalizeRoadmapStartDate(roadmap, today);
 
   const applyTo = planChangesApplyToFromRoadmap(roadmap);
   const weekStart = resolvePlanChangesWeekStart(startDate, today, applyTo);

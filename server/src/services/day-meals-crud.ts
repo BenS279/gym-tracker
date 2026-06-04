@@ -1,6 +1,7 @@
 import { query } from "../db.js";
 import { effectiveTodayIso } from "../lib/dates.js";
 import { ingredientIdsAllowedForUser } from "../lib/catalog-ingredient-access.js";
+import { ensureCatalogApprovalColumns } from "../lib/ensure-catalog-approval-schema.js";
 import { collectIngredientIdsFromMeals } from "../lib/meal-plan-content.js";
 import { jsonError } from "../lib/http.js";
 import { sanitizeMealsPayload } from "../lib/meal-plan-payload.js";
@@ -52,6 +53,7 @@ export async function postDayMeals(
   body: Record<string, unknown>,
   opts: { bypassCatalogChecks: boolean; devDateHeader?: string }
 ) {
+  await ensureCatalogApprovalColumns();
   const meals = sanitizeMealsPayload(body.meals);
   const todayIso = effectiveTodayIso(opts.devDateHeader);
   const mealPlanKind = KIND_BY_TABLE[table];
@@ -76,16 +78,37 @@ export async function postDayMeals(
     }
   }
 
-  const nameMap = await loadIngredientNames([...ingredientIds]);
-  const changeLines = diffMealPlanChanges(previous, meals, nameMap, todayIso, {
-    planKind: mealPlanKind,
-  });
-  if (changeLines.length > 0) {
-    await appendRoadmapChangeNotes(userId, changeLines, opts.devDateHeader);
+  let changeLines: string[] = [];
+  try {
+    const nameMap = await loadIngredientNames([...ingredientIds]);
+    changeLines = diffMealPlanChanges(previous, meals, nameMap, todayIso, {
+      planKind: mealPlanKind,
+    });
+  } catch (err) {
+    console.error("Meal change diff skipped:", err);
   }
 
   await upsertUserJson(table, userId, meals);
-  await SYNC_BY_TABLE[table](userId, meals, opts.devDateHeader);
-  await mergeMealsIntoTemplates(userId, meals);
+
+  if (changeLines.length > 0) {
+    try {
+      await appendRoadmapChangeNotes(userId, changeLines, opts.devDateHeader);
+    } catch (err) {
+      console.error("Roadmap change notes skipped:", err);
+    }
+  }
+
+  try {
+    await SYNC_BY_TABLE[table](userId, meals, opts.devDateHeader);
+  } catch (err) {
+    console.error("Meal roadmap macro sync skipped:", err);
+  }
+
+  try {
+    await mergeMealsIntoTemplates(userId, meals);
+  } catch (err) {
+    console.error("Meal template merge skipped:", err);
+  }
+
   return { meals };
 }

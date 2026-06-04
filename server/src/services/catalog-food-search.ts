@@ -1,5 +1,6 @@
 import { query } from "../db.js";
 import { catalogVisibilityClause } from "../lib/catalog-visibility.js";
+import { ingredientCatalogHasApprovalColumns } from "../lib/db-schema.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { scoreFoodRegisterName } from "../lib/food-search-ranking.js";
 import {
@@ -74,16 +75,22 @@ function rowToHit(row: CatalogRow, score: number): UnifiedFoodSearchHit {
   };
 }
 
-function visibilitySuffix(ctx: CatalogSearchContext | undefined, paramStart: number): {
-  sql: string;
-  params: string[];
-} {
+function visibilitySuffix(
+  ctx: CatalogSearchContext | undefined,
+  paramStart: number,
+  hasApproval: boolean
+): { sql: string; params: string[] } {
   if (!ctx || ctx.isAdmin) return { sql: "", params: [] };
+  if (!hasApproval) return { sql: "", params: [] };
   return {
     sql: ` AND ${catalogVisibilityClause("", paramStart)}`,
     params: [ctx.userId],
   };
 }
+
+const CATALOG_SELECT_LEGACY = `id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+  track_mode, grams_per_item, item_label`;
+const CATALOG_SELECT_APPROVAL = `${CATALOG_SELECT_LEGACY}, approval_status`;
 
 export async function searchIngredientCatalog(
   searchQuery: string,
@@ -98,12 +105,13 @@ export async function searchIngredientCatalog(
 
   const phrase = tokens.join(" ");
   const { whereSql, params } = buildSearchTokenWhere("name", tokens);
-  const vis = visibilitySuffix(ctx, params.length + 1);
+  const hasApproval = await ingredientCatalogHasApprovalColumns();
+  const selectCols = hasApproval ? CATALOG_SELECT_APPROVAL : CATALOG_SELECT_LEGACY;
+  const vis = visibilitySuffix(ctx, params.length + 1, hasApproval);
   const queryParams = [...params, ...vis.params];
 
   const res = await query<CatalogRow>(
-    `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-            track_mode, grams_per_item, item_label, approval_status
+    `SELECT ${selectCols}
      FROM ingredient_catalog
      WHERE ${whereSql}${vis.sql}
      ORDER BY LENGTH(name) ASC
@@ -116,10 +124,9 @@ export async function searchIngredientCatalog(
     const relaxed = buildCoreTokenOrWhere("name", tokens, params.length + 1);
     if (relaxed) {
       const relaxedBase = [...params, ...relaxed.params];
-      const relaxedVis = visibilitySuffix(ctx, relaxedBase.length + 1);
+      const relaxedVis = visibilitySuffix(ctx, relaxedBase.length + 1, hasApproval);
       const relaxedRes = await query<CatalogRow>(
-        `SELECT id, name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-                track_mode, grams_per_item, item_label, approval_status
+        `SELECT ${selectCols}
          FROM ingredient_catalog
          WHERE ${relaxed.whereSql}${relaxedVis.sql}
          ORDER BY LENGTH(name) ASC
