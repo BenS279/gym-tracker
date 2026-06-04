@@ -14,6 +14,7 @@ interface UserDetail {
     mustResetPassword: boolean;
     createdAt: string;
     lastLoginAt: string | null;
+    lastActiveAt: string | null;
     deletedAt: string | null;
     blockedAt: string | null;
     blockedReason: string | null;
@@ -194,6 +195,10 @@ export function UserDetailPage() {
         <p className="muted">Created {new Date(u.createdAt).toLocaleString()}</p>
         <p className="muted">
           Last login {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "never"}
+        </p>
+        <p className="muted">
+          Last active{" "}
+          {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "no recorded activity"}
         </p>
         {u.blockedReason ? <p className="muted">Block reason: {u.blockedReason}</p> : null}
       </div>

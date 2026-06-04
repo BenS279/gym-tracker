@@ -11,6 +11,7 @@ interface UserRow {
   mustResetPassword?: boolean;
   createdAt: string;
   lastLoginAt: string | null;
+  lastActiveAt: string | null;
   deletedAt: string | null;
 }
 
@@ -133,6 +134,7 @@ export function UsersPage() {
               <th>Type</th>
               <th>Status</th>
               <th>Last login</th>
+              <th>Last active</th>
               <th></th>
             </tr>
           </thead>
@@ -155,6 +157,7 @@ export function UsersPage() {
                   ) : null}
                 </td>
                 <td>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : "—"}</td>
+                <td>{u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "—"}</td>
                 <td>
                   <Link to={`/users/${u.id}`}>View</Link>
                 </td>

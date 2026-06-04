@@ -22,6 +22,7 @@ import {
 import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
+import { touchUserActive } from "../services/user-activity.js";
 
 function publicAuthUser(user: {
   id: string;
@@ -96,6 +97,7 @@ authRoutes.post("/login", async (c) => {
     if (await usersHasLastLoginAt()) {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
     }
+    await touchUserActive(user.id);
 
     const token = await createAuthToken({
       id: user.id,

@@ -6,6 +6,7 @@ import {
   fetchUserAuthState,
   userAuthStateAllowsLogin,
 } from "../lib/user-auth-state.js";
+import { touchUserActiveFireAndForget } from "../services/user-activity.js";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -43,6 +44,7 @@ export const coachPortalAuthMiddleware = createMiddleware(async (c, next) => {
     }
     c.set("coachUserId", state.id);
     c.set("coachRole", state.role);
+    touchUserActiveFireAndForget(state.id);
     await next();
   } catch {
     return c.json({ error: "Unauthorized." }, 401);

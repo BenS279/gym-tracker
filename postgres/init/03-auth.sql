@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
   blocked_at TIMESTAMPTZ,
   blocked_reason TEXT,
   last_login_at TIMESTAMPTZ,
+  last_active_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   must_reset_password BOOLEAN NOT NULL DEFAULT FALSE,

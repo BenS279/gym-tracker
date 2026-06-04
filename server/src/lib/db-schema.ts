@@ -145,6 +145,10 @@ export async function usersHasLastLoginAt(): Promise<boolean> {
   return columnExists("users", "last_login_at");
 }
 
+export async function usersHasLastActiveAt(): Promise<boolean> {
+  return columnExists("users", "last_active_at");
+}
+
 export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
 }

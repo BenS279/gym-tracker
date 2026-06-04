@@ -23,6 +23,7 @@ interface UserListRow {
   status: string;
   created_at: Date;
   last_login_at: Date | null;
+  last_active_at: Date | null;
   deleted_at: Date | null;
   blocked_at: Date | null;
   must_reset_password: boolean;
@@ -38,6 +39,7 @@ function publicUser(row: UserListRow) {
     mustResetPassword: row.must_reset_password,
     createdAt: row.created_at.toISOString(),
     lastLoginAt: row.last_login_at?.toISOString() ?? null,
+    lastActiveAt: row.last_active_at?.toISOString() ?? null,
     deletedAt: row.deleted_at?.toISOString() ?? null,
     blockedAt: row.blocked_at?.toISOString() ?? null,
   };
@@ -45,7 +47,7 @@ function publicUser(row: UserListRow) {
 
 async function getUserRow(id: string) {
   const res = await query<UserListRow & { blocked_reason: string | null }>(
-    `SELECT id, username, display_name, role, status, created_at, last_login_at,
+    `SELECT id, username, display_name, role, status, created_at, last_login_at, last_active_at,
             deleted_at, blocked_at, blocked_reason, must_reset_password
      FROM users WHERE id = $1 LIMIT 1`,
     [id]
@@ -92,8 +94,8 @@ adminUsersRoutes.get("/", async (c) => {
 
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const res = await query<UserListRow>(
-      `SELECT id, username, display_name, role, status, created_at, last_login_at, deleted_at, blocked_at,
-              must_reset_password
+      `SELECT id, username, display_name, role, status, created_at, last_login_at, last_active_at,
+              deleted_at, blocked_at, must_reset_password
        FROM users ${where}
        ORDER BY created_at DESC`,
       params

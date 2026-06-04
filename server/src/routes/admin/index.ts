@@ -12,6 +12,7 @@ import { verifyPassword } from "../../lib/password.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
+import { touchUserActive } from "../../services/user-activity.js";
 import { adminActivityRoutes } from "./activity.js";
 import { adminExerciseSubmissionsRoutes } from "./exercise-submissions.js";
 import { adminExercisesRoutes } from "./exercises.js";
@@ -66,6 +67,7 @@ adminRoutes.post("/login", async (c) => {
     if (await usersHasLastLoginAt()) {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
     }
+    await touchUserActive(user.id);
 
     const token = await createAuthToken({
       id: user.id,
