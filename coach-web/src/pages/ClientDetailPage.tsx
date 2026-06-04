@@ -2,7 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { fetchClient } from "../api";
 import { Avatar } from "../components/Avatar";
-import { ClientProgramsPanel } from "../components/ClientProgramsPanel";
+import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { avatarHueFromId } from "../lib/avatarHue";
 import type { CoachClient } from "../types/coach";
@@ -133,9 +133,7 @@ export function ClientDetailPage() {
           {tab === "Check-ins" && (
             <p className="muted">Check-in review queue — coming in a later phase.</p>
           )}
-          {tab === "Programs" && (
-            <ClientProgramsPanel clientId={client.id} clientName={client.displayName} />
-          )}
+          {tab === "Programs" && <ClientWorkoutPlanPage clientId={client.id} embedded />}
           {tab === "Nutrition" && (
             <p className="muted">Nutrition and roadmap editing — coming soon.</p>
           )}

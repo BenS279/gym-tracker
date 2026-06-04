@@ -193,3 +193,45 @@ export function searchClientExercises(
     `/clients/${encodeURIComponent(clientId)}/exercises/search?${params}`
   );
 }
+
+export async function duplicateClientWorkoutProgram(
+  clientId: string,
+  sourceProgramId: number
+): Promise<WorkoutProgramSummary> {
+  const data = await loadClientProgramForEditor(clientId, sourceProgramId);
+  const days = data.days.map((d, i) => {
+    if (d.dayType === "rest") {
+      return { name: d.name, dayType: "rest" as const, sortOrder: d.sortOrder ?? i, exercises: [] };
+    }
+    return {
+      name: d.name,
+      dayType: "workout" as const,
+      sortOrder: d.sortOrder ?? i,
+      exercises: d.exercises.map((ex, ei) => ({
+        exerciseId: ex.exerciseId,
+        restSeconds: ex.restSeconds,
+        sortOrder: ei,
+        notesTemplate: ex.notesTemplate,
+        sets: ex.sets.map((s) => ({
+          setNumber: s.setNumber,
+          repMin: s.repMin,
+          repMax: s.repMax,
+        })),
+      })),
+    };
+  });
+  const saved = await saveClientWorkoutProgram(clientId, {
+    name: `${data.program.name.trim()} (copy)`,
+    description: data.program.description,
+    isActive: false,
+    days,
+  });
+  return saved.program;
+}
+
+export function sortWorkoutPrograms(programs: WorkoutProgramSummary[]): WorkoutProgramSummary[] {
+  return [...programs].sort((a, b) => {
+    if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  });
+}

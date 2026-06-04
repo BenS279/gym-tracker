@@ -13,9 +13,16 @@ import {
   fetchWorkoutPreferences,
 } from "../../src/lib/workout";
 import { useColors } from "../../src/theme/ThemeContext";
+import { useAuth } from "../../src/theme/AuthContext";
+import {
+  canManageWorkoutPlans,
+  coachedWorkoutPlanMessage,
+} from "../../src/lib/coachingAccess";
 
 export default function WorkoutProgramsHome() {
   const colors = useColors();
+  const { user } = useAuth();
+  const canManagePlans = canManageWorkoutPlans(user);
   const { browse } = useLocalSearchParams<{ browse?: string }>();
 
   const [loading, setLoading] = useState(true);
@@ -62,10 +69,10 @@ export default function WorkoutProgramsHome() {
   );
 
   useEffect(() => {
-    if (browse === "1") {
+    if (browse === "1" && canManagePlans) {
       router.replace("/workout-program-editor");
     }
-  }, [browse]);
+  }, [browse, canManagePlans]);
 
   useEffect(() => {
     if (loading || browse === "1") return;
@@ -101,29 +108,39 @@ export default function WorkoutProgramsHome() {
 
       {!hasPrograms ? (
         <Card style={styles.emptyCard}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Create your first workout plan</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {canManagePlans ? "Create your first workout plan" : "Workout plan coming soon"}
+          </Text>
           <MutedText style={styles.emptyBody}>
-            Build workout days, add exercises from the database, and set reps, sets, and rest. You
-            can create multiple programs and pick a default later.
+            {canManagePlans
+              ? "Build workout days, add exercises from the database, and set reps, sets, and rest. You can create multiple programs and pick a default later."
+              : coachedWorkoutPlanMessage(user)}
           </MutedText>
-          <PrimaryButton
-            title="Create workout plan"
-            onPress={() => router.push("/workout-program-editor")}
-            style={{ marginTop: 16 }}
-          />
+          {canManagePlans ? (
+            <PrimaryButton
+              title="Create workout plan"
+              onPress={() => router.push("/workout-program-editor")}
+              style={{ marginTop: 16 }}
+            />
+          ) : null}
         </Card>
       ) : (
         <Card style={styles.emptyCard}>
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>Choose a default program</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {canManagePlans ? "Choose a default program" : "Waiting for your coach"}
+          </Text>
           <MutedText style={styles.emptyBody}>
-            You have workout programs but none is set as default. Open Edit workouts to pick a
-            default plan.
+            {canManagePlans
+              ? "You have workout programs but none is set as default. Open Edit workouts to pick a default plan."
+              : coachedWorkoutPlanMessage(user)}
           </MutedText>
-          <PrimaryButton
-            title="Edit workouts"
-            onPress={() => router.push("/workout-program-editor")}
-            style={{ marginTop: 16 }}
-          />
+          {canManagePlans ? (
+            <PrimaryButton
+              title="Edit workouts"
+              onPress={() => router.push("/workout-program-editor")}
+              style={{ marginTop: 16 }}
+            />
+          ) : null}
         </Card>
       )}
 

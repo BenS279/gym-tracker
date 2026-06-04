@@ -16,6 +16,28 @@ export type EditorDay = {
   exercises: EditorExercise[];
 };
 
+export function displayRepRangeText(ex: EditorExercise): string {
+  return ex.repRangeText?.trim() || repRangeTextFromSets(ex.sets);
+}
+
+export function exerciseRowFromPick(exercise: {
+  id: number;
+  name: string;
+  defaultNotes?: string | null;
+}): EditorExercise {
+  return {
+    exerciseId: exercise.id,
+    exerciseName: exercise.name,
+    restSeconds: 90,
+    notesTemplate: exercise.defaultNotes ?? "",
+    repRangeText: "8-12",
+    sets: [
+      { setNumber: 1, repMin: 8, repMax: 12 },
+      { setNumber: 2, repMin: 8, repMax: 12 },
+    ],
+  };
+}
+
 export function newEditorDay(sortOrder: number, dayType: DayType = "workout"): EditorDay {
   return {
     clientKey: `d-${Date.now()}-${sortOrder}`,

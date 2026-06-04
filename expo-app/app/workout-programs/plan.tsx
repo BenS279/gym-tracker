@@ -33,13 +33,13 @@ import {
 import { resolveWorkoutEditorProgramId } from "../../src/lib/workoutNavigation";
 import { useColors } from "../../src/theme/ThemeContext";
 import { useAuth } from "../../src/theme/AuthContext";
-import { canEditPlans } from "../../src/lib/coachingAccess";
+import { canManageWorkoutPlans } from "../../src/lib/coachingAccess";
 import { CoachManagedPlansBanner } from "../../src/components/CoachManagedPlansBanner";
 
 export default function WorkoutPlanScreen() {
   const colors = useColors();
   const { user } = useAuth();
-  const plansEditable = canEditPlans(user);
+  const plansEditable = canManageWorkoutPlans(user);
   const { width: windowWidth } = useWindowDimensions();
   const { programId: programIdParam } = useLocalSearchParams<{ programId: string }>();
   const programId = Number(programIdParam);
@@ -262,7 +262,7 @@ export default function WorkoutPlanScreen() {
                 disabled={openingEditor}
               />
             ) : null}
-            {viewingNonDefault ? (
+            {plansEditable && viewingNonDefault ? (
               <GhostButton title="Set as default program" onPress={handleSetActive} />
             ) : null}
           </View>

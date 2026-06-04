@@ -16,7 +16,7 @@ import { PrimaryButton } from "../PrimaryButton";
 import { SectionTitle } from "../SectionTitle";
 import { useColors } from "../../theme/ThemeContext";
 import { useAuth } from "../../theme/AuthContext";
-import { canEditPlans } from "../../lib/coachingAccess";
+import { canManageWorkoutPlans } from "../../lib/coachingAccess";
 
 interface WorkoutProgramsPanelProps {
   /** Show intro copy at the top. */
@@ -37,7 +37,7 @@ export function WorkoutProgramsPanel({
   onActiveProgramDeleted,
 }: WorkoutProgramsPanelProps) {
   const { user } = useAuth();
-  const plansEditable = canEditPlans(user);
+  const plansEditable = canManageWorkoutPlans(user);
   const colors = useColors();
   const [programs, setPrograms] = useState<ProgramSummary[]>([]);
   const [loading, setLoading] = useState(true);

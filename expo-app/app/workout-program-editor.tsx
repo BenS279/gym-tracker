@@ -22,7 +22,11 @@ import {
 import { fetchProgram, saveProgram, type ProgramDayDetail } from "../src/lib/workout";
 import { useColors } from "../src/theme/ThemeContext";
 import { useAuth } from "../src/theme/AuthContext";
-import { canEditPlans } from "../src/lib/coachingAccess";
+import {
+  canEditPlans,
+  canManageWorkoutPlans,
+  coachedWorkoutPlanMessage,
+} from "../src/lib/coachingAccess";
 import { CoachManagedPlansBanner } from "../src/components/CoachManagedPlansBanner";
 
 function DaySummaryCard({
@@ -127,6 +131,7 @@ export default function WorkoutProgramEditorScreen() {
   const colors = useColors();
   const { user } = useAuth();
   const plansEditable = canEditPlans(user);
+  const canManagePlans = canManageWorkoutPlans(user);
   const { programId: programIdParam } = useLocalSearchParams<{ programId?: string }>();
   const programId = programIdParam ? Number(programIdParam) : 0;
 
@@ -201,6 +206,12 @@ export default function WorkoutProgramEditorScreen() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!canManagePlans) {
+      router.replace("/workout-programs");
+    }
+  }, [canManagePlans]);
+
   useFocusEffect(
     useCallback(() => {
       setPanelKey((k) => k + 1);
@@ -243,6 +254,16 @@ export default function WorkoutProgramEditorScreen() {
 
   const isCreating = programId === 0;
   const saveLabel = isCreating ? "Create program" : "Save changes";
+
+  if (!canManagePlans) {
+    return (
+      <Screen scroll contentStyle={styles.screenContent}>
+        <AppHeader subtitle="Workout programs" back />
+        <CoachManagedPlansBanner user={user} />
+        <MutedText style={styles.lead}>{coachedWorkoutPlanMessage(user)}</MutedText>
+      </Screen>
+    );
+  }
 
   if (!plansEditable) {
     return (
