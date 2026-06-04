@@ -1,15 +1,37 @@
 import { Link } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { fetchClients } from "../api";
 import { Avatar } from "../components/Avatar";
 import { PlaceholderBanner } from "../components/PlaceholderBanner";
-import { CLIENTS } from "../mock/data";
-
-const PROGRAMS = [
-  { id: "pr1", name: "Push / Pull / Legs", clients: 18, updated: "2 days ago" },
-  { id: "pr2", name: "Upper / Lower Hypertrophy", clients: 12, updated: "1 week ago" },
-  { id: "pr3", name: "Strength Block — Week 4", clients: 5, updated: "Yesterday" },
-];
+import { avatarHueFromId } from "../lib/avatarHue";
+import type { CoachClient } from "../types/coach";
 
 export function ProgramsPage() {
+  const [clients, setClients] = useState<CoachClient[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchClients();
+      setClients(data.clients);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load clients.");
+      setClients([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const withProgram = clients.filter((c) => c.activeProgramName);
+  const withoutProgram = clients.filter((c) => !c.activeProgramName);
+
   return (
     <>
       <PlaceholderBanner />
@@ -17,25 +39,24 @@ export function ProgramsPage() {
       <div className="page-header">
         <div>
           <h1>Workout programs</h1>
-          <p>Templates and per-client program assignments</p>
+          <p>Manage each client&apos;s workout programs from their profile</p>
         </div>
-        <button type="button" className="btn">
-          New program template
-        </button>
       </div>
+
+      {error ? <p className="error">{error}</p> : null}
 
       <div className="stats-row" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
         <div className="stat-card">
-          <div className="label">Active programs</div>
-          <div className="value">34</div>
+          <div className="label">Clients</div>
+          <div className="value">{loading ? "…" : clients.length}</div>
         </div>
         <div className="stat-card">
-          <div className="label">Templates</div>
-          <div className="value">{PROGRAMS.length}</div>
+          <div className="label">With active program</div>
+          <div className="value">{loading ? "…" : withProgram.length}</div>
         </div>
         <div className="stat-card">
-          <div className="label">Sessions this week</div>
-          <div className="value">128</div>
+          <div className="label">No program set</div>
+          <div className="value">{loading ? "…" : withoutProgram.length}</div>
         </div>
       </div>
 
@@ -43,71 +64,60 @@ export function ProgramsPage() {
         <div className="panel-header">
           <h2>Program templates</h2>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Program</th>
-                <th>Clients assigned</th>
-                <th>Updated</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {PROGRAMS.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.name}</strong>
-                  </td>
-                  <td>{p.clients}</td>
-                  <td className="muted">{p.updated}</td>
-                  <td>
-                    <button type="button" className="btn btn-secondary btn-sm">
-                      Edit
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="panel-body">
+          <p className="muted">Shared templates — coming in a later phase.</p>
         </div>
       </div>
 
       <div className="panel">
         <div className="panel-header">
-          <h2>Recent client programs</h2>
+          <h2>Client programs</h2>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Program</th>
-                <th>Adherence</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {CLIENTS.slice(0, 4).map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <div className="client-cell">
-                      <Avatar name={c.name} hue={c.avatarHue} size="sm" />
-                      <strong>{c.name}</strong>
-                    </div>
-                  </td>
-                  <td>Push / Pull / Legs</td>
-                  <td>{c.adherence}%</td>
-                  <td>
-                    <Link to={`/clients/${c.id}`} className="btn btn-ghost btn-sm">
-                      Manage
-                    </Link>
-                  </td>
+        {loading ? (
+          <div className="empty-state">Loading…</div>
+        ) : clients.length === 0 ? (
+          <div className="empty-state">
+            <p>No clients yet.</p>
+            <Link to="/clients" className="btn">
+              Add a client
+            </Link>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Active program</th>
+                  <th>Adherence (7d)</th>
+                  <th></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {clients.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      <div className="client-cell">
+                        <Avatar name={c.displayName} hue={avatarHueFromId(c.id)} size="sm" />
+                        <strong>{c.displayName}</strong>
+                      </div>
+                    </td>
+                    <td>{c.activeProgramName ?? <span className="muted">None</span>}</td>
+                    <td>{c.adherencePercent}%</td>
+                    <td>
+                      <Link
+                        to={`/clients/${c.id}?tab=programs`}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        Manage
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </>
   );

@@ -1,19 +1,37 @@
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { fetchClient } from "../api";
 import { Avatar } from "../components/Avatar";
+import { ClientProgramsPanel } from "../components/ClientProgramsPanel";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { avatarHueFromId } from "../lib/avatarHue";
 import type { CoachClient } from "../types/coach";
 
 const TABS = ["Overview", "Check-ins", "Programs", "Nutrition", "App settings", "Messages"] as const;
 
+const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
+  programs: "Programs",
+  nutrition: "Nutrition",
+  settings: "App settings",
+  messages: "Messages",
+  checkins: "Check-ins",
+};
+
 export function ClientDetailPage() {
   const { id } = useParams();
+  const [searchParams] = useSearchParams();
   const [client, setClient] = useState<CoachClient | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
+  const tabParam = searchParams.get("tab") ?? "";
+  const [tab, setTab] = useState<(typeof TABS)[number]>(
+    TAB_FROM_QUERY[tabParam] ?? "Overview"
+  );
+
+  useEffect(() => {
+    const next = TAB_FROM_QUERY[tabParam];
+    if (next) setTab(next);
+  }, [tabParam]);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -116,7 +134,7 @@ export function ClientDetailPage() {
             <p className="muted">Check-in review queue — coming in a later phase.</p>
           )}
           {tab === "Programs" && (
-            <p className="muted">Workout program editor for {client.displayName} — Phase B.</p>
+            <ClientProgramsPanel clientId={client.id} clientName={client.displayName} />
           )}
           {tab === "Nutrition" && (
             <p className="muted">Nutrition and roadmap editing — coming soon.</p>

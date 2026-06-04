@@ -1,4 +1,10 @@
 import type { CoachClient } from "./types/coach";
+import type {
+  ExerciseSearchResult,
+  ProgramDayDetail,
+  ProgramDaySummary,
+  WorkoutProgramSummary,
+} from "./types/workout";
 
 const COACH_API_BASE = import.meta.env.VITE_COACH_API_BASE ?? "/api/coach";
 const AUTH_API_BASE = "/api/auth";
@@ -109,4 +115,81 @@ export function createClient(body: {
   coachManagesPlans?: boolean;
 }): Promise<{ client: CoachClient }> {
   return apiFetch("/clients", { method: "POST", body });
+}
+
+function clientProgramsPath(clientId: string, query?: Record<string, string | number>) {
+  const base = `/clients/${encodeURIComponent(clientId)}/workout-programs`;
+  if (!query || Object.keys(query).length === 0) return base;
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) params.set(k, String(v));
+  return `${base}?${params}`;
+}
+
+export function fetchClientWorkoutPrograms(
+  clientId: string
+): Promise<{ programs: WorkoutProgramSummary[] }> {
+  return apiFetch(clientProgramsPath(clientId));
+}
+
+export function fetchClientWorkoutProgram(
+  clientId: string,
+  programId: number,
+  dayId?: number
+): Promise<{
+  program: WorkoutProgramSummary;
+  days?: ProgramDaySummary[];
+  day?: ProgramDayDetail;
+}> {
+  const q: Record<string, string | number> = { id: programId };
+  if (dayId) q.dayId = dayId;
+  return apiFetch(clientProgramsPath(clientId, q));
+}
+
+export async function loadClientProgramForEditor(clientId: string, programId: number) {
+  const data = await fetchClientWorkoutProgram(clientId, programId);
+  const daySummaries = data.days ?? [];
+  const days: ProgramDayDetail[] = [];
+  for (const d of daySummaries) {
+    if (d.dayType === "rest") {
+      days.push({ ...d, exercises: [] });
+      continue;
+    }
+    const detail = await fetchClientWorkoutProgram(clientId, programId, d.id);
+    days.push(detail.day ?? { ...d, exercises: [] });
+  }
+  return { program: data.program, days };
+}
+
+export function saveClientWorkoutProgram(
+  clientId: string,
+  body: Record<string, unknown>
+): Promise<{ program: WorkoutProgramSummary; days: ProgramDaySummary[] }> {
+  return apiFetch(clientProgramsPath(clientId), { method: "POST", body });
+}
+
+export function setClientActiveWorkoutProgram(
+  clientId: string,
+  programId: number
+): Promise<{ ok: boolean; programId: number }> {
+  return apiFetch(clientProgramsPath(clientId), {
+    method: "POST",
+    body: { action: "setActive", programId },
+  });
+}
+
+export function deleteClientWorkoutProgram(
+  clientId: string,
+  programId: number
+): Promise<{ ok: boolean; id: number }> {
+  return apiFetch(`${clientProgramsPath(clientId)}?id=${programId}`, { method: "DELETE" });
+}
+
+export function searchClientExercises(
+  clientId: string,
+  q: string
+): Promise<{ results: ExerciseSearchResult[] }> {
+  const params = new URLSearchParams({ q });
+  return apiFetch(
+    `/clients/${encodeURIComponent(clientId)}/exercises/search?${params}`
+  );
 }

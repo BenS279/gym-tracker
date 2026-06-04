@@ -13,10 +13,15 @@ import {
 } from "../../services/coach-clients.js";
 import { query } from "../../db.js";
 import { coachClientsTableExists } from "../../lib/db-schema.js";
+import { clientExercisesRoutes } from "./client-exercises.js";
+import { clientWorkoutProgramsRoutes } from "./client-workout-programs.js";
 
 export const coachClientsRoutes = new Hono();
 
 coachClientsRoutes.use("*", coachPortalAuthMiddleware);
+
+coachClientsRoutes.route("/:clientId/workout-programs", clientWorkoutProgramsRoutes);
+coachClientsRoutes.route("/:clientId/exercises", clientExercisesRoutes);
 
 coachClientsRoutes.get("/", async (c) => {
   const coachId = getCoachUserId(c);

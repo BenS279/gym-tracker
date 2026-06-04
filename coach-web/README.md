@@ -23,12 +23,15 @@ npm run dev
 
 Open http://localhost:3000/coach/
 
-## Auth & clients API
+## Auth & API
 
 - Sign in with a **coach** or **admin** account (`/api/auth/login`).
-- **Clients** page uses `GET/POST /api/coach/clients` (real roster from `coach_clients`).
+- **Clients:** `GET/POST /api/coach/clients`, plan lock `GET/PATCH .../plan-control`
+- **Workout programs:** `GET/POST/DELETE /api/coach/clients/:clientId/workout-programs` (member-equivalent shape; `?id=` / `?dayId=` for detail)
+- **Exercise search:** `GET /api/coach/clients/:clientId/exercises/search?q=`
 
 ```powershell
+cd ../server
 npm run db:migrate
 npm run db:link-coach-client -- coach ben
 ```
@@ -47,4 +50,4 @@ Copies `coach-web/dist` → `expo-app/public/coach/`. Included automatically in 
 
 - Dashboard, Clients, Check-ins, Programs, Nutrition, Messaging, Forms, Settings
 
-Backend integration (`/api/coach/*`, `coach_clients`, weekly forms, reviews) is planned for a later phase.
+Check-ins, messaging, nutrition editing, and program templates are still mock/placeholder UI.

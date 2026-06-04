@@ -1012,6 +1012,84 @@ textarea {
   margin-top: 1rem;
 }
 
+.program-editor-days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.program-day-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.program-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--surface-muted);
+}
+
+.program-day-toggle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  color: inherit;
+}
+
+.program-day-actions {
+  display: flex;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.program-day-body {
+  padding: 1rem 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.program-exercise-row {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.program-exercise-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.program-exercise-search {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--border);
+}
+
+.program-search-results {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.program-search-results li {
+  margin-bottom: 0.25rem;
+}
+
 @media (max-width: 768px) {
   .coach-sidebar {
     display: none;

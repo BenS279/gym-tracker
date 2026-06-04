@@ -7,6 +7,7 @@ import { ClientsPage } from "./pages/ClientsPage";
 import { ClientDetailPage } from "./pages/ClientDetailPage";
 import { CheckInsPage } from "./pages/CheckInsPage";
 import { ProgramsPage } from "./pages/ProgramsPage";
+import { ProgramEditorPage } from "./pages/ProgramEditorPage";
 import { NutritionPage } from "./pages/NutritionPage";
 import { MessagingPage } from "./pages/MessagingPage";
 import { FormsPage } from "./pages/FormsPage";
@@ -30,6 +31,8 @@ function ProtectedRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="clients" element={<ClientsPage />} />
         <Route path="clients/:id" element={<ClientDetailPage />} />
+        <Route path="clients/:id/programs/new" element={<ProgramEditorPage />} />
+        <Route path="clients/:id/programs/:programId/edit" element={<ProgramEditorPage />} />
         <Route path="check-ins" element={<CheckInsPage />} />
         <Route path="programs" element={<ProgramsPage />} />
         <Route path="nutrition" element={<NutritionPage />} />

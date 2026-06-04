@@ -147,11 +147,16 @@ https://gym-app-dev-pwpe4.ondigitalocean.app/coach/
 
 Use a **trailing slash** or let the page redirect: `/coach` → `/coach/`.
 
-### 5. Sign in (UI preview)
+### 5. Sign in
 
-The coach UI uses **placeholder auth** for now: any username/password signs you in as the demo coach. No API calls are required to browse screens.
+Sign in at `/coach/login` with a **coach** or **admin** account (same JWT as the member app). The portal calls `/api/auth/login` and `/api/coach/...`.
 
-Real coach/admin login will come when `/api/coach` is implemented.
+**Workout programs (Phase B):** open a client → **Programs** tab, or **Programs** in the sidebar. Coach APIs:
+
+- `GET/POST/DELETE /api/coach/clients/:clientId/workout-programs` (same query/body shape as member `/api/workout-programs`)
+- `GET /api/coach/clients/:clientId/exercises/search?q=...` for the program editor
+
+Coaches can edit client programs even when **coach-managed plans** is on (members stay view-only).
 
 ### Quick checks if `/coach/` fails
 
@@ -251,7 +256,7 @@ npm.cmd run db:link-coach-client -- coach ben
 ```
 
 - Member app: sign in as **ben** / **ben123** → plan editing locked  
-- Coach portal: **coach** / **coach123** at `/coach/` → client **ben** → App settings → toggle
+- Coach portal: **coach** / **coach123** at `/coach/` → client **ben** → **Programs** to edit workouts, or **App settings** to toggle plan lock
 
 ### `"database": true`, tables OK — wrong credentials
 
