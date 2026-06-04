@@ -163,6 +163,7 @@ Coaches can edit client programs even when **coach-managed plans** is on (member
 - `GET/POST /api/coach/clients/:clientId/training-day-meals` and `.../rest-day-meals` (same body as member meal endpoints)
 - `GET/POST /api/coach/clients/:clientId/coaching-roadmap`
 - `GET /api/coach/clients/:clientId/ingredients` and `.../ingredients/search?q=...`
+- `POST /api/coach/clients/:clientId/ingredients/submit` — manual food entry (same as member `/ingredients.php/submit`, attributed to the client)
 
 Coached members cannot edit nutrition or roadmap in the app when they have a linked coach (coach portal only).
 
