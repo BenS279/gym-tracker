@@ -21,6 +21,21 @@ If `zone: sleeps.dev` fails (domain not on your DO account), remove the `zone` l
 
 ---
 
+## Symptom: login shows “A database error occurred” (all portals)
+
+**Cause:** `JWT_SECRET` was cleared when the App Spec was pasted with an empty `JWT_SECRET: type: SECRET` entry. The database is fine (`/api/health` shows `"database": true`). Login fails when signing the token (misreported as a database error).
+
+**Fix:**
+
+1. **Apps → gym-app-dev → gym-tracker-server-dev → Settings → Environment Variables**
+2. Add or edit **`JWT_SECRET`** → **Encrypt** → paste a long random string (32+ characters)
+3. **Save** → **Restart** the Web Service (or redeploy)
+4. Confirm: `GET https://dev.sleeps.dev/api/health` → `"jwt_secret": true` (after you deploy the latest server code)
+
+Do **not** put `JWT_SECRET` in `.do/app.dev.yaml` — that wipes the value when you paste the spec again.
+
+---
+
 ## Symptom: `/api` and `/api/health` return 404, but `/` and `/admin/` work
 
 The **static site** is deployed; the **Web Service (API) is not receiving traffic**.

@@ -58,9 +58,8 @@ services:
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${gym-db-dev.DATABASE_URL}
-      - key: JWT_SECRET
-        scope: RUN_TIME
-        type: SECRET
+      # Do NOT list JWT_SECRET here — pasting this spec clears the encrypted value in the UI.
+      # Set JWT_SECRET under gym-tracker-server-dev → Environment Variables (Encrypt).
       - key: NODE_ENV
         scope: RUN_TIME
         value: production

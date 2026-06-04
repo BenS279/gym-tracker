@@ -27,9 +27,7 @@ services:
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${gym-db.DATABASE_URL}
-      - key: JWT_SECRET
-        scope: RUN_TIME
-        type: SECRET
+      # JWT_SECRET: configure in DO UI only (Encrypt). Omit from spec so paste does not wipe it.
       - key: NODE_ENV
         scope: RUN_TIME
         value: production

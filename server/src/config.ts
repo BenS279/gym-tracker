@@ -21,6 +21,15 @@ function migrationHintFromDbError(message: string): string | null {
   return null;
 }
 
+import { jwtMisconfigurationMessage } from "./lib/jwt-secret.js";
+
+/** Login and other routes — avoid labeling JWT/config failures as database errors. */
+export function routeErrorMessage(err: unknown): string {
+  const jwtMsg = jwtMisconfigurationMessage(err);
+  if (jwtMsg) return jwtMsg;
+  return dbErrorMessage(err);
+}
+
 export function dbErrorMessage(err: unknown): string {
   if (err instanceof Error) {
     console.error("Database error:", err.message);

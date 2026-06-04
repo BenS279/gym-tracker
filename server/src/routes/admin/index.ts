@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { dbErrorMessage } from "../../config.js";
+import { dbErrorMessage, routeErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
 import {
   fetchUserAuthState,
@@ -86,7 +86,7 @@ adminRoutes.post("/login", async (c) => {
     if (err instanceof Error && err.name === "HTTPException") {
       throw err;
     }
-    return c.json({ error: dbErrorMessage(err) }, 500);
+    return c.json({ error: routeErrorMessage(err) }, 500);
   }
 });
 

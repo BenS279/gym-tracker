@@ -29,6 +29,7 @@ import { coachRoutes } from "./routes/coach/index.js";
 import { adminStaticStatus, mountAdminStatic } from "./lib/admin-static.js";
 import { coachStaticStatus, mountCoachStatic } from "./lib/coach-static.js";
 import { getSchemaHealth, schemaMigrationHint } from "./lib/db-schema.js";
+import { jwtSecretConfigured } from "./lib/jwt-secret.js";
 
 const REQUIRED_TABLES = [
   "daily_log",
@@ -98,6 +99,8 @@ api.get("/health", async (c) => {
 
     const adminStatic = adminStaticStatus();
     const coachStatic = coachStaticStatus();
+    checks.jwt_secret = jwtSecretConfigured();
+
     checks.portals = {
       admin: {
         enabled: adminStatic.enabled,
@@ -208,6 +211,12 @@ if (API_PREFIX) {
 
 const port = Number(process.env.PORT) || 3000;
 const listenPath = API_PREFIX || "/";
+
+if (process.env.NODE_ENV === "production" && !jwtSecretConfigured()) {
+  console.error(
+    "JWT_SECRET is not set — login will fail. Set it in App Platform → Web Service → Environment Variables."
+  );
+}
 
 console.log(`Gym Tracker API listening on http://localhost:${port}${listenPath}`);
 
