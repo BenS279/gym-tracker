@@ -2178,6 +2178,60 @@ textarea {
   margin-top: 0.75rem;
 }
 
+.nu-add-section {
+  margin-top: 0.75rem;
+}
+
+.nu-add-ingredient-btn {
+  align-self: flex-start;
+}
+
+.nu-search-panel-active {
+  position: relative;
+  z-index: 2;
+  padding: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.nu-search-panel-active .we-search-results {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.nu-search-panel-active .we-search-results li {
+  margin-bottom: 0.25rem;
+}
+
+.nu-ingredient-name-cell {
+  min-width: 140px;
+}
+
+.nu-ingredient-name-btn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.35rem 0.5rem;
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nu-ingredient-name-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
 .nu-search-panel {
   margin-top: 0.75rem;
   display: flex;

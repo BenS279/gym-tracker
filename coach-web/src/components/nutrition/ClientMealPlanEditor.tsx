@@ -33,7 +33,7 @@ import {
   type MealPlanDay,
 } from "../../lib/nutrition/mealPlanDay";
 import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../../lib/nutrition/normalizeMeals";
-import { IngredientSearchField } from "./IngredientSearchField";
+import { InlineIngredientSearch } from "./InlineIngredientSearch";
 
 type Props = {
   clientId: string;
@@ -148,9 +148,27 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
     try {
       await persistMeals(meals, `${MEAL_PLAN_DAY_LABELS[planDay]} saved.`);
       setEditingIndex(null);
+      setAddingToMeal(null);
+      setReplacing(null);
     } catch {
       /* hint set */
     }
+  };
+
+  const appendIngredient = (mealIndex: number, ingredient: IngredientCatalogItem) => {
+    mergeCatalogItem(ingredient);
+    mutateActiveRows(mealIndex, (rows) => [
+      ...rows,
+      {
+        ingredientId: Number(ingredient.id),
+        weightGrams: defaultWeightGramsForNewRow(ingredient),
+      },
+    ]);
+  };
+
+  const startAddingIngredient = (mealIndex: number) => {
+    setReplacing(null);
+    setAddingToMeal(mealIndex);
   };
 
   if (loading) {
@@ -258,7 +276,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
 
             {view.rows.length === 0 && !isEditing ? (
               <p className="we-muted">No ingredients yet.</p>
-            ) : (
+            ) : view.rows.length > 0 || !isEditing ? (
               <table className="nu-ingredient-table">
                 <thead>
                   <tr>
@@ -279,11 +297,14 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                       replacing?.mealIndex === mealIndex && replacing.rowIndex === rowIndex;
                     return (
                       <tr key={rowIndex}>
-                        <td>
+                        <td className="nu-ingredient-name-cell">
                           {isEditing && isReplacing ? (
-                            <IngredientSearchField
+                            <InlineIngredientSearch
                               clientId={clientId}
                               catalog={catalog}
+                              active
+                              onActivate={() => {}}
+                              activateLabel={ing?.name ?? "Choose food"}
                               onSelect={(item) => {
                                 mergeCatalogItem(item);
                                 mutateActiveRows(mealIndex, (rows) => {
@@ -305,12 +326,13 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                           ) : isEditing ? (
                             <button
                               type="button"
-                              className="we-text-btn"
-                              onClick={() =>
-                                setReplacing({ mealIndex, rowIndex })
-                              }
+                              className="nu-ingredient-name-btn"
+                              onClick={() => {
+                                setAddingToMeal(null);
+                                setReplacing({ mealIndex, rowIndex });
+                              }}
                             >
-                              {ing?.name ?? "Unknown"}
+                              {ing?.name ?? "Tap to choose"}
                             </button>
                           ) : (
                             ing?.name ?? "Unknown"
@@ -370,44 +392,36 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                   })}
                 </tbody>
               </table>
-            )}
+            ) : null}
 
-            {isEditing && addingToMeal === mealIndex ? (
-              <IngredientSearchField
-                clientId={clientId}
-                catalog={catalog}
-                onSelect={(item) => {
-                  mergeCatalogItem(item);
-                  mutateActiveRows(mealIndex, (rows) => [
-                    ...rows,
-                    {
-                      ingredientId: Number(item.id),
-                      weightGrams: defaultWeightGramsForNewRow(item),
-                    },
-                  ]);
-                  setAddingToMeal(null);
-                }}
-                onClose={() => setAddingToMeal(null)}
-              />
+            {isEditing ? (
+              <div className="nu-add-section">
+                <InlineIngredientSearch
+                  clientId={clientId}
+                  catalog={catalog}
+                  active={addingToMeal === mealIndex}
+                  onActivate={() => startAddingIngredient(mealIndex)}
+                  onSelect={(item) => {
+                    appendIngredient(mealIndex, item);
+                    setAddingToMeal(null);
+                  }}
+                  onClose={() => setAddingToMeal(null)}
+                />
+              </div>
             ) : null}
 
             {isEditing ? (
               <div className="nu-meal-actions">
                 <button
                   type="button"
-                  className="we-text-btn"
-                  onClick={() => setAddingToMeal(mealIndex)}
-                >
-                  + Add ingredient
-                </button>
-                <button
-                  type="button"
                   className="btn btn-secondary"
                   disabled={saving}
                   onClick={() =>
-                    void persistMeals(meals, `${view.name} saved.`).then(() =>
-                      setEditingIndex(null)
-                    )
+                    void persistMeals(meals, `${view.name} saved.`).then(() => {
+                      setEditingIndex(null);
+                      setAddingToMeal(null);
+                      setReplacing(null);
+                    })
                   }
                 >
                   Save meal
