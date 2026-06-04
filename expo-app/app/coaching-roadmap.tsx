@@ -37,14 +37,17 @@ import { PlanChangesApplyToggle } from "../src/components/PlanChangesApplyToggle
 import { useColors } from "../src/theme/ThemeContext";
 import { useUnits } from "../src/theme/UnitsContext";
 import { useAuth } from "../src/theme/AuthContext";
-import { canEditPlans } from "../src/lib/coachingAccess";
+import {
+  canManageNutritionPlans,
+  coachedNutritionPlanMessage,
+} from "../src/lib/coachingAccess";
 import { CoachManagedPlansBanner } from "../src/components/CoachManagedPlansBanner";
 
 export default function CoachingRoadmapScreen() {
   const colors = useColors();
   const { bodyweightUnit } = useUnits();
   const { user } = useAuth();
-  const plansEditable = canEditPlans(user);
+  const plansEditable = canManageNutritionPlans(user);
   const { width } = useWindowDimensions();
   const showTable = width > 960;
   const [roadmap, setRoadmap] = useState<Roadmap>(defaultRoadmap());
@@ -65,7 +68,7 @@ export default function CoachingRoadmapScreen() {
 
   const saveRoadmap = useCallback(
     async (next: Roadmap, silent = false) => {
-      if (!canEditPlans(user)) return false;
+      if (!canManageNutritionPlans(user)) return false;
       if (savingRef.current) return false;
       savingRef.current = true;
       if (!silent) {
@@ -93,7 +96,7 @@ export default function CoachingRoadmapScreen() {
 
   const scheduleSave = useCallback(
     (next: Roadmap) => {
-      if (!canEditPlans(user)) return;
+      if (!canManageNutritionPlans(user)) return;
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
         saveRoadmap(next, false);
@@ -104,7 +107,7 @@ export default function CoachingRoadmapScreen() {
 
   const patchWeek = useCallback(
     (weekStart: string, patch: Partial<RoadmapWeekEntry>) => {
-      if (!canEditPlans(user)) return;
+      if (!canManageNutritionPlans(user)) return;
       setRoadmap((prev) => {
         const weeksMap = { ...prev.weeks };
         weeksMap[weekStart] = { ...(weeksMap[weekStart] || defaultWeekEntry()), ...patch };

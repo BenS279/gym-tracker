@@ -2,6 +2,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { fetchClient } from "../api";
 import { Avatar } from "../components/Avatar";
+import { ClientNutritionPanel } from "../components/nutrition/ClientNutritionPanel";
 import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { avatarHueFromId } from "../lib/avatarHue";
@@ -99,6 +100,8 @@ export function ClientDetailPage() {
               setTab(t);
               if (t === "Programs") {
                 setSearchParams({ tab: "programs" });
+              } else if (t === "Nutrition") {
+                setSearchParams({ tab: "nutrition" });
               } else if (tabParam) {
                 setSearchParams({});
               }
@@ -111,6 +114,8 @@ export function ClientDetailPage() {
 
       {tab === "Programs" ? (
         <ClientWorkoutPlanPage clientId={client.id} embedded />
+      ) : tab === "Nutrition" ? (
+        <ClientNutritionPanel clientId={client.id} />
       ) : (
       <div className="panel">
         <div className="panel-body">
@@ -142,9 +147,6 @@ export function ClientDetailPage() {
           )}
           {tab === "Check-ins" && (
             <p className="muted">Check-in review queue — coming in a later phase.</p>
-          )}
-          {tab === "Nutrition" && (
-            <p className="muted">Nutrition and roadmap editing — coming soon.</p>
           )}
           {tab === "App settings" && (
             <>

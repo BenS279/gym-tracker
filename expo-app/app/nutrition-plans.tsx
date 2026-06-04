@@ -67,7 +67,10 @@ import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../src/lib/normaliz
 import { defaultMealsFromCatalog } from "../src/lib/mealPlanDay";
 import { useColors } from "../src/theme/ThemeContext";
 import { useAuth } from "../src/theme/AuthContext";
-import { canEditPlans } from "../src/lib/coachingAccess";
+import {
+  canManageNutritionPlans,
+  coachedNutritionPlanMessage,
+} from "../src/lib/coachingAccess";
 import { CoachManagedPlansBanner } from "../src/components/CoachManagedPlansBanner";
 
 const DAILY_MACRO_SUMMARY: {
@@ -117,7 +120,7 @@ const COL_FLEX = {
 export default function NutritionPlansScreen() {
   const colors = useColors();
   const { user } = useAuth();
-  const plansEditable = canEditPlans(user);
+  const plansEditable = canManageNutritionPlans(user);
   const params = useLocalSearchParams<{ plan?: string }>();
   const initialPlanDay = mealPlanDayFromParam(params.plan) ?? "training";
   const [planDay, setPlanDay] = useState<MealPlanDay>(initialPlanDay);
@@ -238,8 +241,8 @@ export default function NutritionPlansScreen() {
 
   const persistMeals = useCallback(
     async (nextMeals: Meal[], successMessage?: string) => {
-      if (!canEditPlans(user)) {
-        setHint("Your coach manages nutrition plans.");
+      if (!canManageNutritionPlans(user)) {
+        setHint(coachedNutritionPlanMessage(user));
         setHintError(true);
         return;
       }

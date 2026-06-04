@@ -10,6 +10,19 @@ export function canManageWorkoutPlans(user: AuthUser | null | undefined): boolea
   return !user?.coaching?.isCoached;
 }
 
+/** Create/edit nutrition plans and roadmap — coach portal when client has a coach. */
+export function canManageNutritionPlans(user: AuthUser | null | undefined): boolean {
+  return !user?.coaching?.isCoached;
+}
+
+export function coachedNutritionPlanMessage(user: AuthUser | null | undefined): string {
+  const name = user?.coaching?.coachDisplayName?.trim();
+  if (name) {
+    return `${name} builds your nutrition plans and roadmap in the coach portal. You can follow them here once assigned.`;
+  }
+  return "Your coach builds nutrition plans and roadmap in the coach portal. You can follow them here once assigned.";
+}
+
 export function coachedWorkoutPlanMessage(user: AuthUser | null | undefined): string {
   const name = user?.coaching?.coachDisplayName?.trim();
   if (name) {

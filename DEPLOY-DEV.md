@@ -158,6 +158,14 @@ Sign in at `/coach/login` with a **coach** or **admin** account (same JWT as the
 
 Coaches can edit client programs even when **coach-managed plans** is on (members stay view-only).
 
+**Nutrition & roadmap (Phase C):** open a client → **Nutrition** tab. Coach APIs:
+
+- `GET/POST /api/coach/clients/:clientId/training-day-meals` and `.../rest-day-meals` (same body as member meal endpoints)
+- `GET/POST /api/coach/clients/:clientId/coaching-roadmap`
+- `GET /api/coach/clients/:clientId/ingredients` and `.../ingredients/search?q=...`
+
+Coached members cannot edit nutrition or roadmap in the app when they have a linked coach (coach portal only).
+
 ### Quick checks if `/coach/` fails
 
 | Symptom | Likely cause |

@@ -1,10 +1,14 @@
 import type { CoachClient } from "./types/coach";
+import type { Roadmap } from "./lib/nutrition/coachingRoadmap";
+import type { MealPlanDay } from "./lib/nutrition/mealPlanDay";
 import type {
   ExerciseSearchResult,
   ProgramDayDetail,
   ProgramDaySummary,
   WorkoutProgramSummary,
 } from "./types/workout";
+import type { FoodSearchHit } from "./lib/nutrition/foodSearch";
+import type { IngredientCatalogItem } from "./lib/nutrition/mealMacros";
 
 const COACH_API_BASE = import.meta.env.VITE_COACH_API_BASE ?? "/api/coach";
 const AUTH_API_BASE = "/api/auth";
@@ -234,4 +238,59 @@ export function sortWorkoutPrograms(programs: WorkoutProgramSummary[]): WorkoutP
     if (a.isActive !== b.isActive) return a.isActive ? -1 : 1;
     return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   });
+}
+
+function clientMealsPath(clientId: string, day: MealPlanDay) {
+  const segment = day === "training" ? "training-day-meals" : "rest-day-meals";
+  return `/clients/${encodeURIComponent(clientId)}/${segment}`;
+}
+
+export function fetchClientDayMeals(
+  clientId: string,
+  day: MealPlanDay
+): Promise<{ meals: unknown }> {
+  return apiFetch(clientMealsPath(clientId, day));
+}
+
+export function saveClientDayMeals(
+  clientId: string,
+  day: MealPlanDay,
+  meals: unknown[]
+): Promise<{ meals: unknown }> {
+  return apiFetch(clientMealsPath(clientId, day), {
+    method: "POST",
+    body: { meals },
+  });
+}
+
+export function fetchClientCoachingRoadmap(
+  clientId: string
+): Promise<{ roadmap: Roadmap }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/coaching-roadmap`);
+}
+
+export function saveClientCoachingRoadmap(
+  clientId: string,
+  roadmap: Roadmap
+): Promise<{ roadmap: Roadmap }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/coaching-roadmap`, {
+    method: "POST",
+    body: roadmap,
+  });
+}
+
+export function fetchClientIngredients(
+  clientId: string
+): Promise<{ ingredients: IngredientCatalogItem[] }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/ingredients`);
+}
+
+export function searchClientIngredients(
+  clientId: string,
+  q: string
+): Promise<{ results: FoodSearchHit[] }> {
+  const params = new URLSearchParams({ q });
+  return apiFetch(
+    `/clients/${encodeURIComponent(clientId)}/ingredients/search?${params}`
+  );
 }

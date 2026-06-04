@@ -29,6 +29,7 @@ Open http://localhost:3000/coach/
 - **Clients:** `GET/POST /api/coach/clients`, plan lock `GET/PATCH .../plan-control`
 - **Workout programs:** `GET/POST/DELETE /api/coach/clients/:clientId/workout-programs` (member-equivalent shape; `?id=` / `?dayId=` for detail)
 - **Exercise search:** `GET /api/coach/clients/:clientId/exercises/search?q=`
+- **Nutrition:** `GET/POST .../training-day-meals`, `.../rest-day-meals`, `.../coaching-roadmap`, `.../ingredients` (+ `/search?q=`)
 
 ```powershell
 cd ../server
@@ -50,4 +51,4 @@ Copies `coach-web/dist` → `expo-app/public/coach/`. Included automatically in 
 
 - Dashboard, Clients (workout & nutrition per client), Check-ins, Messaging, Forms, Settings
 
-Check-ins, messaging, nutrition editing, and program templates are still mock/placeholder UI.
+Check-ins, messaging, and program templates are still mock/placeholder UI. Nutrition (meals + roadmap) is editable per client under **Clients → Nutrition**.

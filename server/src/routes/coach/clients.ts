@@ -13,7 +13,10 @@ import {
 } from "../../services/coach-clients.js";
 import { query } from "../../db.js";
 import { coachClientsTableExists } from "../../lib/db-schema.js";
+import { createClientDayMealsRoutes } from "./client-day-meals.js";
+import { clientCoachingRoadmapRoutes } from "./client-coaching-roadmap.js";
 import { clientExercisesRoutes } from "./client-exercises.js";
+import { clientIngredientsRoutes } from "./client-ingredients.js";
 import { clientWorkoutProgramsRoutes } from "./client-workout-programs.js";
 
 export const coachClientsRoutes = new Hono();
@@ -22,6 +25,10 @@ coachClientsRoutes.use("*", coachPortalAuthMiddleware);
 
 coachClientsRoutes.route("/:clientId/workout-programs", clientWorkoutProgramsRoutes);
 coachClientsRoutes.route("/:clientId/exercises", clientExercisesRoutes);
+coachClientsRoutes.route("/:clientId/training-day-meals", createClientDayMealsRoutes("training_day_meals"));
+coachClientsRoutes.route("/:clientId/rest-day-meals", createClientDayMealsRoutes("rest_day_meals"));
+coachClientsRoutes.route("/:clientId/coaching-roadmap", clientCoachingRoadmapRoutes);
+coachClientsRoutes.route("/:clientId/ingredients", clientIngredientsRoutes);
 
 coachClientsRoutes.get("/", async (c) => {
   const coachId = getCoachUserId(c);
