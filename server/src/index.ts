@@ -24,6 +24,7 @@ import { clearDataRoutes } from "./routes/clear-data.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
+import { mountCoachStatic } from "./lib/coach-static.js";
 import { getSchemaHealth, schemaMigrationHint } from "./lib/db-schema.js";
 
 const REQUIRED_TABLES = [
@@ -156,6 +157,10 @@ if (!API_PREFIX) {
 
 if (mountAdminStatic(root)) {
   console.log("Admin UI static serving enabled (ADMIN_SERVE_STATIC=true)");
+}
+
+if (mountCoachStatic(root)) {
+  console.log("Coach UI static serving enabled (COACH_SERVE_STATIC=true)");
 }
 
 if (API_PREFIX) {

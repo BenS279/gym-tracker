@@ -71,7 +71,8 @@ static_sites:
       branch: dev
       deploy_on_push: true
     source_dir: expo-app
-    build_command: npm ci && cd ../admin-web && npm ci && cd ../expo-app && npm run export:web:prod
+    # export:web:prod bundles admin + coach into dist before/after expo export
+    build_command: npm ci && cd ../admin-web && npm ci && cd ../coach-web && npm ci && cd ../expo-app && npm run export:web:prod
     output_dir: dist
     environment_slug: node-js
     catchall_document: index.html

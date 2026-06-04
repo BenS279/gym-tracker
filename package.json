@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "admin:bundle": "node scripts/copy-admin-to-expo-public.mjs",
+    "coach:bundle": "node scripts/copy-coach-to-expo-public.mjs",
     "export:web:prod": "node scripts/export-web-prod.mjs",
     "verify:deploy": "node scripts/verify-deploy-ready.mjs"
   }

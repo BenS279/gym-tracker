@@ -115,6 +115,69 @@ Merging `main` → `dev` updates `app.yaml` on the dev branch; that is fine **if
 
 ---
 
+## Coach portal on dev (`/coach/`)
+
+The coach UI is a static SPA bundled into the **same** static site as the member app and admin (no separate component).
+
+### 1. Push code to the `dev` branch
+
+Commit and push the `coach-web/` folder and related scripts on branch **`dev`** (the dev app deploys from `dev`, not `main`).
+
+### 2. Static site build must include `coach-web`
+
+In **Apps → gym-app-dev → gym-tracker-expo-app → Settings**, the build command should match `.do/app.dev.yaml`:
+
+```text
+npm ci && cd ../admin-web && npm ci && cd ../coach-web && npm ci && cd ../expo-app && npm run export:web:prod
+```
+
+If you edit the App Spec in the DO UI, paste the updated `.do/app.dev.yaml` and **Save** so the static site rebuilds.
+
+### 3. Wait for deploy
+
+**Activity** tab → latest deploy on **gym-tracker-expo-app** must succeed. Build logs should show `Building coach-web...` and `Coach bundle OK`.
+
+### 4. Open the coach portal
+
+```text
+https://gym-app-dev-pwpe4.ondigitalocean.app/coach/
+```
+
+(Replace with your dev app’s default URL if different.)
+
+Use a **trailing slash** or let the page redirect: `/coach` → `/coach/`.
+
+### 5. Sign in (UI preview)
+
+The coach UI uses **placeholder auth** for now: any username/password signs you in as the demo coach. No API calls are required to browse screens.
+
+Real coach/admin login will come when `/api/coach` is implemented.
+
+### Quick checks if `/coach/` fails
+
+| Symptom | Likely cause |
+|---------|----------------|
+| 404 on `/coach/` | Static deploy is old — push `dev` and redeploy static component |
+| Member app instead of coach UI | `dist/coach/index.html` missing — build failed or old `export:web:prod` |
+| Blank page | Open browser devtools → 404 on `/coach/assets/*.js` — rebuild static site |
+| `/api` 404 | API ingress issue — see top of this doc; coach UI still works without API for preview |
+
+### Verify build output locally (optional)
+
+From repo root:
+
+```powershell
+cd coach-web; npm install; cd ..
+cd admin-web; npm ci; cd ..
+cd expo-app; npm ci
+$env:EXPO_PUBLIC_API_BASE_URL="https://gym-app-dev-pwpe4.ondigitalocean.app/api"
+npm run export:web:prod
+```
+
+Then confirm `expo-app/dist/coach/index.html` contains `Gym Tracker Coach`.
+
+---
+
 ## Common mistakes
 
 | Mistake | Result |

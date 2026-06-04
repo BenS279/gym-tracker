@@ -2,7 +2,7 @@
 
 
 
-Two **DigitalOcean App Platform** components on one domain (admin SPA is bundled into the member static export):
+Two **DigitalOcean App Platform** components on one domain (admin and coach SPAs are bundled into the member static export):
 
 
 
@@ -12,7 +12,7 @@ Two **DigitalOcean App Platform** components on one domain (admin SPA is bundled
 
 | **API** (Web Service) | `server/` | `https://gym.sleeps.dev/api/*` |
 
-| **Member app** (Static Site) | `expo-app/` export (includes `public/admin/`) | `https://gym.sleeps.dev/` and `/admin/` |
+| **Member app** (Static Site) | `expo-app/` export (includes `public/admin/`, `public/coach/`) | `https://gym.sleeps.dev/`, `/admin/`, `/coach/` |
 
 
 

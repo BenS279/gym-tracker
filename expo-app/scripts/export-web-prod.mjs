@@ -15,6 +15,7 @@ const apiBase =
   process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://gym.sleeps.dev/api";
 
 execSync("node scripts/copy-admin.mjs", { cwd: expoApp, stdio: "inherit" });
+execSync("node scripts/copy-coach.mjs", { cwd: expoApp, stdio: "inherit" });
 
 console.log(`Exporting Expo web (EXPO_PUBLIC_API_BASE_URL=${apiBase})...`);
 execSync("npx expo export -p web", {
@@ -27,6 +28,11 @@ execSync("npx expo export -p web", {
 });
 
 execSync("node scripts/copy-admin.mjs --skip-build --dist-only", {
+  cwd: expoApp,
+  stdio: "inherit",
+});
+
+execSync("node scripts/copy-coach.mjs --skip-build --dist-only", {
   cwd: expoApp,
   stdio: "inherit",
 });
@@ -59,5 +65,17 @@ if (!fs.existsSync(adminAssets) || !fs.readdirSync(adminAssets).some((f) => f.en
 console.log(
   `Admin bundle OK — admin ${fs.statSync(adminIndex).size}B, member ${rootHtml ? fs.statSync(rootIndex).size : 0}B`
 );
+
+const coachIndex = path.join(expoApp, "dist", "coach", "index.html");
+if (!fs.existsSync(coachIndex)) {
+  console.error("dist/coach/index.html missing — coach bundle failed");
+  process.exit(1);
+}
+const coachHtml = fs.readFileSync(coachIndex, "utf8");
+if (!coachHtml.includes("Gym Tracker Coach")) {
+  console.error('dist/coach/index.html is not the coach SPA (missing "Gym Tracker Coach")');
+  process.exit(1);
+}
+console.log(`Coach bundle OK — coach ${fs.statSync(coachIndex).size}B`);
 
 console.log("Production export ready at expo-app/dist/");
