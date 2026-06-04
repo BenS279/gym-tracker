@@ -15,6 +15,8 @@ import { MutedText } from "../MutedText";
 import { PrimaryButton } from "../PrimaryButton";
 import { SectionTitle } from "../SectionTitle";
 import { useColors } from "../../theme/ThemeContext";
+import { useAuth } from "../../theme/AuthContext";
+import { canEditPlans } from "../../lib/coachingAccess";
 
 interface WorkoutProgramsPanelProps {
   /** Show intro copy at the top. */
@@ -34,6 +36,8 @@ export function WorkoutProgramsPanel({
   onProgramsChanged,
   onActiveProgramDeleted,
 }: WorkoutProgramsPanelProps) {
+  const { user } = useAuth();
+  const plansEditable = canEditPlans(user);
   const colors = useColors();
   const [programs, setPrograms] = useState<ProgramSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -189,7 +193,7 @@ export function WorkoutProgramsPanel({
                     }
                     disabled={isDuplicating}
                   />
-                  {isEditing ? null : (
+                  {isEditing || !plansEditable ? null : (
                     <GhostButton
                       title="Edit"
                       onPress={() =>
@@ -198,16 +202,20 @@ export function WorkoutProgramsPanel({
                       disabled={isDuplicating}
                     />
                   )}
-                  <GhostButton
-                    title={isDuplicating ? "Duplicating…" : "Duplicate"}
-                    onPress={() => duplicate(p)}
-                    disabled={isDuplicating || duplicatingId != null}
-                  />
-                  <GhostButton
-                    title="Delete"
-                    onPress={() => remove(p)}
-                    disabled={isDuplicating}
-                  />
+                  {plansEditable ? (
+                    <GhostButton
+                      title={isDuplicating ? "Duplicating…" : "Duplicate"}
+                      onPress={() => duplicate(p)}
+                      disabled={isDuplicating || duplicatingId != null}
+                    />
+                  ) : null}
+                  {plansEditable ? (
+                    <GhostButton
+                      title="Delete"
+                      onPress={() => remove(p)}
+                      disabled={isDuplicating}
+                    />
+                  ) : null}
                 </View>
               </View>
             );
@@ -215,11 +223,13 @@ export function WorkoutProgramsPanel({
         </View>
       )}
 
-      <PrimaryButton
-        title={isCreating ? "Start another program" : "New program"}
-        onPress={startNewProgram}
-        style={styles.newBtn}
-      />
+      {plansEditable ? (
+        <PrimaryButton
+          title={isCreating ? "Start another program" : "New program"}
+          onPress={startNewProgram}
+          style={styles.newBtn}
+        />
+      ) : null}
 
       {hint ? <MutedText error>{hint}</MutedText> : null}
     </Card>

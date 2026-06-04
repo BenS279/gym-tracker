@@ -239,6 +239,20 @@ npm.cmd run db:seed-dev
 
 Or: `npm.cmd run db:create-user -- myuser mypassword "My Name"`
 
+### Coach-managed plans (no `psql` required)
+
+From `server/` (set `$env:DATABASE_URL` to your dev DB when not local):
+
+```powershell
+npm.cmd run db:migrate
+npm.cmd run db:create-user -- coach coach123 "Demo Coach"
+npm.cmd run db:promote-coach -- coach
+npm.cmd run db:link-coach-client -- coach ben
+```
+
+- Member app: sign in as **ben** / **ben123** → plan editing locked  
+- Coach portal: **coach** / **coach123** at `/coach/` → client **ben** → App settings → toggle
+
 ### `"database": true`, tables OK — wrong credentials
 
 Create a user or use seed accounts above. Prod users do not exist on the dev database.

@@ -7,6 +7,7 @@ import { normalizePlanChangesApplyTo } from "../lib/plan-changes-week.js";
 import { jsonError, parseJsonBody } from "../lib/http.js";
 import { upsertUserJson } from "../lib/upsert.js";
 import { reconcileRoadmapMealSnapshots } from "../services/roadmap-snapshots.js";
+import { requireMemberPlanEdit } from "../lib/member-plan-edit.js";
 
 function defaultRoadmap() {
   return {
@@ -167,8 +168,8 @@ coachingRoadmapRoutes.get("/", async (c) => {
 });
 
 coachingRoadmapRoutes.post("/", async (c) => {
-  const userId = getAuthUserId(c);
   try {
+    const userId = await requireMemberPlanEdit(c);
     const body = await parseJsonBody(c);
     const roadmap = sanitizeRoadmap(body);
     await upsertUserJson("coaching_roadmap", userId, roadmap);

@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { COACH_USER } from "./mock/data";
+import { authLogin, getToken, setToken } from "./api";
 
 export interface CoachUser {
   id: string;
@@ -15,43 +15,45 @@ interface AuthContextValue {
   logout: () => void;
 }
 
-const STORAGE_KEY = "gym_coach_ui_session";
-
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-function loadSession(): CoachUser | null {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as CoachUser;
-  } catch {
-    return null;
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CoachUser | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setUser(loadSession());
+    const token = getToken();
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1] ?? ""));
+      setUser({
+        id: payload.sub,
+        username: payload.username ?? "",
+        displayName: payload.displayName ?? payload.sub,
+        role: "coach",
+      });
+    } catch {
+      setToken(null);
+    }
     setLoading(false);
   }, []);
 
-  const login = useCallback(async (_username: string, _password: string) => {
-    await new Promise((r) => setTimeout(r, 400));
-    const session: CoachUser = {
-      id: COACH_USER.id,
-      username: COACH_USER.username,
-      displayName: COACH_USER.displayName,
-      role: "coach",
-    };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-    setUser(session);
+  const login = useCallback(async (username: string, password: string) => {
+    const data = await authLogin(username, password);
+    setToken(data.token);
+    setUser({
+      id: data.user.id,
+      username: data.user.username,
+      displayName: data.user.displayName,
+      role: data.user.role as "coach" | "admin",
+    });
   }, []);
 
   const logout = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    setToken(null);
     setUser(null);
   }, []);
 

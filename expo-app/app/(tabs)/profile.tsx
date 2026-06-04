@@ -44,7 +44,7 @@ export default function ProfileScreen() {
 
   const { colors, settings } = useTheme();
 
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
 
   const [stats, setStats] = useState<ProfileStats | null>(null);
 
@@ -100,9 +100,11 @@ export default function ProfileScreen() {
 
     useCallback(() => {
 
+      void refreshUser();
+
       loadProfile(hasLoadedRef.current);
 
-    }, [loadProfile])
+    }, [loadProfile, refreshUser])
 
   );
 
@@ -143,6 +145,13 @@ export default function ProfileScreen() {
         Signed in as {user?.username ?? "unknown"}.
 
       </MutedText>
+
+      {user?.coaching?.isCoached ? (
+        <MutedText style={styles.cardIntro}>
+          Coached by {user.coaching.coachDisplayName?.trim() || "your coach"}
+          {user.coaching.coachManagesPlans ? " · plans managed by coach" : ""}.
+        </MutedText>
+      ) : null}
 
       <ProfilePlaceholderRow
 
@@ -353,6 +362,26 @@ export default function ProfileScreen() {
               </MutedText>
 
             )}
+
+            {user?.coaching?.isCoached ? (
+              <View style={[styles.coachPill, { backgroundColor: colors.pillBg, borderColor: colors.border }]}>
+                <Ionicons name="school-outline" size={16} color={colors.accent} />
+                <View style={styles.coachCopy}>
+                  <Text style={[styles.coachTitle, { color: colors.text }]}>
+                    Coach: {user.coaching.coachDisplayName?.trim() || "Assigned"}
+                  </Text>
+                  {user.coaching.coachManagesPlans ? (
+                    <MutedText style={styles.coachSub}>
+                      Your coach manages your workout and nutrition plans.
+                    </MutedText>
+                  ) : (
+                    <MutedText style={styles.coachSub}>
+                      You can edit your own plans in the app.
+                    </MutedText>
+                  )}
+                </View>
+              </View>
+            ) : null}
 
           </View>
 
@@ -581,6 +610,48 @@ const styles = StyleSheet.create({
   programHint: {
 
     fontSize: 13,
+
+  },
+
+  coachPill: {
+
+    flexDirection: "row",
+
+    alignItems: "flex-start",
+
+    gap: 8,
+
+    borderWidth: 1,
+
+    borderRadius: 12,
+
+    paddingHorizontal: 12,
+
+    paddingVertical: 10,
+
+  },
+
+  coachCopy: {
+
+    flex: 1,
+
+    gap: 4,
+
+  },
+
+  coachTitle: {
+
+    fontSize: 13,
+
+    fontWeight: "600",
+
+  },
+
+  coachSub: {
+
+    fontSize: 12,
+
+    lineHeight: 17,
 
   },
 

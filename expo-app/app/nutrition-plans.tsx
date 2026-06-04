@@ -66,6 +66,9 @@ import { MealPlanDayToggle } from "../src/components/MealPlanDayToggle";
 import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../src/lib/normalizeMeals";
 import { defaultMealsFromCatalog } from "../src/lib/mealPlanDay";
 import { useColors } from "../src/theme/ThemeContext";
+import { useAuth } from "../src/theme/AuthContext";
+import { canEditPlans } from "../src/lib/coachingAccess";
+import { CoachManagedPlansBanner } from "../src/components/CoachManagedPlansBanner";
 
 const DAILY_MACRO_SUMMARY: {
   key: MacroColorKey;
@@ -113,6 +116,8 @@ const COL_FLEX = {
 
 export default function NutritionPlansScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const plansEditable = canEditPlans(user);
   const params = useLocalSearchParams<{ plan?: string }>();
   const initialPlanDay = mealPlanDayFromParam(params.plan) ?? "training";
   const [planDay, setPlanDay] = useState<MealPlanDay>(initialPlanDay);
@@ -233,6 +238,11 @@ export default function NutritionPlansScreen() {
 
   const persistMeals = useCallback(
     async (nextMeals: Meal[], successMessage?: string) => {
+      if (!canEditPlans(user)) {
+        setHint("Your coach manages nutrition plans.");
+        setHintError(true);
+        return;
+      }
       const payload = nextMeals.map(sanitizeMealForSave);
       const { apiPath, syncRoadmap } = MEAL_PLAN_DAY_CONFIG[planDay];
       setSaving(true);
@@ -266,7 +276,7 @@ export default function NutritionPlansScreen() {
         setSaving(false);
       }
     },
-    [catalog, loadTemplates, planDay]
+    [catalog, loadTemplates, planDay, user]
   );
 
   const applyTemplate = (mealIndex: number, template: MealTemplate) => {
@@ -509,6 +519,7 @@ export default function NutritionPlansScreen() {
         subtitle={planDay === "training" ? "Training day meals" : "Rest day meals"}
         back
       />
+      <CoachManagedPlansBanner user={user} />
 
       <Card>
         <MealPlanDayToggle value={planDay} onChange={handlePlanDayChange} />
@@ -537,7 +548,7 @@ export default function NutritionPlansScreen() {
                   meal={meal}
                   onSelectOption={(option) => void selectMealOption(mealIndex, option)}
                 />
-                {!isEditing ? (
+                {!isEditing && plansEditable ? (
                   <Pressable
                     onPress={() => {
                       setAddingIngredientMealIndex(null);
@@ -877,7 +888,7 @@ export default function NutritionPlansScreen() {
           );
         })}
 
-      {!loading ? (
+      {!loading && plansEditable ? (
         <PrimaryButton
           title="Add meal"
           onPress={() => void addMeal()}

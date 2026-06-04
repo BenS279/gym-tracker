@@ -1,0 +1,92 @@
+import { query } from "../db.js";
+import { coachClientsTableExists } from "../lib/db-schema.js";
+import { jsonError } from "../lib/http.js";
+
+export interface MemberCoachingStatus {
+  isCoached: boolean;
+  coachManagesPlans: boolean;
+  coachId: string | null;
+  coachDisplayName: string | null;
+}
+
+const NO_COACHING: MemberCoachingStatus = {
+  isCoached: false,
+  coachManagesPlans: false,
+  coachId: null,
+  coachDisplayName: null,
+};
+
+export async function fetchMemberCoachingStatus(
+  clientId: string
+): Promise<MemberCoachingStatus> {
+  if (!(await coachClientsTableExists())) {
+    return NO_COACHING;
+  }
+
+  const res = await query<{
+    coach_id: string;
+    coach_manages_plans: boolean;
+    display_name: string;
+  }>(
+    `SELECT cc.coach_id, cc.coach_manages_plans, u.display_name
+     FROM coach_clients cc
+     JOIN users u ON u.id = cc.coach_id
+     WHERE cc.client_id = $1 AND cc.status = 'active'
+     LIMIT 1`,
+    [clientId]
+  );
+  const row = res.rows[0];
+  if (!row) {
+    return NO_COACHING;
+  }
+
+  return {
+    isCoached: true,
+    coachManagesPlans: row.coach_manages_plans,
+    coachId: row.coach_id,
+    coachDisplayName: row.display_name,
+  };
+}
+
+export function memberCanEditPlans(status: MemberCoachingStatus): boolean {
+  if (!status.isCoached) return true;
+  return !status.coachManagesPlans;
+}
+
+export async function assertMemberCanEditPlans(userId: string): Promise<void> {
+  const status = await fetchMemberCoachingStatus(userId);
+  if (!memberCanEditPlans(status)) {
+    jsonError(
+      403,
+      "Your coach manages your workout and nutrition plans. Ask your coach to make changes."
+    );
+  }
+}
+
+export async function assertCoachCanAccessClient(
+  coachId: string,
+  clientId: string,
+  isAdmin: boolean
+): Promise<void> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+  if (isAdmin) {
+    const client = await query<{ id: string }>(
+      `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [clientId]
+    );
+    if (!client.rows[0]) jsonError(404, "Client not found.");
+    return;
+  }
+
+  const res = await query<{ coach_id: string }>(
+    `SELECT coach_id FROM coach_clients
+     WHERE client_id = $1 AND coach_id = $2 AND status = 'active'
+     LIMIT 1`,
+    [clientId, coachId]
+  );
+  if (!res.rows[0]) {
+    jsonError(403, "You do not have access to this client.");
+  }
+}

@@ -32,9 +32,14 @@ import {
 } from "../../src/lib/workout";
 import { resolveWorkoutEditorProgramId } from "../../src/lib/workoutNavigation";
 import { useColors } from "../../src/theme/ThemeContext";
+import { useAuth } from "../../src/theme/AuthContext";
+import { canEditPlans } from "../../src/lib/coachingAccess";
+import { CoachManagedPlansBanner } from "../../src/components/CoachManagedPlansBanner";
 
 export default function WorkoutPlanScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const plansEditable = canEditPlans(user);
   const { width: windowWidth } = useWindowDimensions();
   const { programId: programIdParam } = useLocalSearchParams<{ programId: string }>();
   const programId = Number(programIdParam);
@@ -241,6 +246,7 @@ export default function WorkoutPlanScreen() {
   return (
     <Screen scroll={false}>
       <AppHeader subtitle={program?.name ?? "Program"} back />
+      <CoachManagedPlansBanner user={user} />
 
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
@@ -249,11 +255,13 @@ export default function WorkoutPlanScreen() {
           {dayStrip}
 
           <View style={styles.topActions}>
-            <GhostButton
-              title={openingEditor ? "Opening…" : "Edit workouts"}
-              onPress={handleEditWorkouts}
-              disabled={openingEditor}
-            />
+            {plansEditable ? (
+              <GhostButton
+                title={openingEditor ? "Opening…" : "Edit workouts"}
+                onPress={handleEditWorkouts}
+                disabled={openingEditor}
+              />
+            ) : null}
             {viewingNonDefault ? (
               <GhostButton title="Set as default program" onPress={handleSetActive} />
             ) : null}

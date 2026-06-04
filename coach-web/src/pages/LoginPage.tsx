@@ -36,7 +36,7 @@ export function LoginPage() {
         <h1>Coach Portal</h1>
         <p className="muted">Sign in with your coach or admin account.</p>
         <p className="muted" style={{ fontSize: "0.8125rem", marginBottom: "1rem" }}>
-          UI preview: any username/password will sign you in with placeholder data.
+          Sign in with a coach or admin account from your Gym Tracker database.
         </p>
         {error ? <p className="error">{error}</p> : null}
         <div className="field">

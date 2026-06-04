@@ -16,6 +16,7 @@ import {
 } from "../services/roadmap-change-notes.js";
 import { mergeMealsIntoTemplates } from "../services/meal-templates.js";
 import type { Meal } from "../services/roadmap-sync.js";
+import { requireMemberPlanEdit } from "../lib/member-plan-edit.js";
 
 export function createDayMealsRoutes(config: {
   table: Extract<UserJsonTable, "training_day_meals" | "rest_day_meals">;
@@ -46,8 +47,8 @@ export function createDayMealsRoutes(config: {
   });
 
   routes.post("/", async (c) => {
-    const userId = getAuthUserId(c);
     try {
+      const userId = await requireMemberPlanEdit(c);
       const body = await parseJsonBody(c);
       const meals = sanitizeMealsPayload(body.meals);
       const devDateHeader = getDevDateHeader(c);

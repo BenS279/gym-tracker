@@ -21,6 +21,9 @@ import {
 } from "../src/lib/workoutProgramEditor";
 import { fetchProgram, saveProgram, type ProgramDayDetail } from "../src/lib/workout";
 import { useColors } from "../src/theme/ThemeContext";
+import { useAuth } from "../src/theme/AuthContext";
+import { canEditPlans } from "../src/lib/coachingAccess";
+import { CoachManagedPlansBanner } from "../src/components/CoachManagedPlansBanner";
 
 function DaySummaryCard({
   day,
@@ -122,6 +125,8 @@ function DayPreviewList({ day }: { day: EditorDay }) {
 
 export default function WorkoutProgramEditorScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const plansEditable = canEditPlans(user);
   const { programId: programIdParam } = useLocalSearchParams<{ programId?: string }>();
   const programId = programIdParam ? Number(programIdParam) : 0;
 
@@ -238,6 +243,25 @@ export default function WorkoutProgramEditorScreen() {
 
   const isCreating = programId === 0;
   const saveLabel = isCreating ? "Create program" : "Save changes";
+
+  if (!plansEditable) {
+    return (
+      <Screen scroll contentStyle={styles.screenContent}>
+        <AppHeader subtitle="Workout programs" back />
+        <CoachManagedPlansBanner user={user} />
+        <MutedText style={styles.lead}>
+          Your coach manages workout plans. Open a program to follow workouts; edits are done in the
+          coach portal.
+        </MutedText>
+        <WorkoutProgramsPanel
+          key={panelKey}
+          showIntro
+          activeProgramId={programId > 0 ? programId : undefined}
+          replaceNavigation
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen scroll contentStyle={styles.screenContent}>

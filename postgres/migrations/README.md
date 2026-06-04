@@ -10,6 +10,7 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `008_rest_day_meals.sql` | Rest day meal plans table (mirrors `training_day_meals`) |
 | `009_admin.sql` | User roles/status, `login_events`, `admin_audit_log` |
 | `010_user_password_coach_role.sql` | `must_reset_password` column, `coach` role |
+| `015_coach_clients.sql` | Coach–client links; `coach_manages_plans` locks member plan editing |
 
 ## Production upgrades (existing databases)
 

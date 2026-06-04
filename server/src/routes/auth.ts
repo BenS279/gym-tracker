@@ -21,6 +21,7 @@ import {
 } from "../lib/db-schema.js";
 import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
+import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 
 function publicAuthUser(user: {
   id: string;
@@ -35,6 +36,24 @@ function publicAuthUser(user: {
     displayName: user.display_name,
     role: user.role,
     mustResetPassword: user.must_reset_password,
+  };
+}
+
+async function publicAuthUserWithCoaching(user: {
+  id: string;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  must_reset_password: boolean;
+}) {
+  const coaching = await fetchMemberCoachingStatus(user.id);
+  return {
+    ...publicAuthUser(user),
+    coaching: {
+      isCoached: coaching.isCoached,
+      coachManagesPlans: coaching.coachManagesPlans,
+      coachDisplayName: coaching.coachDisplayName,
+    },
   };
 }
 
@@ -86,7 +105,7 @@ authRoutes.post("/login", async (c) => {
 
     return c.json({
       token,
-      user: publicAuthUser(user),
+      user: await publicAuthUserWithCoaching(user),
       mustResetPassword: user.must_reset_password,
     });
   } catch (err) {
@@ -226,7 +245,7 @@ authRoutes.get("/me", authMiddleware, async (c) => {
       return c.json({ error: "User not found." }, 404);
     }
     return c.json({
-      user: publicAuthUser(user),
+      user: await publicAuthUserWithCoaching(user),
     });
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);

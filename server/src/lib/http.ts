@@ -20,7 +20,11 @@ export async function parseJsonBody(c: Context): Promise<Record<string, unknown>
   }
 }
 
-export function jsonError(status: 400 | 404 | 405 | 409 | 500, error: string, extra?: Record<string, unknown>): never {
+export function jsonError(
+  status: 400 | 403 | 404 | 405 | 409 | 500 | 503,
+  error: string,
+  extra?: Record<string, unknown>
+): never {
   throw new HTTPException(status, {
     res: Response.json({ error, ...extra }, { status }),
   });

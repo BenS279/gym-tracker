@@ -23,6 +23,7 @@ import { authRoutes } from "./routes/auth.js";
 import { clearDataRoutes } from "./routes/clear-data.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
+import { coachRoutes } from "./routes/coach/index.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
 import { mountCoachStatic } from "./lib/coach-static.js";
 import { getSchemaHealth, schemaMigrationHint } from "./lib/db-schema.js";
@@ -141,6 +142,7 @@ for (const [path, routes] of phpRoutes) {
 
 if (API_PREFIX) {
   api.route("/admin", adminRoutes);
+  api.route("/coach", coachRoutes);
 }
 
 api.all("*", (c) => c.json({ error: "Not found." }, 404));
@@ -153,6 +155,11 @@ if (!API_PREFIX) {
   adminApi.use("*", appCors);
   adminApi.route("/", adminRoutes);
   root.route("/admin/api", adminApi);
+
+  const coachApi = new Hono();
+  coachApi.use("*", appCors);
+  coachApi.route("/", coachRoutes);
+  root.route("/coach/api", coachApi);
 }
 
 if (mountAdminStatic(root)) {

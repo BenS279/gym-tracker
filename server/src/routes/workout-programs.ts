@@ -13,6 +13,7 @@ import {
   programHasWorkoutContent,
 } from "../services/roadmap-change-notes.js";
 import { ensurePreferencesRow } from "../lib/workout.js";
+import { requireMemberPlanEdit } from "../lib/member-plan-edit.js";
 
 type DayType = "workout" | "rest";
 
@@ -290,8 +291,8 @@ workoutProgramsRoutes.get("/", async (c) => {
 });
 
 workoutProgramsRoutes.post("/", async (c) => {
-  const userId = getAuthUserId(c);
   try {
+    const userId = await requireMemberPlanEdit(c);
     const body = await parseJsonBody(c);
     const action = String(c.req.query("action") || body.action || "");
     if (action === "setActive") {
@@ -342,8 +343,8 @@ workoutProgramsRoutes.post("/", async (c) => {
 });
 
 workoutProgramsRoutes.delete("/", async (c) => {
-  const userId = getAuthUserId(c);
   try {
+    const userId = await requireMemberPlanEdit(c);
     const id = Math.trunc(Number(c.req.query("id") || 0));
     if (id <= 0) jsonError(400, "Program id is required.");
     const active = await query<{ c: string }>(

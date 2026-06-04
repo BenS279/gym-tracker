@@ -77,6 +77,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     admin_audit_log,
     ingredient_submissions,
     ingredient_catalog_approval_status,
+    coach_clients,
   ] = await Promise.all([
     columnExists("users", "role"),
     columnExists("users", "status"),
@@ -87,6 +88,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     tableExists("admin_audit_log"),
     tableExists("ingredient_submissions"),
     columnExists("ingredient_catalog", "approval_status"),
+    tableExists("coach_clients"),
   ]);
   return {
     users_role,
@@ -98,6 +100,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     admin_audit_log,
     ingredient_submissions,
     ingredient_catalog_approval_status,
+    coach_clients,
   };
 }
 
@@ -112,6 +115,10 @@ export function schemaMigrationHint(schema: Record<string, boolean>): string | n
   const needs010 = !schema.users_must_reset_password;
   const needs011 = !schema.ingredient_submissions;
   const needs012 = !schema.ingredient_catalog_approval_status;
+  const needs015 = !schema.coach_clients;
+  if (needs015) {
+    return "Run: cd server && npm run db:migrate (015_coach_clients.sql)";
+  }
   if (needs011 || needs012) {
     return "Run: cd server && npm run db:migrate (011_ingredient_submissions.sql, 012_catalog_approval_status.sql)";
   }
@@ -130,6 +137,10 @@ export async function usersHasLastLoginAt(): Promise<boolean> {
 
 export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
+}
+
+export async function coachClientsTableExists(): Promise<boolean> {
+  return tableExists("coach_clients");
 }
 
 /** Clears cached schema checks (for tests). */

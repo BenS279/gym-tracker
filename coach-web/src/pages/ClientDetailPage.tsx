@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { PlaceholderBanner } from "../components/PlaceholderBanner";
 import { clientById } from "../mock/data";
+import { PlanControlToggle } from "../components/PlanControlToggle";
 
 const TABS = ["Overview", "Check-ins", "Programs", "Nutrition", "App settings", "Messages"] as const;
 
@@ -106,10 +107,13 @@ export function ClientDetailPage() {
             <p className="muted">Training day meals, rest day meals, and coaching roadmap.</p>
           )}
           {tab === "App settings" && (
-            <p className="muted">
-              Clients keep full control of their app layout and theme. Coaches will suggest defaults
-              here; client overrides win (future phase).
-            </p>
+            <>
+              <h3 style={{ margin: "0 0 0.75rem", fontSize: "0.95rem" }}>Plan editing</h3>
+              <PlanControlToggle clientId={client.id} />
+              <p className="muted" style={{ marginTop: "1.25rem" }}>
+                Homepage layout, theme, and labels remain client-controlled (future coach suggestions).
+              </p>
+            </>
           )}
           {tab === "Messages" && (
             <p className="muted">

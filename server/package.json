@@ -17,6 +17,8 @@
     "db:seed-exercises": "tsx scripts/seed-default-exercises.ts",
     "db:create-user": "tsx scripts/create-user.ts",
     "db:promote-admin": "tsx scripts/promote-admin.ts",
+    "db:promote-coach": "tsx scripts/promote-coach.ts",
+    "db:link-coach-client": "tsx scripts/link-coach-client.ts",
     "admin:build": "npm run build --prefix ../admin-web",
     "admin:build:prod": "npm run build:prod --prefix ../admin-web",
     "admin:dev": "npm run dev --prefix ../admin-web"
