@@ -1043,6 +1043,23 @@ textarea {
   padding: 0 1.25rem 1.25rem;
 }
 
+.default-plan-selector-wrap {
+  padding-top: 0;
+}
+
+.default-plan-selector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.success-text {
+  margin: 0.75rem 0 0;
+  color: var(--success);
+  font-size: 0.875rem;
+}
+
 .default-plan-hero {
   display: grid;
   grid-template-columns: 1fr auto;
