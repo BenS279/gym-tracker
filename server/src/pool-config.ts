@@ -1,20 +1,36 @@
 import type pg from "pg";
 
+/** Recover from accidental PowerShell paste in DO env vars. */
+export function normalizeDatabaseUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const match = trimmed.match(/postgres(?:ql)?:\/\/[^\s"'`]+/i);
+  if (match && (trimmed.includes("$env:") || /DATABASE_URL\s*=/.test(trimmed))) {
+    return match[0]!;
+  }
+  return trimmed;
+}
+
 function isManagedSsl(connectionString: string): boolean {
   return (
-    /sslmode=require/i.test(connectionString) ||
-    /\.ondigitalocean\.com/i.test(connectionString)
+    /sslmode=(require|verify-ca|verify-full|prefer)/i.test(connectionString) ||
+    /\.ondigitalocean\.com/i.test(connectionString) ||
+    /:25060\//.test(connectionString) ||
+    /:25060\?/.test(connectionString)
   );
 }
 
 /** Pool options for scripts and API — DigitalOcean / managed Postgres over SSL from Node. */
 export function poolOptions(connectionString: string): pg.PoolConfig {
-  if (!isManagedSsl(connectionString)) {
-    return { connectionString };
+  const normalized = normalizeDatabaseUrl(connectionString);
+
+  if (!isManagedSsl(normalized)) {
+    return { connectionString: normalized };
   }
 
-  // pg v8+ treats sslmode=require as verify-full unless libpq compat is enabled.
-  let url = connectionString;
+  // pg v8+ honors sslmode=require as verify-full; drop it and use explicit ssl config.
+  let url = normalized.replace(/([?&])sslmode=[^&]*/gi, "$1").replace(/[?&]$/, "");
+  if (url.endsWith("?")) url = url.slice(0, -1);
+
   if (!/uselibpqcompat=true/i.test(url)) {
     url += url.includes("?") ? "&uselibpqcompat=true" : "?uselibpqcompat=true";
   }

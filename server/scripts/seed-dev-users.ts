@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { poolOptions } from "../src/pool-config.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SEED_FILE = path.resolve(__dirname, "../../postgres/seed-dev.sql");
@@ -24,7 +25,7 @@ async function main(): Promise<void> {
   }
 
   const sql = fs.readFileSync(SEED_FILE, "utf8");
-  const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  const pool = new pg.Pool(poolOptions(process.env.DATABASE_URL ?? DATABASE_URL));
   const client = await pool.connect();
 
   try {

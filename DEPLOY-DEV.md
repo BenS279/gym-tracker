@@ -1,0 +1,181 @@
+# Dev deployment (DigitalOcean App Platform)
+
+Dev app URL example: `https://gym-app-dev-pwpe4.ondigitalocean.app`
+
+**Use `.do/app.dev.yaml` for the dev app — not `.do/app.yaml` (prod).**
+
+---
+
+## Symptom: `/api` and `/api/health` return 404, but `/` and `/admin/` work
+
+The **static site** is deployed; the **Web Service (API) is not receiving traffic**.
+
+Server logs show `Gym Tracker API listening on .../api` but the public URL returns plain text `404 Not Found` (not JSON) — DigitalOcean is not routing `/api` to the Web Service.
+
+**Fix:** add **`ingress` rules** at the app level (see `.do/app.dev.yaml`). Per-component `routes` alone is often not enough on newer App Platform apps.
+
+### Apply the fix (recommended)
+
+1. Commit/push `.do/app.dev.yaml` on branch **`dev`**
+2. DigitalOcean → **Apps → gym-app-dev → Settings → App Spec**
+3. Click **Edit** → replace the whole spec with the contents of **`.do/app.dev.yaml`**
+4. If you already have a `gym-db-dev` database, remove the `databases:` block from the spec before saving (or DO may try to create a duplicate) — keep `DATABASE_URL` linked in the UI
+5. **Save** → wait for redeploy
+6. Test: `https://YOUR-DEV-URL.ondigitalocean.app/api/health`
+
+The spec must include:
+
+```yaml
+ingress:
+  rules:
+    - match:
+        path:
+          prefix: /api
+      component:
+        name: gym-tracker-server
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /
+      component:
+        name: gym-tracker-expo-app
+```
+
+`/api` rule **must be above** `/` in the list.
+
+---
+
+## Symptom (older notes): static only, no Web Service
+
+## Fix (choose one)
+
+### A. Add the missing Web Service (fastest if app already exists)
+
+1. DigitalOcean → **Apps** → your **dev** app → **Components**
+2. You must see **two** components:
+   - **Web Service** (`server`) — API
+   - **Static Site** (`expo-app`) — member + admin UI
+3. If only Static Site exists → **Create** → **Web Service**:
+   - Source: GitHub `BenS279/gym-tracker`, branch **`dev`**
+   - Source directory: `server`
+   - Build: `npm ci`
+   - Run: `npm start`
+   - HTTP port: **3000**
+4. **Environment variables** (Web Service):
+   - `API_PATH_PREFIX` = `/api`
+   - `DATABASE_URL` = link to **gym-db-dev** (not prod)
+   - `JWT_SECRET` = (dev secret)
+   - `NODE_ENV` = `production`
+5. **HTTP request routes** (Web Service):
+   - Path: **`/api`**
+   - **Preserve path prefix: ON** (required)
+6. **Health check**: `/api/health`, port 3000
+7. **Deploy** and wait until Web Service status is **Running**
+8. Test: `https://YOUR-DEV-URL.ondigitalocean.app/api/health` → JSON with `"ok": true`
+
+### B. Re-apply app spec from repo
+
+1. Merge/commit `.do/app.dev.yaml` on branch **`dev`**
+2. Dev app → **Settings** → **App Spec**
+3. If synced from GitHub: ensure dev app uses **`dev` branch** and ideally **`.do/app.dev.yaml`** (not prod `app.yaml`)
+4. Or **Edit Spec** → paste contents of `.do/app.dev.yaml` → **Save** → deploy
+5. If spec tries to create a second database, attach your existing **gym-db-dev** in the UI and remove duplicate DB from spec if needed
+
+### C. Recreate dev app (clean slate)
+
+1. Note dev DB connection string (keep **gym-db-dev** — don’t delete the database)
+2. Create new app → GitHub → branch **`dev`**
+3. Import spec from `.do/app.dev.yaml`
+4. Set `JWT_SECRET`, link existing database if prompted
+5. Update `EXPO_PUBLIC_API_BASE_URL` in spec if your default URL changed
+
+---
+
+## Do not sync prod `.do/app.yaml` to the dev app
+
+| File | Branch | Used by |
+|------|--------|---------|
+| `.do/app.yaml` | `main` | **Production** app only |
+| `.do/app.dev.yaml` | `dev` | **Dev** app only |
+
+Merging `main` → `dev` updates `app.yaml` on the dev branch; that is fine **if the dev DO app reads `app.dev.yaml`**, not `app.yaml`.
+
+---
+
+## Checklist after fix
+
+```text
+[ ] Two components: Web Service + Static Site
+[ ] Web Service logs: "Gym Tracker API listening on .../api"
+[ ] GET /api/        → JSON { "name": "Gym Tracker API", ... }
+[ ] GET /api/health  → JSON { "ok": true, ... }
+[ ] Static EXPO_PUBLIC_API_BASE_URL = https://YOUR-DEV-URL/api (rebuild static after change)
+[ ] db:setup + db:migrate run against gym-db-dev
+```
+
+---
+
+## Common mistakes
+
+| Mistake | Result |
+|---------|--------|
+| Only Static Site component | `/api` → 404 |
+| `API_PATH_PREFIX` not set | `/api/health` → 404 with preserve prefix ON |
+| Preserve path prefix **OFF** | `/api/health` → 404 |
+| Web Service is a **Worker** not Web Service | No HTTP routes |
+| Web Service deploy **failed** (check Logs) | No API routing |
+| Prod `DATABASE_URL` on dev API | Crash loop / unhealthy service |
+| **Missing `ingress` rules** in App Spec | API runs in logs but `/api` → 404 |
+
+### Plan B — if ingress still fails
+
+On the Web Service, try **stripped paths** (no preserve prefix):
+
+1. Remove env var `API_PATH_PREFIX` (or set empty)
+2. Ingress rule for API: `preserve_path_prefix: false` (or omit)
+3. Health check path: **`/health`** (not `/api/health`)
+4. Redeploy
+
+External `/api/health` is stripped to `/health` inside the container, which matches the server when `API_PATH_PREFIX` is unset.
+
+---
+
+## Login: "A database error occurred"
+
+Check health first: `https://YOUR-DEV-URL.ondigitalocean.app/api/health`
+
+### `"database": false` — connection problem
+
+**Fix `DATABASE_URL` on the Web Service** (most common on dev):
+
+```yaml
+- key: DATABASE_URL
+  scope: RUN_TIME
+  value: ${gym-db-dev.DATABASE_URL}
+```
+
+Do **not** use PowerShell syntax like `$env:DATABASE_URL = "postgresql://..."`.
+
+Redeploy the API after changing env vars.
+
+If health mentions **certificate / SSL**, push the latest `server` code (pool SSL fix) and redeploy.
+
+### `"database": true` but tables missing — run setup once
+
+From your PC (add your IP to **Database → Trusted sources**):
+
+```powershell
+$env:DATABASE_URL = "postgresql://...@host:25060/gym-db-dev?sslmode=require"
+cd server
+npm.cmd run db:setup
+npm.cmd run db:migrate
+npm.cmd run db:seed-dev
+```
+
+`db:seed-dev` adds **dev/dev123** and **ben/ben123** (dev only).
+
+Or: `npm.cmd run db:create-user -- myuser mypassword "My Name"`
+
+### `"database": true`, tables OK — wrong credentials
+
+Create a user or use seed accounts above. Prod users do not exist on the dev database.

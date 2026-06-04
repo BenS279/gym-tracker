@@ -11,7 +11,7 @@ export function getPool(): pg.Pool {
     if (!connectionString) {
       throw new Error("DATABASE_URL is not set");
     }
-    pool = new Pool(poolOptions(connectionString));
+    pool = new Pool(poolOptions(connectionString.trim()));
   }
   return pool;
 }

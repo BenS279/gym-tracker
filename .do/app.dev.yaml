@@ -1,0 +1,81 @@
+# DigitalOcean App Platform — DEV (gym-app-dev)
+# Prod uses .do/app.yaml on branch main.
+#
+# Paste into: Apps → gym-app-dev → Settings → App Spec → Edit → Save
+
+name: gym-app-dev
+region: lon
+
+alerts:
+  - rule: DEPLOYMENT_FAILED
+  - rule: DOMAIN_FAILED
+
+ingress:
+  rules:
+    # preserve_path_prefix: true is REQUIRED with API_PATH_PREFIX=/api
+    - match:
+        path:
+          prefix: /api
+      component:
+        name: gym-tracker-server-dev
+        preserve_path_prefix: true
+    - match:
+        path:
+          prefix: /
+      component:
+        name: gym-tracker-expo-app
+
+databases:
+  - name: gym-db-dev
+    engine: PG
+    version: "16"
+
+features:
+  - buildpack-stack=ubuntu-22
+
+services:
+  - name: gym-tracker-server-dev
+    github:
+      repo: BenS279/gym-tracker
+      branch: dev
+      deploy_on_push: true
+    source_dir: server
+    build_command: npm ci
+    run_command: npm start
+    http_port: 3000
+    instance_count: 1
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    environment_slug: node-js
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        value: ${gym-db-dev.DATABASE_URL}
+      - key: JWT_SECRET
+        scope: RUN_TIME
+        type: SECRET
+      - key: NODE_ENV
+        scope: RUN_TIME
+        value: production
+      - key: API_PATH_PREFIX
+        scope: RUN_TIME
+        value: /api
+    health_check:
+      http_path: /api/health
+      initial_delay_seconds: 30
+      period_seconds: 30
+
+static_sites:
+  - name: gym-tracker-expo-app
+    github:
+      repo: BenS279/gym-tracker
+      branch: dev
+      deploy_on_push: true
+    source_dir: expo-app
+    build_command: npm ci && cd ../admin-web && npm ci && cd ../expo-app && npm run export:web:prod
+    output_dir: dist
+    environment_slug: node-js
+    catchall_document: index.html
+    envs:
+      - key: EXPO_PUBLIC_API_BASE_URL
+        scope: BUILD_TIME
+        value: https://gym-app-dev-pwpe4.ondigitalocean.app/api
