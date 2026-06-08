@@ -4,7 +4,7 @@ import { CheckInFormSection } from "../../src/components/settings/CheckInFormSec
 import { SettingsSubScreen } from "../../src/components/settings/SettingsSubScreen";
 import { Card } from "../../src/components/Card";
 import { MutedText } from "../../src/components/MutedText";
-import { useAuth } from "../../src/context/AuthContext";
+import { useAuth } from "../../src/theme/AuthContext";
 import {
   canManageCheckInForm,
   coachedCheckInFormMessage,
