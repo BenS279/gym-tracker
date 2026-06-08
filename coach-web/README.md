@@ -51,4 +51,5 @@ Copies `coach-web/dist` → `expo-app/public/coach/`. Included automatically in 
 
 - Dashboard, Clients (workout & nutrition per client), Check-ins, Messaging, Forms, Settings
 
-Check-ins, messaging, and program templates are still mock/placeholder UI. Nutrition (meals + roadmap) is editable per client under **Clients → Nutrition**.
+- **Dashboard:** `GET /api/coach/dashboard` — live stats, clients needing attention, recent check-in activity
+- Check-ins (global page), messaging, and program templates are still mock/placeholder UI. Nutrition (meals + roadmap) is editable per client under **Clients → Nutrition**.

@@ -1,7 +1,8 @@
 import { query } from "../db.js";
 import { usersHasLastActiveAt } from "../lib/db-schema.js";
 
-const THROTTLE_MINUTES = 5;
+/** Min gap between DB writes per user (heartbeats + API calls share this). */
+const THROTTLE_MINUTES = 2;
 
 /** Record app usage; at most one DB write per user every THROTTLE_MINUTES. */
 export async function touchUserActive(userId: string): Promise<void> {

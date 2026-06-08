@@ -10,6 +10,7 @@ import { apiFetch, setAuthTokenGetter } from "../api/client";
 import { notifyAuthSessionChanged } from "../lib/authEvents";
 import { clearStoredAuthToken, getStoredAuthToken, setStoredAuthToken } from "../lib/authStorage";
 import type { AuthUser, LoginResponse, MeResponse } from "../lib/authTypes";
+import { startActivityPing } from "../lib/activityPing";
 import { applyDevCoachingOverlay, loadDevCoaching } from "../lib/devCoaching";
 
 interface AuthContextValue {
@@ -72,6 +73,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
   }, [refreshUser]);
+
+  useEffect(() => {
+    if (!user || user.mustResetPassword) return;
+    return startActivityPing();
+  }, [user?.id, user?.mustResetPassword]);
 
   const login = useCallback(async (username: string, password: string) => {
     const data = await apiFetch<LoginResponse>("/auth/login", {

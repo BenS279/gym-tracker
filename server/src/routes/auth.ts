@@ -220,6 +220,12 @@ authRoutes.post("/users", authMiddleware, async (c) => {
   }
 });
 
+/** Lightweight keep-alive while the app is open (auth middleware also records activity). */
+authRoutes.post("/ping", authMiddleware, async (c) => {
+  await touchUserActive(getAuthUserId(c));
+  return c.json({ ok: true });
+});
+
 authRoutes.get("/me", authMiddleware, async (c) => {
   const userId = getAuthUserId(c);
   try {

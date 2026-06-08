@@ -1,4 +1,5 @@
 import type { CoachClient } from "./types/coach";
+import type { CoachDashboardPayload } from "./types/dashboard";
 import type { Roadmap } from "./lib/roadmap/coachingRoadmap";
 import type { MealPlanDay } from "./lib/nutrition/mealPlanDay";
 import type {
@@ -95,6 +96,10 @@ export async function apiFetch<T>(
 
   const res = await fetch(`${COACH_API_BASE}${path}`, { ...init, headers, body });
   return parseJsonResponse<T>(res);
+}
+
+export function fetchDashboard(): Promise<CoachDashboardPayload> {
+  return apiFetch("/dashboard");
 }
 
 export function fetchClients(opts?: {

@@ -1,6 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
-import { COACH_USER } from "./mock/data";
 import { Avatar } from "./components/Avatar";
 import {
   IconBell,
@@ -24,11 +23,7 @@ const NAV = [
   { to: "/settings", label: "Settings", icon: IconSettings },
 ];
 
-const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
-  "/": {
-    title: "Coach Dashboard",
-    subtitle: `Welcome back, ${COACH_USER.displayName.split(" ")[0]}! Here's what's happening with your clients today.`,
-  },
+const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/clients": { title: "Clients", subtitle: "Manage your roster and open client profiles." },
   "/check-ins": { title: "Check-ins", subtitle: "Review daily and weekly submissions from clients." },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
@@ -36,11 +31,27 @@ const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   "/settings": { title: "Settings", subtitle: "Coach account and portal preferences." },
 };
 
+function coachFirstName(displayName: string | undefined, username: string | undefined): string {
+  const fromDisplay = displayName?.trim().split(/\s+/)[0];
+  if (fromDisplay) return fromDisplay;
+  if (username) return username;
+  return "Coach";
+}
+
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
-  const pageMeta = PAGE_TITLES[pageKey] ?? PAGE_TITLES["/"];
+  const pageMeta =
+    pageKey === "/"
+      ? {
+          title: "Coach Dashboard",
+          subtitle: `Welcome back, ${coachFirstName(user?.displayName, user?.username)}! Here's what's happening with your clients today.`,
+        }
+      : (PAGE_META[pageKey] ?? {
+          title: "Coach",
+          subtitle: "",
+        });
 
   return (
     <div className="coach-shell">
@@ -73,9 +84,9 @@ export function Layout() {
         </nav>
 
         <div className="sidebar-profile">
-          <Avatar name={user?.displayName ?? COACH_USER.displayName} hue={265} size="sm" />
+          <Avatar name={user?.displayName ?? "Coach"} hue={265} size="sm" />
           <div>
-            <strong style={{ fontSize: "0.875rem" }}>{user?.displayName ?? COACH_USER.displayName}</strong>
+            <strong style={{ fontSize: "0.875rem" }}>{user?.displayName ?? "Coach"}</strong>
             <div className="muted" style={{ fontSize: "0.75rem" }}>
               Coach
             </div>
