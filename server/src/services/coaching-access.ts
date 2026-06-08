@@ -66,6 +66,24 @@ export async function assertMemberCanEditPlans(userId: string): Promise<void> {
   }
 }
 
+/** Members without a coach may edit the daily check-in form; coached members use the coach portal. */
+export function memberCanEditCheckInForm(status: MemberCoachingStatus): boolean {
+  return !status.isCoached;
+}
+
+export async function assertMemberCanEditCheckInForm(userId: string): Promise<void> {
+  const status = await fetchMemberCoachingStatus(userId);
+  if (!memberCanEditCheckInForm(status)) {
+    const coach = status.coachDisplayName?.trim();
+    jsonError(
+      403,
+      coach
+        ? `${coach} configures your daily check-in form in the coach portal. Ask your coach to make changes.`
+        : "Your coach configures your daily check-in form in the coach portal. Ask your coach to make changes."
+    );
+  }
+}
+
 export async function assertCoachCanAccessClient(
   coachId: string,
   clientId: string,

@@ -15,6 +15,19 @@ export function canManageNutritionPlans(user: AuthUser | null | undefined): bool
   return !user?.coaching?.isCoached;
 }
 
+/** Edit daily check-in form in settings — coach portal when client has a coach. */
+export function canManageCheckInForm(user: AuthUser | null | undefined): boolean {
+  return !user?.coaching?.isCoached;
+}
+
+export function coachedCheckInFormMessage(user: AuthUser | null | undefined): string {
+  const name = user?.coaching?.coachDisplayName?.trim();
+  if (name) {
+    return `${name} configures your daily check-in form in the coach portal.`;
+  }
+  return "Your coach configures your daily check-in form in the coach portal.";
+}
+
 export function coachedNutritionPlanMessage(user: AuthUser | null | undefined): string {
   const name = user?.coaching?.coachDisplayName?.trim();
   if (name) {

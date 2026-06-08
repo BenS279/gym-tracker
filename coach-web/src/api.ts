@@ -347,6 +347,22 @@ export function fetchClientCardioTargets(
   return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`);
 }
 
+export function fetchClientCheckInForm(
+  clientId: string
+): Promise<{ fields: Array<Record<string, unknown>> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/check-in-form`);
+}
+
+export function saveClientCheckInForm(
+  clientId: string,
+  body: { fields: Array<Record<string, unknown>> }
+): Promise<{ fields: Array<Record<string, unknown>> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/check-in-form`, {
+    method: "POST",
+    body,
+  });
+}
+
 export function saveClientCardioTargets(
   clientId: string,
   targets: { stepsTarget: number; cardioCalories: number; cardioSessions: number }

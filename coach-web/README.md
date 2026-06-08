@@ -54,5 +54,6 @@ Copies `coach-web/dist` → `expo-app/public/coach/`. Included automatically in 
 - **Dashboard:** `GET /api/coach/dashboard` — live stats, clients needing attention, recent check-in activity
 - **Check-ins:** `GET /api/coach/check-ins` — recent submissions across roster; per client `GET /api/coach/clients/:id/daily-log`
 - **Cardio targets:** `GET/POST /api/coach/clients/:id/cardio-targets` — steps and weekly cardio targets (syncs to client roadmap)
+- **Check-in forms:** `GET/POST /api/coach/clients/:id/check-in-form` — daily check-in field config (same as member `/api/check-in-form.php`). Coached members cannot edit the form in app settings.
 - Client profiles include **last active in app** (`users.last_active_at`) on Overview and the clients list.
-- Messaging and program templates are still mock/placeholder UI. Nutrition (meals + roadmap) is editable per client under **Clients → Nutrition**.
+- **Forms** page: daily editor per client; weekly review (photos) is planned. Messaging is still mock/placeholder UI. Nutrition (meals + roadmap) is editable per client under **Clients → Nutrition**.
