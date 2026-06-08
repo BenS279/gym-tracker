@@ -9,6 +9,8 @@ export interface CoachClient {
   assignedAt: string;
   lastCheckInDate: string | null;
   lastCheckInLabel: string;
+  lastActiveAt: string | null;
+  lastActiveLabel: string;
   adherencePercent: number;
   activeProgramName: string | null;
 }

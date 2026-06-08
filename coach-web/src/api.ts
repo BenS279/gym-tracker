@@ -1,5 +1,6 @@
 import type { CoachClient } from "./types/coach";
 import type { CoachDashboardPayload } from "./types/dashboard";
+import type { CoachCheckInSubmission } from "./types/dailyLog";
 import type { Roadmap } from "./lib/roadmap/coachingRoadmap";
 import type { MealPlanDay } from "./lib/nutrition/mealPlanDay";
 import type {
@@ -100,6 +101,17 @@ export async function apiFetch<T>(
 
 export function fetchDashboard(): Promise<CoachDashboardPayload> {
   return apiFetch("/dashboard");
+}
+
+export function fetchCoachCheckIns(opts?: {
+  days?: number;
+  limit?: number;
+}): Promise<{ submissions: CoachCheckInSubmission[] }> {
+  const params = new URLSearchParams();
+  if (opts?.days != null) params.set("days", String(opts.days));
+  if (opts?.limit != null) params.set("limit", String(opts.limit));
+  const qs = params.toString();
+  return apiFetch(`/check-ins${qs ? `?${qs}` : ""}`);
 }
 
 export function fetchClients(opts?: {
@@ -332,6 +344,16 @@ export function fetchClientCardioTargets(
   targets: { stepsTarget: number; cardioCalories: number; cardioSessions: number };
 }> {
   return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`);
+}
+
+export function saveClientCardioTargets(
+  clientId: string,
+  targets: { stepsTarget: number; cardioCalories: number; cardioSessions: number }
+): Promise<{ targets: { stepsTarget: number; cardioCalories: number; cardioSessions: number } }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`, {
+    method: "POST",
+    body: targets,
+  });
 }
 
 export function submitClientIngredient(

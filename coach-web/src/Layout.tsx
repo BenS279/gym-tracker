@@ -1,5 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
+import { fetchDashboard } from "./api";
 import { Avatar } from "./components/Avatar";
 import {
   IconBell,
@@ -14,11 +16,11 @@ import {
   IconUsers,
 } from "./components/icons";
 
-const NAV = [
+const NAV_BASE = [
   { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
   { to: "/clients", label: "Clients", icon: IconUsers },
-  { to: "/check-ins", label: "Check-ins", icon: IconClipboard, badge: 8, badgeVariant: "danger" as const },
-  { to: "/messaging", label: "Messaging", icon: IconMessage, badge: 3, badgeVariant: "accent" as const },
+  { to: "/check-ins", label: "Check-ins", icon: IconClipboard, badgeKey: "checkIns" as const },
+  { to: "/messaging", label: "Messaging", icon: IconMessage },
   { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/settings", label: "Settings", icon: IconSettings },
 ];
@@ -41,6 +43,28 @@ function coachFirstName(displayName: string | undefined, username: string | unde
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const [checkInsBadge, setCheckInsBadge] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetchDashboard()
+      .then((data) => {
+        const n = data.stats.checkInsRecent;
+        setCheckInsBadge(n > 0 ? n : null);
+      })
+      .catch(() => setCheckInsBadge(null));
+  }, [pathname]);
+
+  const navItems = useMemo(
+    () =>
+      NAV_BASE.map((item) => {
+        if (item.badgeKey === "checkIns" && checkInsBadge != null) {
+          return { ...item, badge: checkInsBadge, badgeVariant: "accent" as const };
+        }
+        return item;
+      }),
+    [checkInsBadge]
+  );
+
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
   const pageMeta =
     pageKey === "/"
@@ -67,7 +91,7 @@ export function Layout() {
         </div>
 
         <nav className="nav-section" aria-label="Coach navigation">
-          {NAV.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -76,8 +100,8 @@ export function Layout() {
             >
               <item.icon />
               {item.label}
-              {item.badge != null ? (
-                <span className={`nav-badge ${item.badgeVariant}`}>{item.badge}</span>
+              {"badge" in item && item.badge != null ? (
+                <span className={`nav-badge ${item.badgeVariant ?? ""}`}>{item.badge}</span>
               ) : null}
             </NavLink>
           ))}

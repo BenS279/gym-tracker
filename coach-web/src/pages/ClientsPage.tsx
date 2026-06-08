@@ -70,6 +70,7 @@ export function ClientsPage() {
                   <th>Client</th>
                   <th>Status</th>
                   <th>Last check-in</th>
+                  <th>Last active</th>
                   <th>Adherence (7d)</th>
                   <th></th>
                 </tr>
@@ -101,6 +102,7 @@ export function ClientsPage() {
                       ) : null}
                     </td>
                     <td>{c.lastCheckInLabel}</td>
+                    <td>{c.lastActiveLabel}</td>
                     <td>
                       <div className="progress-bar" style={{ maxWidth: 100 }}>
                         <span style={{ width: `${c.adherencePercent}%` }} />

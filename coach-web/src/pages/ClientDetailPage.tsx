@@ -5,6 +5,9 @@ import { Avatar } from "../components/Avatar";
 import { ClientNutritionPanel } from "../components/nutrition/ClientNutritionPanel";
 import { ClientRoadmapPage } from "./ClientRoadmapPage";
 import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
+import { ClientCheckInsPanel } from "../components/checkins/ClientCheckInsPanel";
+import { ClientOverviewPanel } from "../components/overview/ClientOverviewPanel";
+import { ClientCardioTargetsEditor } from "../components/settings/ClientCardioTargetsEditor";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { avatarHueFromId } from "../lib/avatarHue";
 import type { CoachClient } from "../types/coach";
@@ -108,15 +111,17 @@ export function ClientDetailPage() {
             className={`tab${tab === t ? " active" : ""}`}
             onClick={() => {
               setTab(t);
-              if (t === "Programs") {
-                setSearchParams({ tab: "programs" });
-              } else if (t === "Nutrition") {
-                setSearchParams({ tab: "nutrition" });
-              } else if (t === "Roadmap") {
-                setSearchParams({ tab: "roadmap" });
-              } else if (tabParam) {
-                setSearchParams({});
-              }
+              const tabQuery: Record<string, string> = {
+                Programs: "programs",
+                Nutrition: "nutrition",
+                Roadmap: "roadmap",
+                "Check-ins": "checkins",
+                "App settings": "settings",
+                Messages: "messages",
+              };
+              const q = tabQuery[t];
+              if (q) setSearchParams({ tab: q });
+              else if (t === "Overview") setSearchParams({});
             }}
           >
             {t}
@@ -130,42 +135,20 @@ export function ClientDetailPage() {
         <ClientNutritionPanel clientId={client.id} />
       ) : tab === "Roadmap" ? (
         <ClientRoadmapPage clientId={client.id} />
+      ) : tab === "Check-ins" ? (
+        <ClientCheckInsPanel clientId={client.id} clientName={client.displayName} />
       ) : (
       <div className="panel">
         <div className="panel-body">
-          {tab === "Overview" && (
-            <div className="metrics-mini-grid">
-              <div className="metric-mini">
-                <div className="label">7-day adherence</div>
-                <div className="value">{client.adherencePercent}%</div>
-              </div>
-              <div className="metric-mini">
-                <div className="label">Last check-in</div>
-                <div className="value" style={{ fontSize: "1rem" }}>
-                  {client.lastCheckInLabel}
-                </div>
-              </div>
-              <div className="metric-mini">
-                <div className="label">Active program</div>
-                <div className="value" style={{ fontSize: "1rem" }}>
-                  {client.activeProgramName ?? "None set"}
-                </div>
-              </div>
-              <div className="metric-mini">
-                <div className="label">Link status</div>
-                <div className="value" style={{ fontSize: "1rem" }}>
-                  {client.linkStatus}
-                </div>
-              </div>
-            </div>
-          )}
-          {tab === "Check-ins" && (
-            <p className="muted">Check-in review queue — coming in a later phase.</p>
-          )}
+          {tab === "Overview" && <ClientOverviewPanel client={client} />}
           {tab === "App settings" && (
             <>
               <h3 style={{ margin: "0 0 0.75rem", fontSize: "0.95rem" }}>Plan editing</h3>
               <PlanControlToggle clientId={client.id} />
+              <h3 style={{ margin: "1.5rem 0 0.75rem", fontSize: "0.95rem" }}>
+                Cardio &amp; steps targets
+              </h3>
+              <ClientCardioTargetsEditor clientId={client.id} />
             </>
           )}
           {tab === "Messages" && (

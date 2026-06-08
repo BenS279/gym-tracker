@@ -1,45 +1,95 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { PlaceholderBanner } from "../components/PlaceholderBanner";
-import { PENDING_CHECKINS, clientById } from "../mock/data";
+import { CheckInDetail } from "../components/checkins/CheckInDetail";
+import { fetchCoachCheckIns } from "../api";
+import { avatarHueFromId } from "../lib/avatarHue";
+import {
+  formatDateUk,
+  formatRelativeSubmitted,
+  submissionKey,
+  toCheckInListItems,
+  type CheckInListItem,
+} from "../lib/checkIns";
 
-type Filter = "all" | "daily" | "weekly" | "pending";
+type Filter = "recent" | "all";
 
 export function CheckInsPage() {
-  const [filter, setFilter] = useState<Filter>("pending");
-  const [selectedId, setSelectedId] = useState(PENDING_CHECKINS[0]?.id ?? "");
+  const [searchParams] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>("recent");
+  const [items, setItems] = useState<CheckInListItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [selectedKey, setSelectedKey] = useState("");
 
-  const filtered = PENDING_CHECKINS.filter((p) => {
-    if (filter === "all") return true;
-    if (filter === "pending") return true;
-    return p.type === filter;
-  });
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const days = filter === "recent" ? 7 : 90;
+      const res = await fetchCoachCheckIns({ days, limit: 80 });
+      setItems(toCheckInListItems(res.submissions));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load check-ins.");
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [filter]);
 
-  const selected = filtered.find((p) => p.id === selectedId) ?? filtered[0];
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const selected = useMemo(
+    () => items.find((p) => p.key === selectedKey) ?? items[0] ?? null,
+    [items, selectedKey]
+  );
+
+  useEffect(() => {
+    const clientParam = searchParams.get("client");
+    const dateParam = searchParams.get("date");
+    if (clientParam && dateParam) {
+      const key = submissionKey(clientParam, dateParam);
+      if (items.some((i) => i.key === key)) {
+        setSelectedKey(key);
+        return;
+      }
+    }
+    if (items.length && !selectedKey) {
+      setSelectedKey(items[0]!.key);
+    } else if (selectedKey && !items.some((i) => i.key === selectedKey)) {
+      setSelectedKey(items[0]?.key ?? "");
+    }
+  }, [items, searchParams, selectedKey]);
+
+  const recentCount = filter === "recent" ? items.length : null;
 
   return (
     <>
-      <PlaceholderBanner />
+      {error ? <p className="error">{error}</p> : null}
 
       <div className="tabs">
-        {(
-          [
-            ["pending", "Awaiting review (8)"],
-            ["daily", "Daily"],
-            ["weekly", "Weekly"],
-            ["all", "All"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`tab${filter === key ? " active" : ""}`}
-            onClick={() => setFilter(key)}
-          >
-            {label}
-          </button>
-        ))}
+        <button
+          type="button"
+          className={`tab${filter === "recent" ? " active" : ""}`}
+          onClick={() => {
+            setFilter("recent");
+            setSelectedKey("");
+          }}
+        >
+          Recent{recentCount != null && !loading ? ` (${recentCount})` : ""}
+        </button>
+        <button
+          type="button"
+          className={`tab${filter === "all" ? " active" : ""}`}
+          onClick={() => {
+            setFilter("all");
+            setSelectedKey("");
+          }}
+        >
+          Last 90 days
+        </button>
       </div>
 
       <div className="two-col">
@@ -47,92 +97,38 @@ export function CheckInsPage() {
           <div className="panel-header">
             <h2>Submissions</h2>
           </div>
-          {filtered.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`message-list-item${selected?.id === p.id ? " active" : ""}`}
-              style={{ width: "100%", textAlign: "left", border: "none", background: "none" }}
-              onClick={() => setSelectedId(p.id)}
-            >
-              <Avatar name={p.name} hue={p.avatarHue} size="sm" />
-              <div className="message-preview">
-                <strong>
-                  {p.name} · {p.type === "weekly" ? "Weekly" : "Daily"}
-                </strong>
-                <p>Submitted {p.submittedAgo}</p>
-              </div>
-              <span className="badge danger">New</span>
-            </button>
-          ))}
+          {loading ? (
+            <div className="empty-state">Loading check-ins…</div>
+          ) : items.length === 0 ? (
+            <div className="empty-state">No submitted check-ins in this period.</div>
+          ) : (
+            items.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className={`message-list-item${selected?.key === p.key ? " active" : ""}`}
+                style={{ width: "100%", textAlign: "left", border: "none", background: "none" }}
+                onClick={() => setSelectedKey(p.key)}
+              >
+                <Avatar name={p.displayName} hue={avatarHueFromId(p.clientId)} size="sm" />
+                <div className="message-preview">
+                  <strong>
+                    {p.displayName} · {formatDateUk(p.date)}
+                  </strong>
+                  <p>Submitted {formatRelativeSubmitted(p.submittedAt)}</p>
+                </div>
+              </button>
+            ))
+          )}
         </div>
 
         <div className="panel">
           {selected ? (
-            <>
-              <div className="panel-header">
-                <h2>{selected.name}</h2>
-                <span className="badge muted">{selected.type} check-in</span>
-              </div>
-              <div className="panel-body">
-                <div className="metrics-mini-grid" style={{ marginBottom: "1rem" }}>
-                  <div className="metric-mini">
-                    <div className="label">Weight</div>
-                    <div className="value">82.4 kg</div>
-                  </div>
-                  <div className="metric-mini">
-                    <div className="label">Steps</div>
-                    <div className="value">8,420</div>
-                  </div>
-                  <div className="metric-mini">
-                    <div className="label">Energy</div>
-                    <div className="value">7 / 10</div>
-                  </div>
-                  <div className="metric-mini">
-                    <div className="label">Trained</div>
-                    <div className="value">Yes</div>
-                  </div>
-                </div>
-
-                {selected.type === "weekly" ? (
-                  <>
-                    <h3 style={{ margin: "0 0 0.75rem", fontSize: "0.9rem" }}>Progress photos</h3>
-                    <div className="photo-grid">
-                      {["Front", "Side", "Back"].map((label) => (
-                        <div key={label} className="photo-placeholder">
-                          {label}
-                        </div>
-                      ))}
-                    </div>
-                    <p className="muted" style={{ marginTop: "0.75rem", fontSize: "0.8125rem" }}>
-                      Weekly forms support coach-designed fields and client photo uploads.
-                    </p>
-                  </>
-                ) : (
-                  <p className="muted">Notes: Felt good today. Slight knee discomfort on squats.</p>
-                )}
-
-                <div className="field" style={{ marginTop: "1rem" }}>
-                  <label htmlFor="coach-notes">Coach review notes</label>
-                  <textarea id="coach-notes" placeholder="Add feedback for your client…" />
-                </div>
-
-                <div className="review-actions">
-                  <button type="button" className="btn">
-                    Mark reviewed
-                  </button>
-                  <button type="button" className="btn btn-secondary">
-                    Request changes
-                  </button>
-                  <Link
-                    to={`/clients/${clientById("c1")?.id ?? "c1"}`}
-                    className="btn btn-ghost"
-                  >
-                    Open profile
-                  </Link>
-                </div>
-              </div>
-            </>
+            <CheckInDetail
+              clientId={selected.clientId}
+              clientName={selected.displayName}
+              entry={selected}
+            />
           ) : (
             <div className="empty-state">No check-ins in this view.</div>
           )}

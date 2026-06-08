@@ -579,6 +579,41 @@ textarea {
   gap: 0.75rem;
 }
 
+@media (min-width: 720px) {
+  .metrics-mini-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.overview-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.overview-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.overview-section-head h3 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.text-link {
+  font-size: 0.8125rem;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.text-link:hover {
+  text-decoration: underline;
+}
+
 .metric-mini {
   background: var(--surface-muted);
   border-radius: var(--radius-sm);
@@ -727,6 +762,10 @@ textarea {
 
 .data-table tr:hover td {
   background: var(--surface-muted);
+}
+
+.data-table tr.row-active td {
+  background: var(--accent-light);
 }
 
 .client-cell {

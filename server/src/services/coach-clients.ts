@@ -25,6 +25,8 @@ export interface CoachClientSummary {
   assignedAt: string;
   lastCheckInDate: string | null;
   lastCheckInLabel: string;
+  lastActiveAt: string | null;
+  lastActiveLabel: string;
   adherencePercent: number;
   activeProgramName: string | null;
 }
@@ -39,6 +41,25 @@ function formatLastCheckIn(date: string | null): string {
   if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays} days ago`;
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+function formatLastActive(iso: string | null): string {
+  if (!iso) return "Never";
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "Never";
+  const diffMin = Math.floor((Date.now() - then) / 60000);
+  if (diffMin < 1) return "Just now";
+  if (diffMin < 60) return `${diffMin} min ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr} hr ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay === 1) return "Yesterday";
+  if (diffDay < 7) return `${diffDay} days ago`;
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 async function adherenceForUser(userId: string): Promise<number> {
@@ -72,10 +93,12 @@ function mapRow(row: {
   coach_manages_plans: boolean;
   assigned_at: Date;
   last_check_in_date: string | null;
+  last_active_at: Date | null;
 }): CoachClientSummary {
   const lastDate = row.last_check_in_date
     ? String(row.last_check_in_date).slice(0, 10)
     : null;
+  const lastActiveAt = row.last_active_at?.toISOString() ?? null;
   return {
     id: row.id,
     username: row.username,
@@ -85,6 +108,8 @@ function mapRow(row: {
     assignedAt: row.assigned_at.toISOString(),
     lastCheckInDate: lastDate,
     lastCheckInLabel: formatLastCheckIn(lastDate),
+    lastActiveAt,
+    lastActiveLabel: formatLastActive(lastActiveAt),
     adherencePercent: 0,
     activeProgramName: null,
   };
@@ -136,9 +161,10 @@ export async function listCoachClients(
     coach_manages_plans: boolean;
     assigned_at: Date;
     last_check_in_date: string | null;
+    last_active_at: Date | null;
   }>(
     `SELECT u.id, u.username, u.display_name, cc.status AS link_status,
-            cc.coach_manages_plans, cc.assigned_at,
+            cc.coach_manages_plans, cc.assigned_at, u.last_active_at,
             (SELECT MAX(dl.date)::text FROM daily_log dl
              WHERE dl.user_id = u.id AND dl.submitted_at IS NOT NULL) AS last_check_in_date
      FROM coach_clients cc
@@ -190,9 +216,10 @@ export async function getCoachClient(
     coach_manages_plans: boolean;
     assigned_at: Date;
     last_check_in_date: string | null;
+    last_active_at: Date | null;
   }>(
     `SELECT u.id, u.username, u.display_name, cc.status AS link_status,
-            cc.coach_manages_plans, cc.assigned_at,
+            cc.coach_manages_plans, cc.assigned_at, u.last_active_at,
             (SELECT MAX(dl.date)::text FROM daily_log dl
              WHERE dl.user_id = u.id AND dl.submitted_at IS NOT NULL) AS last_check_in_date
      FROM coach_clients cc
