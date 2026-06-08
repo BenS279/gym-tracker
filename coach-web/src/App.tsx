@@ -6,6 +6,7 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { ClientsPage } from "./pages/ClientsPage";
 import { ClientDetailPage } from "./pages/ClientDetailPage";
 import { CheckInsPage } from "./pages/CheckInsPage";
+import { WeeklyCheckInsPage } from "./pages/WeeklyCheckInsPage";
 import { ClientWorkoutPlanPage } from "./pages/ClientWorkoutPlanPage";
 import {
   RedirectClientWorkoutPlanEdit,
@@ -37,6 +38,7 @@ function ProtectedRoutes() {
         <Route path="clients/:id/programs/new" element={<RedirectClientWorkoutPlanNew />} />
         <Route path="clients/:id/programs/:programId/edit" element={<RedirectClientWorkoutPlanEdit />} />
         <Route path="check-ins" element={<CheckInsPage />} />
+        <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
         <Route path="messaging" element={<MessagingPage />} />
         <Route path="forms" element={<FormsPage />} />
         <Route path="settings" element={<SettingsPage />} />

@@ -15,11 +15,32 @@ export function defaultCheckInFields() {
   ];
 }
 
-function allowedFieldTypes() {
+function allowedDailyFieldTypes() {
   return ["number", "text", "textarea", "toggle", "scale"];
 }
 
-function sanitizeBuiltinField(def: Record<string, unknown>, saved: Record<string, unknown>) {
+function allowedWeeklyFieldTypes() {
+  return ["number", "text", "textarea", "toggle", "scale", "photos"];
+}
+
+export function defaultWeeklyCheckInFields() {
+  return [
+    { key: "avgWeight", type: "number", label: "Average weight (kg)", placeholder: "e.g. 82.5", enabled: true, order: 0 },
+    { key: "weeklyEnergy", type: "scale", label: "Weekly energy (1–10)", placeholder: "Tap a number below", enabled: true, order: 1 },
+    { key: "wins", type: "textarea", label: "Wins this week", placeholder: "What went well?", enabled: true, order: 2 },
+    { key: "challenges", type: "textarea", label: "Challenges", placeholder: "What was hard?", enabled: true, order: 3 },
+    { key: "waist", type: "number", label: "Measurements — waist (cm)", placeholder: "e.g. 82", enabled: true, order: 4 },
+    { key: "photosFront", type: "photos", label: "Progress photo — front", placeholder: "", enabled: true, order: 5 },
+    { key: "photosSide", type: "photos", label: "Progress photo — side", placeholder: "", enabled: true, order: 6 },
+    { key: "photosBack", type: "photos", label: "Progress photo — back", placeholder: "", enabled: true, order: 7 },
+  ];
+}
+
+function sanitizeBuiltinField(
+  def: Record<string, unknown>,
+  saved: Record<string, unknown>,
+  allowedTypes: string[]
+) {
   const label = String(saved.label ?? def.label ?? "").trim() || String(def.label);
   const placeholder = Object.prototype.hasOwnProperty.call(saved, "placeholder")
     ? String(saved.placeholder ?? "").trim()
@@ -29,7 +50,7 @@ function sanitizeBuiltinField(def: Record<string, unknown>, saved: Record<string
     ? Math.trunc(Number(saved.order))
     : Math.trunc(Number(def.order));
   let type = String(saved.type ?? def.type ?? "text").trim();
-  if (!allowedFieldTypes().includes(type)) {
+  if (!allowedTypes.includes(type)) {
     type = String(def.type);
   }
 
@@ -43,13 +64,13 @@ function sanitizeBuiltinField(def: Record<string, unknown>, saved: Record<string
   };
 }
 
-function sanitizeCustomField(item: Record<string, unknown>) {
+function sanitizeCustomField(item: Record<string, unknown>, allowedTypes: string[]) {
   const key = String(item.key ?? "").trim();
   if (!CUSTOM_KEY.test(key)) {
     return null;
   }
   let type = String(item.type ?? "text").trim();
-  if (!allowedFieldTypes().includes(type)) {
+  if (!allowedTypes.includes(type)) {
     type = "text";
   }
   let label = String(item.label ?? "Custom field").trim();
@@ -73,12 +94,16 @@ function sanitizeCustomField(item: Record<string, unknown>) {
   };
 }
 
-export function sanitizeCheckInFields(body: Record<string, unknown>) {
+function sanitizeFieldsBody(
+  body: Record<string, unknown>,
+  defaults: Array<Record<string, unknown>>,
+  allowedTypes: string[]
+) {
   if (!Array.isArray(body.fields)) {
     jsonError(400, "fields must be an array.");
   }
 
-  const defaultsByKey = Object.fromEntries(defaultCheckInFields().map((f) => [f.key, f]));
+  const defaultsByKey = Object.fromEntries(defaults.map((f) => [f.key, f]));
   const out: Array<Record<string, unknown>> = [];
   let customCount = 0;
 
@@ -90,10 +115,10 @@ export function sanitizeCheckInFields(body: Record<string, unknown>) {
     const key = String(row.key ?? "").trim();
     if (!key) continue;
     if (defaultsByKey[key]) {
-      out.push(sanitizeBuiltinField(defaultsByKey[key], row));
+      out.push(sanitizeBuiltinField(defaultsByKey[key], row, allowedTypes));
       continue;
     }
-    const custom = sanitizeCustomField(row);
+    const custom = sanitizeCustomField(row, allowedTypes);
     if (custom) {
       customCount++;
       out.push(custom);
@@ -106,6 +131,14 @@ export function sanitizeCheckInFields(body: Record<string, unknown>) {
 
   out.sort((a, b) => Number(a.order) - Number(b.order));
   return out.map((field, index) => ({ ...field, order: index }));
+}
+
+export function sanitizeCheckInFields(body: Record<string, unknown>) {
+  return sanitizeFieldsBody(body, defaultCheckInFields(), allowedDailyFieldTypes());
+}
+
+export function sanitizeWeeklyCheckInFields(body: Record<string, unknown>) {
+  return sanitizeFieldsBody(body, defaultWeeklyCheckInFields(), allowedWeeklyFieldTypes());
 }
 
 export async function getCheckInForm(userId: string) {

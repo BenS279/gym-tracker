@@ -12,6 +12,7 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `010_user_password_coach_role.sql` | `must_reset_password` column, `coach` role |
 | `015_coach_clients.sql` | Coach–client links; `coach_manages_plans` locks member plan editing |
 | `016_users_last_active_at.sql` | `users.last_active_at` for admin “last app activity” |
+| `017_check_in_templates_weekly.sql` | Shared check-in form templates + `weekly_check_in` submissions |
 
 ## Production upgrades (existing databases)
 

@@ -967,6 +967,25 @@ textarea {
   gap: 0.35rem;
 }
 
+.detail-dl {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.detail-dl dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 0;
+}
+
+.detail-dl dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+}
+
 .scale-chip {
   display: inline-flex;
   align-items: center;

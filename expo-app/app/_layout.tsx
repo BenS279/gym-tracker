@@ -25,6 +25,7 @@ function ThemedApp() {
         <Stack.Screen name="reset-password" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="check-in" />
+        <Stack.Screen name="weekly-check-in" />
         <Stack.Screen name="weekly-habits" />
         <Stack.Screen name="cardio-steps" />
         <Stack.Screen name="nutrition-plans" />

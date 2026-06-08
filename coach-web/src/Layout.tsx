@@ -20,6 +20,7 @@ const NAV_BASE = [
   { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
   { to: "/clients", label: "Clients", icon: IconUsers },
   { to: "/check-ins", label: "Check-ins", icon: IconClipboard, badgeKey: "checkIns" as const },
+  { to: "/weekly-check-ins", label: "Weekly check-ins", icon: IconClipboard },
   { to: "/messaging", label: "Messaging", icon: IconMessage },
   { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/settings", label: "Settings", icon: IconSettings },
@@ -27,7 +28,11 @@ const NAV_BASE = [
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/clients": { title: "Clients", subtitle: "Manage your roster and open client profiles." },
-  "/check-ins": { title: "Check-ins", subtitle: "Review daily and weekly submissions from clients." },
+  "/check-ins": { title: "Check-ins", subtitle: "Review daily submissions from clients." },
+  "/weekly-check-ins": {
+    title: "Weekly check-ins",
+    subtitle: "Review weekly submissions and set the check-in day.",
+  },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
   "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms." },
   "/settings": { title: "Settings", subtitle: "Coach account and portal preferences." },

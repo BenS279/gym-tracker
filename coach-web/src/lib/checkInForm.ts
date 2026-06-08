@@ -1,4 +1,4 @@
-export type FieldType = "number" | "text" | "textarea" | "toggle" | "scale";
+export type FieldType = "number" | "text" | "textarea" | "toggle" | "scale" | "photos";
 
 export interface FormField {
   key: string;
@@ -10,12 +10,17 @@ export interface FormField {
   custom?: boolean;
 }
 
-export const FIELD_INPUT_TYPES: FieldType[] = [
+export const DAILY_FIELD_INPUT_TYPES: FieldType[] = [
   "text",
   "textarea",
   "number",
   "toggle",
   "scale",
+];
+
+export const WEEKLY_FIELD_INPUT_TYPES: FieldType[] = [
+  ...DAILY_FIELD_INPUT_TYPES,
+  "photos",
 ];
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
@@ -24,6 +29,7 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   number: "Number",
   toggle: "Yes / No",
   scale: "Scale (1–10)",
+  photos: "Photo upload",
 };
 
 export const MAX_CUSTOM_FIELDS = 20;
@@ -68,8 +74,22 @@ const DEFAULT_FIELDS: FormField[] = [
 
 const KNOWN_KEYS = new Set(DEFAULT_FIELDS.map((f) => f.key));
 
-export function isValidFieldType(type: unknown): type is FieldType {
-  return typeof type === "string" && FIELD_INPUT_TYPES.includes(type as FieldType);
+export function isValidFieldType(type: unknown, weekly = false): type is FieldType {
+  const allowed = weekly ? WEEKLY_FIELD_INPUT_TYPES : DAILY_FIELD_INPUT_TYPES;
+  return typeof type === "string" && allowed.includes(type as FieldType);
+}
+
+export function getDefaultWeeklyFields(): FormField[] {
+  return [
+    { key: "avgWeight", type: "number", label: "Average weight (kg)", placeholder: "e.g. 82.5", enabled: true, order: 0 },
+    { key: "weeklyEnergy", type: "scale", label: "Weekly energy (1–10)", placeholder: "Tap a number below", enabled: true, order: 1 },
+    { key: "wins", type: "textarea", label: "Wins this week", placeholder: "What went well?", enabled: true, order: 2 },
+    { key: "challenges", type: "textarea", label: "Challenges", placeholder: "What was hard?", enabled: true, order: 3 },
+    { key: "waist", type: "number", label: "Measurements — waist (cm)", placeholder: "e.g. 82", enabled: true, order: 4 },
+    { key: "photosFront", type: "photos", label: "Progress photo — front", enabled: true, order: 5 },
+    { key: "photosSide", type: "photos", label: "Progress photo — side", enabled: true, order: 6 },
+    { key: "photosBack", type: "photos", label: "Progress photo — back", enabled: true, order: 7 },
+  ];
 }
 
 export function isCustomKey(key: string): boolean {
@@ -92,8 +112,12 @@ export function getDefaultFields(): FormField[] {
   return DEFAULT_FIELDS.map((def, index) => ({ ...def, order: index }));
 }
 
-function normalizeBuiltinField(def: FormField, saved: Partial<FormField>): FormField {
-  const type = isValidFieldType(saved.type) ? saved.type : def.type;
+function normalizeBuiltinField(
+  def: FormField,
+  saved: Partial<FormField>,
+  weekly: boolean
+): FormField {
+  const type = isValidFieldType(saved.type, weekly) ? saved.type : def.type;
   const label = String(saved.label ?? def.label).trim();
   return {
     key: def.key,
@@ -105,10 +129,10 @@ function normalizeBuiltinField(def: FormField, saved: Partial<FormField>): FormF
   };
 }
 
-function normalizeCustomField(saved: Partial<FormField>): FormField | null {
+function normalizeCustomField(saved: Partial<FormField>, weekly: boolean): FormField | null {
   const key = String(saved.key || "");
   if (!isCustomKey(key)) return null;
-  const type = isValidFieldType(saved.type) ? saved.type : "text";
+  const type = isValidFieldType(saved.type, weekly) ? saved.type : "text";
   const label = String(saved.label ?? "Custom field").trim();
   return {
     key,
@@ -121,18 +145,22 @@ function normalizeCustomField(saved: Partial<FormField>): FormField | null {
   };
 }
 
-export function normalizeFields(raw: unknown): FormField[] {
-  if (!Array.isArray(raw)) return getDefaultFields();
+export function normalizeFields(raw: unknown, weekly = false): FormField[] {
+  if (!Array.isArray(raw)) return weekly ? getDefaultWeeklyFields() : getDefaultFields();
   const out: FormField[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object" || !("key" in item)) continue;
     const row = item as Partial<FormField>;
-    if (KNOWN_KEYS.has(String(row.key))) {
-      const def = DEFAULT_FIELDS.find((f) => f.key === row.key);
-      if (def) out.push(normalizeBuiltinField(def, row));
+    const known = weekly
+      ? new Set(getDefaultWeeklyFields().map((f) => f.key))
+      : KNOWN_KEYS;
+    const defaults = weekly ? getDefaultWeeklyFields() : DEFAULT_FIELDS;
+    if (known.has(String(row.key))) {
+      const def = defaults.find((f) => f.key === row.key);
+      if (def) out.push(normalizeBuiltinField(def, row, weekly));
       continue;
     }
-    const custom = normalizeCustomField(row);
+    const custom = normalizeCustomField(row, weekly);
     if (custom) out.push(custom);
   }
   return out.sort((a, b) => a.order - b.order).map((field, index) => ({ ...field, order: index }));
@@ -172,6 +200,16 @@ export function fieldsToPayload(fields: FormField[]): Record<string, unknown>[] 
 export function fieldShowsPlaceholder(type: FieldType): boolean {
   return type === "text" || type === "textarea" || type === "number";
 }
+
+export const WEEKDAY_LABELS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
 
 export function enabledFields(fields: FormField[]): FormField[] {
   return fields.filter((f) => f.enabled);

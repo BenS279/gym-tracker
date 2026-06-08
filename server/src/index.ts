@@ -9,6 +9,8 @@ import { dbErrorMessage } from "./config.js";
 import { query } from "./db.js";
 import { cardioTargetsRoutes } from "./routes/cardio-targets.js";
 import { checkInFormRoutes } from "./routes/check-in-form.js";
+import { weeklyCheckInFormRoutes } from "./routes/weekly-check-in-form.js";
+import { weeklyCheckInRoutes } from "./routes/weekly-check-in.js";
 import { coachingRoadmapRoutes } from "./routes/coaching-roadmap.js";
 import { dailyLogRoutes } from "./routes/daily-log.js";
 import { ingredientsRoutes } from "./routes/ingredients.js";
@@ -138,6 +140,8 @@ api.route("/auth", authRoutes);
 const phpRoutes: Array<[string, Hono]> = [
   ["/daily-log.php", dailyLogRoutes],
   ["/check-in-form.php", checkInFormRoutes],
+  ["/weekly-check-in-form.php", weeklyCheckInFormRoutes],
+  ["/weekly-check-in.php", weeklyCheckInRoutes],
   ["/ingredients.php", ingredientsRoutes],
   ["/supplements.php", supplementsRoutes],
   ["/theme.php", themeRoutes],

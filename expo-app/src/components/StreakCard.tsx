@@ -77,28 +77,43 @@ export function StreakCard({ streak, checkedInToday, loading, error }: StreakCar
           <MutedText style={styles.message}>{message}</MutedText>
         </View>
       </View>
-      <Pressable
-        onPress={() => router.push("/check-in")}
-        style={({ pressed }) => [
-          styles.cta,
-          checkInCtaBackground({
-            buttonBg: colors.buttonBg,
-            buttonBgActive: colors.buttonBgActive,
-            buttonShadow: colors.buttonShadow,
-            pressed,
-          }),
-          pressed ? styles.ctaPressed : null,
-        ]}
-      >
-        <Ionicons name="checkbox-outline" size={20} color={colors.buttonText} />
-        <Text style={[styles.ctaText, { color: colors.buttonText }]}>Daily Check in</Text>
-        <Ionicons
-          name="chevron-forward"
-          size={18}
-          color={colors.buttonText}
-          style={{ opacity: 0.9 }}
-        />
-      </Pressable>
+      <View style={styles.ctaStack}>
+        <Pressable
+          onPress={() => router.push("/check-in")}
+          style={({ pressed }) => [
+            styles.cta,
+            checkInCtaBackground({
+              buttonBg: colors.buttonBg,
+              buttonBgActive: colors.buttonBgActive,
+              buttonShadow: colors.buttonShadow,
+              pressed,
+            }),
+            pressed ? styles.ctaPressed : null,
+          ]}
+        >
+          <Ionicons name="checkbox-outline" size={20} color={colors.buttonText} />
+          <Text style={[styles.ctaText, { color: colors.buttonText }]}>Daily Check in</Text>
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={colors.buttonText}
+            style={{ opacity: 0.9 }}
+          />
+        </Pressable>
+        <Pressable
+          onPress={() => router.push("/weekly-check-in")}
+          style={({ pressed }) => [
+            styles.cta,
+            styles.ctaSecondary,
+            { borderColor: colors.border, backgroundColor: colors.panel2 },
+            pressed ? styles.ctaPressed : null,
+          ]}
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.text} />
+          <Text style={[styles.ctaText, { color: colors.text }]}>Weekly Check in</Text>
+          <Ionicons name="chevron-forward" size={18} color={colors.text} style={{ opacity: 0.9 }} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -167,6 +182,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
+  ctaStack: { gap: 10 },
   cta: {
     flexDirection: "row",
     alignItems: "center",
@@ -176,6 +192,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 14,
+  },
+  ctaSecondary: {
+    borderWidth: 1,
   },
   ctaPressed: {
     transform: [{ translateY: 1 }],

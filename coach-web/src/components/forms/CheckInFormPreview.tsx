@@ -40,6 +40,8 @@ export function CheckInFormPreview({ fields, title, subtitle }: CheckInFormPrevi
                     </span>
                   ))}
                 </div>
+              ) : field.type === "photos" ? (
+                <div className="photo-placeholder">Upload photo</div>
               ) : field.type === "textarea" ? (
                 <textarea
                   readOnly
