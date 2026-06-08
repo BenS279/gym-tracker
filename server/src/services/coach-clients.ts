@@ -3,6 +3,7 @@ import {
   coachClientsTableExists,
   userProfileSelectColumns,
   usersHasAdminProfileColumns,
+  usersHasMustResetPassword,
 } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import { hashPassword } from "../lib/password.js";
@@ -255,6 +256,8 @@ export async function linkOrCreateCoachClient(
   const displayNameInput = String(body.displayName ?? "").trim();
   const password = String(body.password ?? "");
   const coachManagesPlans = body.coachManagesPlans !== false;
+  const mustResetPassword = body.mustResetPassword === true;
+  const creatingNew = Boolean(password);
   const targetCoachId =
     isAdmin && typeof body.coachId === "string" && body.coachId.trim()
       ? body.coachId.trim()
@@ -265,15 +268,53 @@ export async function linkOrCreateCoachClient(
   }
 
   const profileCols = await userProfileSelectColumns();
+  const userId = slugUserId(username);
   const userRes = await query<{ id: string; role: string; display_name: string }>(
     `SELECT id, display_name, ${profileCols}
-     FROM users WHERE username = $1 LIMIT 1`,
-    [username]
+     FROM users WHERE username = $1 OR id = $2 LIMIT 1`,
+    [username, userId]
   );
 
   let clientId: string;
 
-  if (userRes.rows[0]) {
+  if (creatingNew) {
+    if (userRes.rows[0]) {
+      jsonError(409, "That username is already taken.");
+    }
+    try {
+      validatePassword(password);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
+    }
+
+    clientId = userId;
+    const displayName = displayNameInput || username;
+    const passwordHash = hashPassword(password);
+    const hasMustReset = await usersHasMustResetPassword();
+
+    if (hasMustReset) {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, role, status, must_reset_password)
+         VALUES ($1, $2, $3, $4, 'user', 'active', $5)`,
+        [clientId, username, displayName, passwordHash, mustResetPassword]
+      );
+    } else {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, role, status)
+         VALUES ($1, $2, $3, $4, 'user', 'active')`,
+        [clientId, username, displayName, passwordHash]
+      );
+    }
+
+    await query(
+      `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+       VALUES ($1, $2, 'active', $3)`,
+      [targetCoachId, clientId, coachManagesPlans]
+    );
+  } else {
+    if (!userRes.rows[0]) {
+      jsonError(404, "No account found with that username. Enter a password to create a new client.");
+    }
     const existing = userRes.rows[0];
     if ((existing.role as UserRole) === "admin" || (existing.role as UserRole) === "coach") {
       jsonError(400, "Cannot add an admin or coach account as a client.");
@@ -300,38 +341,6 @@ export async function linkOrCreateCoachClient(
         [clientId, targetCoachId, coachManagesPlans]
       );
     }
-  } else {
-    if (!password) {
-      jsonError(400, "Password is required when creating a new client account.");
-    }
-    try {
-      validatePassword(password);
-    } catch (e) {
-      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
-    }
-
-    clientId = slugUserId(username);
-    const idTaken = await query<{ id: string }>(`SELECT id FROM users WHERE id = $1 LIMIT 1`, [
-      clientId,
-    ]);
-    if (idTaken.rows[0]) {
-      jsonError(409, "That username is already taken.");
-    }
-
-    const displayName = displayNameInput || username;
-    const passwordHash = hashPassword(password);
-
-    await query(
-      `INSERT INTO users (id, username, display_name, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, 'user', 'active')`,
-      [clientId, username, displayName, passwordHash]
-    );
-
-    await query(
-      `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
-       VALUES ($1, $2, 'active', $3)`,
-      [targetCoachId, clientId, coachManagesPlans]
-    );
   }
 
   return getCoachClient(coachId, clientId, isAdmin);

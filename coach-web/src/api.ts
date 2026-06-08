@@ -133,6 +133,7 @@ export function createClient(body: {
   username: string;
   displayName?: string;
   password?: string;
+  mustResetPassword?: boolean;
   coachManagesPlans?: boolean;
 }): Promise<{ client: CoachClient }> {
   return apiFetch("/clients", { method: "POST", body });

@@ -8,9 +8,10 @@ interface AddClientModalProps {
 }
 
 export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps) {
-  const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [mustResetPassword, setMustResetPassword] = useState(true);
   const [coachManagesPlans, setCoachManagesPlans] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -23,14 +24,16 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
     setError("");
     try {
       await createClient({
-        username: username.trim(),
         displayName: displayName.trim() || undefined,
+        username: username.trim(),
         password: password || undefined,
+        mustResetPassword: password ? mustResetPassword : undefined,
         coachManagesPlans,
       });
-      setUsername("");
       setDisplayName("");
+      setUsername("");
       setPassword("");
+      setMustResetPassword(true);
       onCreated();
       onClose();
     } catch (err) {
@@ -45,10 +48,19 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
       <form className="modal-card" onSubmit={onSubmit}>
         <h2>Add client</h2>
         <p className="muted" style={{ marginTop: 0, fontSize: "0.875rem" }}>
-          Link an existing member by username, or create a new account (password required for new
-          users).
+          Create a new member account (password required), or link an existing member by username
+          only.
         </p>
 
+        <div className="field">
+          <label htmlFor="add-display">Display name</label>
+          <input
+            id="add-display"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            autoComplete="name"
+          />
+        </div>
         <div className="field">
           <label htmlFor="add-username">Username</label>
           <input
@@ -57,14 +69,6 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
             onChange={(e) => setUsername(e.target.value)}
             required
             autoComplete="off"
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="add-display">Display name (optional)</label>
-          <input
-            id="add-display"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
           />
         </div>
         <div className="field">
@@ -77,6 +81,19 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
             autoComplete="new-password"
           />
         </div>
+        {password ? (
+          <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}>
+            <input
+              type="checkbox"
+              checked={mustResetPassword}
+              onChange={(e) => setMustResetPassword(e.target.checked)}
+              style={{ marginTop: 4 }}
+            />
+            <span style={{ fontSize: "0.875rem" }}>
+              Require password reset on first login
+            </span>
+          </label>
+        ) : null}
         <label style={{ display: "flex", gap: "0.5rem", alignItems: "flex-start" }}>
           <input
             type="checkbox"
