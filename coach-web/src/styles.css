@@ -1036,16 +1036,16 @@ textarea {
 }
 
 .login-page {
-  --login-bg: #0b0f19;
-  --login-gradient: #162042;
-  --login-panel: #12192a;
-  --login-text: #f3f5ff;
-  --login-muted: #b8c0dd;
-  --login-border: rgba(255, 255, 255, 0.08);
-  --login-input-bg: rgba(0, 0, 0, 0.15);
+  --login-bg: #f6f7fb;
+  --login-gradient: #e7ecff;
+  --login-panel: #ffffff;
+  --login-text: #0b1020;
+  --login-muted: #4b556a;
+  --login-border: rgba(11, 16, 32, 0.12);
+  --login-input-bg: rgba(0, 0, 0, 0.03);
   --login-accent: #8b5cf6;
   --login-accent-hover: #7c3aed;
-  --login-danger: rgba(255, 120, 120, 0.95);
+  --login-danger: #dc2626;
 
   min-height: 100dvh;
   display: flex;
@@ -1054,7 +1054,7 @@ textarea {
   padding: 1.5rem;
   color: var(--login-text);
   background-color: var(--login-bg);
-  background-image: radial-gradient(1200px 700px at 30% 0%, var(--login-gradient) 0%, var(--login-bg) 60%);
+  background-image: radial-gradient(1200px 700px at 30% 0%, var(--login-gradient) 0%, var(--login-bg) 55%);
   background-attachment: fixed;
 }
 
@@ -1075,7 +1075,7 @@ textarea {
   align-items: center;
   justify-content: center;
   margin-bottom: 0.25rem;
-  background: rgba(139, 92, 246, 0.09);
+  background: rgba(139, 92, 246, 0.1);
   color: var(--login-accent);
 }
 

@@ -78,6 +78,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     ingredient_submissions,
     ingredient_catalog_approval_status,
     coach_clients,
+    coach_client_app_config,
   ] = await Promise.all([
     columnExists("users", "role"),
     columnExists("users", "status"),
@@ -89,6 +90,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     tableExists("ingredient_submissions"),
     columnExists("ingredient_catalog", "approval_status"),
     tableExists("coach_clients"),
+    coachClientAppConfigTableExists(),
   ]);
   return {
     users_role,
@@ -101,6 +103,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     ingredient_submissions,
     ingredient_catalog_approval_status,
     coach_clients,
+    coach_client_app_config,
   };
 }
 
@@ -116,6 +119,10 @@ export function schemaMigrationHint(schema: Record<string, boolean>): string | n
   const needs011 = !schema.ingredient_submissions;
   const needs012 = !schema.ingredient_catalog_approval_status;
   const needs015 = !schema.coach_clients;
+  const needs023 = !schema.coach_client_app_config;
+  if (needs023) {
+    return "Run: cd server && npm run db:migrate (023_coach_client_app_config.sql)";
+  }
   if (needs015) {
     return "Run: cd server && npm run db:migrate (015_coach_clients.sql)";
   }

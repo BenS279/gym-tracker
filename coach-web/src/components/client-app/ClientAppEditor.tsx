@@ -8,6 +8,7 @@ import type {
   CoachClientAppConfig,
 } from "../../types/clientApp";
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
+import { compressLogoDataUrl, compressLogoFile } from "../../lib/compressLogo";
 import { ClientAppPreview } from "./ClientAppPreview";
 
 type EditorTab = "layout" | "branding" | "login";
@@ -136,35 +137,44 @@ export function ClientAppEditor() {
     setError("");
     setMessage("");
     try {
-      const data = await saveCoachClientAppConfig(config);
+      const logoDataUrl = await compressLogoDataUrl(config.branding.logoDataUrl);
+      const payload: CoachClientAppConfig = {
+        ...config,
+        branding: { ...config.branding, logoDataUrl },
+      };
+      const data = await saveCoachClientAppConfig(payload);
       setConfig(data.config);
       setMessage("Saved. All clients on your roster will see these changes when they open the app.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not save.");
+      if (e instanceof DOMException && e.name === "TimeoutError") {
+        setError("Save timed out. Try again without a logo, or check that migration 023 has been applied.");
+      } else {
+        setError(e instanceof Error ? e.message : "Could not save.");
+      }
     } finally {
       setSaving(false);
     }
   }
 
-  function onLogoFile(file: File | null) {
+  async function onLogoFile(file: File | null) {
     if (!file || !config) return;
     if (!file.type.startsWith("image/")) {
       setError("Logo must be a PNG or JPEG image.");
       return;
     }
-    if (file.size > 200_000) {
-      setError("Logo must be under 200 KB.");
+    if (file.size > 2_000_000) {
+      setError("Logo must be under 2 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : null;
+    try {
+      const dataUrl = await compressLogoFile(file);
       patchConfig({
-        branding: { ...config.branding, logoDataUrl: result },
+        branding: { ...config.branding, logoDataUrl: dataUrl },
       });
       setError("");
-    };
-    reader.readAsDataURL(file);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not process logo.");
+    }
   }
 
   if (loading) {

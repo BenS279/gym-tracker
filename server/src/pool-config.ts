@@ -23,8 +23,13 @@ function isManagedSsl(connectionString: string): boolean {
 export function poolOptions(connectionString: string): pg.PoolConfig {
   const normalized = normalizeDatabaseUrl(connectionString);
 
+  const timeouts: Pick<pg.PoolConfig, "connectionTimeoutMillis" | "idleTimeoutMillis"> = {
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  };
+
   if (!isManagedSsl(normalized)) {
-    return { connectionString: normalized };
+    return { connectionString: normalized, ...timeouts };
   }
 
   // pg v8+ honors sslmode=require as verify-full; drop it and use explicit ssl config.
@@ -40,6 +45,7 @@ export function poolOptions(connectionString: string): pg.PoolConfig {
     return {
       connectionString: url,
       ssl: { rejectUnauthorized: true, ca: caPem },
+      ...timeouts,
     };
   }
 
@@ -47,5 +53,6 @@ export function poolOptions(connectionString: string): pg.PoolConfig {
   return {
     connectionString: url,
     ssl: { rejectUnauthorized: false },
+    ...timeouts,
   };
 }

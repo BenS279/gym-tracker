@@ -34,10 +34,26 @@ function authFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${AUTH_API_BASE}${path}`, { ...init, credentials: "include" });
 }
 
+function gatewayErrorMessage(status: number): string | null {
+  if (status === 502) {
+    return "The API is temporarily unavailable (502). Try again in a moment.";
+  }
+  if (status === 503) {
+    return "The API is temporarily unavailable (503). If this persists, run database migrations on the server.";
+  }
+  if (status === 504) {
+    return "Save timed out (504). Try again without a large logo, or run: cd server && npm run db:migrate (migration 023).";
+  }
+  return null;
+}
+
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {
-    throw new Error(`Unexpected response (${res.status}). Is the API running?`);
+    const gateway = gatewayErrorMessage(res.status);
+    throw new Error(
+      gateway ?? `Unexpected response (${res.status}). Is the API running?`
+    );
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -382,7 +398,11 @@ export function fetchCoachClientAppConfig(): Promise<{ config: CoachClientAppCon
 export function saveCoachClientAppConfig(
   config: CoachClientAppConfig
 ): Promise<{ config: CoachClientAppConfig }> {
-  return apiFetch("/client-app", { method: "PUT", body: { config } });
+  return apiFetch("/client-app", {
+    method: "PUT",
+    body: { config },
+    signal: AbortSignal.timeout(45_000),
+  });
 }
 
 export function fetchCoachForms(): Promise<{

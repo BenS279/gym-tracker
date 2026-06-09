@@ -31,7 +31,7 @@ export async function saveCoachClientAppConfig(
   const config = sanitizeCoachClientAppConfig(body);
   if (!(await coachClientAppConfigTableExists())) {
     throw new Error(
-      "Client app customisation is not set up yet. Run database migrations."
+      "Client app customisation is not set up yet. Run: cd server && npm run db:migrate (023_coach_client_app_config.sql)"
     );
   }
   await query(
