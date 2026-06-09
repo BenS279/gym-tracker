@@ -2,9 +2,9 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
 import { fetchDashboard } from "./api";
+import { AddClientModal } from "./components/AddClientModal";
 import { Avatar } from "./components/Avatar";
 import {
-  IconBell,
   IconClipboard,
   IconDashboard,
   IconDumbbell,
@@ -58,6 +58,7 @@ export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
   const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
+  const [addClientOpen, setAddClientOpen] = useState(false);
 
   const refreshBadge = useCallback(() => {
     fetchDashboard()
@@ -109,7 +110,7 @@ export function Layout() {
             <IconDumbbell size={22} />
           </div>
           <div>
-            <p className="brand-title">Gym Tracker</p>
+            <p className="brand-title">YourPT.app</p>
             <p className="brand-sub">Coach</p>
           </div>
         </div>
@@ -160,12 +161,8 @@ export function Layout() {
             </label>
           </div>
           <div className="topbar-actions">
-            <button type="button" className="btn">
+            <button type="button" className="btn" onClick={() => setAddClientOpen(true)}>
               <IconPlus /> Add Client
-            </button>
-            <button type="button" className="icon-btn" aria-label="Notifications">
-              <IconBell />
-              <span className="dot" aria-hidden />
             </button>
             <NavLink to="/settings" className="icon-btn" aria-label="Settings">
               <IconSettings />
@@ -177,6 +174,15 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <AddClientModal
+        open={addClientOpen}
+        onClose={() => setAddClientOpen(false)}
+        onCreated={() => {
+          window.dispatchEvent(new CustomEvent("coach-clients-refresh"));
+          window.dispatchEvent(new CustomEvent("coach-dashboard-refresh"));
+        }}
+      />
     </div>
   );
 }

@@ -15,7 +15,7 @@ export function Layout() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand">Gym Tracker</div>
+        <div className="brand">YourPT.app</div>
         <div className="brand-sub">Admin Panel</div>
         <nav className="sidebar-nav">
           {NAV.map((item) => (

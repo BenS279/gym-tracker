@@ -53,7 +53,7 @@ async function main(): Promise<void> {
   }
   const migrations = listMigrationFiles();
 
-  console.log("Gym Tracker — database setup");
+  console.log("YourPT.app — database setup");
   console.log(`Target: ${DATABASE_URL.replace(/:([^:@/]+)@/, ":***@")}`);
   console.log("");
 

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Gym Tracker",
+    "name": "YourPT.app",
     "slug": "gym-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -27,7 +27,7 @@
     "web": {
       "bundler": "metro",
       "output": "static",
-      "name": "Gym Tracker",
+      "name": "YourPT.app",
       "shortName": "Gym",
       "themeColor": "#0b0f19",
       "backgroundColor": "#0b0f19",

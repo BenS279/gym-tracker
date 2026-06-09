@@ -15,7 +15,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
-  title = "Gym Tracker",
+  title = "YourPT.app",
   subtitle,
   showSettings = true,
   showNotifications = true,

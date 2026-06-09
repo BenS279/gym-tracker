@@ -44,7 +44,7 @@ export default function LoginScreen() {
         <View style={[styles.logoWrap, { backgroundColor: `${colors.accent}18` }]}>
           <Ionicons name="barbell" size={36} color={colors.accent} />
         </View>
-        <Text style={[styles.title, { color: colors.text }]}>Gym Tracker v0.1</Text>
+        <Text style={[styles.title, { color: colors.text }]}>YourPT.app</Text>
         <MutedText style={styles.subtitle}>Sign in to continue</MutedText>
 
         <View style={[styles.form, { backgroundColor: colors.panel, borderColor: colors.border }]}>

@@ -32,6 +32,12 @@ export function ClientsPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    const onRefresh = () => void load();
+    window.addEventListener("coach-clients-refresh", onRefresh);
+    return () => window.removeEventListener("coach-clients-refresh", onRefresh);
+  }, [load]);
+
   return (
     <>
       <div className="page-header">

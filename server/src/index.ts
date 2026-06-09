@@ -129,7 +129,7 @@ api.get("/health", async (c) => {
 
 api.get("/", (c) =>
   c.json({
-    name: "Gym Tracker API",
+    name: "YourPT.app API",
     status: "dev",
     health: API_PREFIX ? `${API_PREFIX}/health` : "/health",
   })
@@ -222,6 +222,6 @@ if (process.env.NODE_ENV === "production" && !jwtSecretConfigured()) {
   );
 }
 
-console.log(`Gym Tracker API listening on http://localhost:${port}${listenPath}`);
+console.log(`YourPT.app API listening on http://localhost:${port}${listenPath}`);
 
 serve({ fetch: root.fetch, port });

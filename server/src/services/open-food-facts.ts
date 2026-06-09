@@ -224,7 +224,7 @@ async function fetchOffSearchOnce(query: string, ukOnly: boolean): Promise<OffPr
   }
 
   const res = await fetch(`${OFF_SEARCH_HOST}/cgi/search.pl?${params}`, {
-    headers: { "User-Agent": "GymTrackerApp/1.0 (nutrition lookup)" },
+    headers: { "User-Agent": "YourPT.app/1.0 (nutrition lookup)" },
     signal: AbortSignal.timeout(OFF_SEARCH_TIMEOUT_MS),
   });
 
@@ -377,7 +377,7 @@ export async function fetchOpenFoodFactsProduct(
     const res = await fetch(
       `${host}/api/v2/product/${code}.json?fields=${encodeURIComponent(OFF_PRODUCT_FIELDS)}`,
       {
-        headers: { "User-Agent": "GymTrackerApp/1.0 (nutrition lookup)" },
+        headers: { "User-Agent": "YourPT.app/1.0 (nutrition lookup)" },
       }
     );
     if (!res.ok) continue;

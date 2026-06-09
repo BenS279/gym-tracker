@@ -1,4 +1,4 @@
-# Gym Tracker
+# YourPT.app
 
 Expo mobile/web app with a Node (Hono) API and PostgreSQL database.
 
