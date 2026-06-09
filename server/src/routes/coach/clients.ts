@@ -133,18 +133,10 @@ coachClientsRoutes.patch("/:clientId/plan-control", async (c) => {
       if (!manages) {
         return c.json({ clientId, coachManagesPlans: false, isCoached: false });
       }
-      if (isAdmin) {
-        jsonError(400, "Assign this client to a coach before enabling coach-managed plans.");
-      }
       await query(
         `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
          VALUES ($1, $2, 'active', TRUE)`,
         [coachId, clientId]
-      );
-    } else if (isAdmin) {
-      await query(
-        `UPDATE coach_clients SET coach_manages_plans = $2 WHERE client_id = $1`,
-        [clientId, manages]
       );
     } else {
       const updated = await query(

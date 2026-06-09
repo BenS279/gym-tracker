@@ -10,6 +10,7 @@ import { ClientAppProvider } from "../src/theme/ClientAppContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
 import { isCoachPreviewActive } from "../src/lib/coachPreview";
+import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -90,6 +91,12 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     ...Ionicons.font,
   });
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && isCoachPreviewActive()) {
+      applyCoachPreviewEmbedLayout();
+    }
+  }, []);
 
   if (!fontsLoaded) {
     return (

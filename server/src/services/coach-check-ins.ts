@@ -60,9 +60,6 @@ export async function listCoachCheckIns(
 
   const days = Math.min(365, Math.max(1, opts.days ?? 30));
   const limit = Math.min(200, Math.max(1, opts.limit ?? 50));
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params: unknown[] = isAdmin ? [days, limit] : [coachId, days, limit];
-
   const submittedClause = opts.submittedOnly !== false ? "AND dl.submitted_at IS NOT NULL" : "";
 
   const res = await query<DailyLogRow>(
@@ -72,12 +69,12 @@ export async function listCoachCheckIns(
      FROM daily_log dl
      JOIN users u ON u.id = dl.user_id
      JOIN coach_clients cc ON cc.client_id = dl.user_id AND cc.status = 'active'
-     WHERE dl.date >= CURRENT_DATE - $${isAdmin ? 1 : 2}::int
+     WHERE dl.date >= CURRENT_DATE - $2::int
        ${submittedClause}
-       ${coachClause}
+       AND cc.coach_id = $1
      ORDER BY COALESCE(dl.submitted_at, dl.date::timestamptz) DESC, dl.date DESC
-     LIMIT $${isAdmin ? 2 : 3}`,
-    params
+     LIMIT $3`,
+    [coachId, days, limit]
   );
 
   return res.rows.map(mapRow);

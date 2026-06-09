@@ -252,8 +252,6 @@ export async function listCoachWeeklyCheckIns(
 
   const limit = Math.min(200, Math.max(1, opts.limit ?? 80));
   const weeks = Math.max(1, opts.weeks ?? 12);
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params: unknown[] = isAdmin ? [weeks, limit] : [coachId, weeks, limit];
   const hasReviewed = await hasCoachReviewedColumn();
   const unreviewedClause =
     opts.unreviewedOnly && hasReviewed ? "AND w.coach_reviewed_at IS NULL" : "";
@@ -278,12 +276,12 @@ export async function listCoachWeeklyCheckIns(
      JOIN users u ON u.id = w.user_id
      JOIN coach_clients cc ON cc.client_id = w.user_id AND cc.status = 'active'
      WHERE w.submitted_at IS NOT NULL
-       AND w.week_start >= CURRENT_DATE - ($${isAdmin ? 1 : 2}::int * INTERVAL '7 days')
+       AND w.week_start >= CURRENT_DATE - ($2::int * INTERVAL '7 days')
        ${unreviewedClause}
-       ${coachClause}
+       AND cc.coach_id = $1
      ORDER BY w.submitted_at DESC, w.week_start DESC
-     LIMIT $${isAdmin ? 2 : 3}`,
-    params
+     LIMIT $3`,
+    [coachId, weeks, limit]
   );
 
   return res.rows.map((row) => ({

@@ -129,10 +129,8 @@ export async function listCoachClients(
   const conditions: string[] = [];
   const params: unknown[] = [];
 
-  if (!isAdmin) {
-    params.push(coachId);
-    conditions.push(`cc.coach_id = $${params.length}`);
-  }
+  params.push(coachId);
+  conditions.push(`cc.coach_id = $${params.length}`);
 
   if (opts.status === "active" || opts.status === "paused" || opts.status === "archived") {
     params.push(opts.status);
@@ -258,10 +256,7 @@ export async function linkOrCreateCoachClient(
   const coachManagesPlans = body.coachManagesPlans !== false;
   const mustResetPassword = body.mustResetPassword === true;
   const creatingNew = Boolean(password);
-  const targetCoachId =
-    isAdmin && typeof body.coachId === "string" && body.coachId.trim()
-      ? body.coachId.trim()
-      : coachId;
+  const targetCoachId = coachId;
 
   if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
     jsonError(400, "Username must be 2–64 characters (letters, numbers, underscore, hyphen).");

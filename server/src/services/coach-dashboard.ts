@@ -96,12 +96,9 @@ function mapAttentionClient(c: CoachClientSummary): CoachDashboardAttentionClien
 
 async function recentActivityForCoach(
   coachId: string,
-  isAdmin: boolean
+  _isAdmin: boolean
 ): Promise<CoachDashboardRecentActivity[]> {
   if (!(await coachClientsTableExists())) return [];
-
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params = isAdmin ? [] : [coachId];
 
   const res = await query<{
     id: string;
@@ -114,10 +111,10 @@ async function recentActivityForCoach(
      JOIN users u ON u.id = dl.user_id
      JOIN coach_clients cc ON cc.client_id = dl.user_id AND cc.status = 'active'
      WHERE dl.submitted_at IS NOT NULL
-       ${coachClause}
+       AND cc.coach_id = $1
      ORDER BY dl.submitted_at DESC
      LIMIT 12`,
-    params
+    [coachId]
   );
 
   return res.rows.map((row, i) => {
@@ -137,12 +134,9 @@ async function recentActivityForCoach(
 
 async function pendingCheckInsForCoach(
   coachId: string,
-  isAdmin: boolean
+  _isAdmin: boolean
 ): Promise<CoachDashboardPendingCheckIn[]> {
   if (!(await coachClientsTableExists())) return [];
-
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params = isAdmin ? [] : [coachId];
 
   const res = await query<{
     client_id: string;
@@ -156,9 +150,9 @@ async function pendingCheckInsForCoach(
      JOIN coach_clients cc ON cc.client_id = dl.user_id AND cc.status = 'active'
      WHERE dl.submitted_at IS NOT NULL
        AND dl.submitted_at >= NOW() - INTERVAL '7 days'
-       ${coachClause}
+       AND cc.coach_id = $1
      ORDER BY dl.user_id, dl.submitted_at DESC`,
-    params
+    [coachId]
   );
 
   return res.rows
@@ -175,11 +169,8 @@ async function pendingCheckInsForCoach(
     });
 }
 
-async function countRecentWeeklyCheckIns(coachId: string, isAdmin: boolean): Promise<number> {
+async function countRecentWeeklyCheckIns(coachId: string, _isAdmin: boolean): Promise<number> {
   if (!(await coachClientsTableExists())) return 0;
-
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params = isAdmin ? [] : [coachId];
 
   const hasReviewed = await weeklyCheckInHasCoachReviewedColumn();
   const unreviewedClause = hasReviewed ? "AND w.coach_reviewed_at IS NULL" : "";
@@ -191,17 +182,14 @@ async function countRecentWeeklyCheckIns(coachId: string, isAdmin: boolean): Pro
      WHERE w.submitted_at IS NOT NULL
        AND w.submitted_at >= NOW() - INTERVAL '7 days'
        ${unreviewedClause}
-       ${coachClause}`,
-    params
+       AND cc.coach_id = $1`,
+    [coachId]
   );
   return Number(res.rows[0]?.c) || 0;
 }
 
-async function countRecentCheckIns(coachId: string, isAdmin: boolean): Promise<number> {
+async function countRecentCheckIns(coachId: string, _isAdmin: boolean): Promise<number> {
   if (!(await coachClientsTableExists())) return 0;
-
-  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
-  const params = isAdmin ? [] : [coachId];
 
   const res = await query<{ c: string }>(
     `SELECT COUNT(*)::text AS c
@@ -209,8 +197,8 @@ async function countRecentCheckIns(coachId: string, isAdmin: boolean): Promise<n
      JOIN coach_clients cc ON cc.client_id = dl.user_id AND cc.status = 'active'
      WHERE dl.submitted_at IS NOT NULL
        AND dl.submitted_at >= NOW() - INTERVAL '7 days'
-       ${coachClause}`,
-    params
+       AND cc.coach_id = $1`,
+    [coachId]
   );
   return Number(res.rows[0]?.c) || 0;
 }

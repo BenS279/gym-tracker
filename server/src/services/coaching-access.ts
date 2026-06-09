@@ -88,18 +88,10 @@ export async function assertMemberCanEditCheckInForm(userId: string): Promise<vo
 export async function assertCoachCanAccessClient(
   coachId: string,
   clientId: string,
-  isAdmin: boolean
+  _isAdmin = false
 ): Promise<void> {
   if (!(await coachClientsTableExists())) {
     jsonError(503, "Coaching is not set up yet. Run database migrations.");
-  }
-  if (isAdmin) {
-    const client = await query<{ id: string }>(
-      `SELECT id FROM users WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
-      [clientId]
-    );
-    if (!client.rows[0]) jsonError(404, "Client not found.");
-    return;
   }
 
   const res = await query<{ coach_id: string }>(
@@ -144,9 +136,9 @@ export async function saveClientWeeklyCheckInDay(
   const res = await query(
     `UPDATE coach_clients
      SET weekly_check_in_day = $3
-     WHERE client_id = $1 AND status = 'active'${isAdmin ? "" : " AND coach_id = $2"}
+     WHERE client_id = $1 AND coach_id = $2 AND status = 'active'
      RETURNING client_id`,
-    isAdmin ? [clientId, coachId, d] : [clientId, coachId, d]
+    [clientId, coachId, d]
   );
   if (!res.rowCount) {
     jsonError(404, "Active coach–client link not found.");
