@@ -54,6 +54,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const refreshFromApi = useCallback(async () => {
     if (!user) return;
     try {
+      const appConfig = await apiFetch<{
+        coached?: boolean;
+        config?: { theme?: unknown };
+      }>("/client-app-config.php");
+      if (appConfig.coached && appConfig.config?.theme) {
+        await applySettings(normalizeSettings(appConfig.config.theme));
+        return;
+      }
       const data = await apiFetch<{ theme?: unknown }>("/theme.php", { method: "GET" });
       await applySettings(normalizeSettings(data.theme));
     } catch {

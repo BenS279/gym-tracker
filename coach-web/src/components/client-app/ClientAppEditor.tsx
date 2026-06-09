@@ -1,0 +1,640 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { fetchCoachClientAppConfig, saveCoachClientAppConfig } from "../../api";
+import type {
+  ClientAppLayout,
+  ClientAppModule,
+  ClientAppModuleKey,
+  CoachClientAppConfig,
+} from "../../types/clientApp";
+import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
+import { ClientAppPreview } from "./ClientAppPreview";
+
+type EditorTab = "layout" | "branding" | "login";
+
+const LAYOUT_OPTIONS: { id: ClientAppLayout; label: string; hint: string }[] = [
+  { id: "standard", label: "Standard", hint: "Sections with icons" },
+  { id: "compact", label: "Compact", hint: "Smaller cards" },
+  { id: "minimal", label: "Minimal", hint: "Clean and simple" },
+];
+
+const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
+const BTN_PRESETS = ["", "#8b5cf6", "#3b82f6", "#14b8a6", "#22c55e", "#f97316", "#ec4899"];
+
+function sortModules(modules: ClientAppModule[]): ClientAppModule[] {
+  return [...modules].sort((a, b) => a.order - b.order);
+}
+
+function reorderModules(
+  modules: ClientAppModule[],
+  key: ClientAppModuleKey,
+  targetIndex: number,
+  enable: boolean
+): ClientAppModule[] {
+  const list = sortModules(modules).map((m) =>
+    m.key === key ? { ...m, enabled: enable } : m
+  );
+  const visible = list.filter((m) => m.enabled && m.key !== "daily_checkin");
+  const hidden = list.filter((m) => !m.enabled && m.key !== "daily_checkin");
+  const hero = list.find((m) => m.key === "daily_checkin");
+  const fromVisible = visible.find((m) => m.key === key);
+  const fromHidden = hidden.find((m) => m.key === key);
+  const moving = fromVisible ?? fromHidden;
+  if (!moving) return modules;
+
+  const nextVisible = visible.filter((m) => m.key !== key);
+  const nextHidden = hidden.filter((m) => m.key !== key);
+  const item = { ...moving, enabled: enable };
+
+  if (enable) {
+    nextVisible.splice(Math.max(0, Math.min(targetIndex, nextVisible.length)), 0, item);
+  } else {
+    nextHidden.push(item);
+  }
+
+  const merged = [
+    ...(hero ? [hero] : []),
+    ...nextVisible.map((m, i) => ({ ...m, order: i })),
+    ...nextHidden.map((m, i) => ({ ...m, order: nextVisible.length + i })),
+  ];
+  return merged;
+}
+
+export function ClientAppEditor() {
+  const [config, setConfig] = useState<CoachClientAppConfig | null>(null);
+  const [tab, setTab] = useState<EditorTab>("layout");
+  const [selectedKey, setSelectedKey] = useState<ClientAppModuleKey | null>(null);
+  const [previewMode, setPreviewMode] = useState<"light" | "dark">("dark");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [dragKey, setDragKey] = useState<ClientAppModuleKey | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchCoachClientAppConfig();
+      setConfig(data.config);
+      setPreviewMode(data.config.theme.mode);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load client app settings.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const visibleModules = useMemo(
+    () =>
+      config
+        ? sortModules(config.modules).filter(
+            (m) => m.enabled && m.key !== "daily_checkin"
+          )
+        : [],
+    [config]
+  );
+
+  const hiddenModules = useMemo(
+    () =>
+      config
+        ? sortModules(config.modules).filter(
+            (m) => !m.enabled && m.key !== "daily_checkin"
+          )
+        : [],
+    [config]
+  );
+
+  const selectedModule = useMemo(
+    () => config?.modules.find((m) => m.key === selectedKey) ?? null,
+    [config, selectedKey]
+  );
+
+  const dailyCheckin = config?.modules.find((m) => m.key === "daily_checkin");
+
+  function patchConfig(patch: Partial<CoachClientAppConfig>) {
+    setConfig((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
+  function patchModule(key: ClientAppModuleKey, patch: Partial<ClientAppModule>) {
+    setConfig((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        modules: prev.modules.map((m) => (m.key === key ? { ...m, ...patch } : m)),
+      };
+    });
+  }
+
+  async function save() {
+    if (!config) return;
+    setSaving(true);
+    setError("");
+    setMessage("");
+    try {
+      const data = await saveCoachClientAppConfig(config);
+      setConfig(data.config);
+      setMessage("Saved. All clients on your roster will see these changes when they open the app.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function onLogoFile(file: File | null) {
+    if (!file || !config) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Logo must be a PNG or JPEG image.");
+      return;
+    }
+    if (file.size > 200_000) {
+      setError("Logo must be under 200 KB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : null;
+      patchConfig({
+        branding: { ...config.branding, logoDataUrl: result },
+      });
+      setError("");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  if (loading) {
+    return <div className="empty-state">Loading client app settings…</div>;
+  }
+
+  if (!config) {
+    return (
+      <div className="empty-state">
+        <p className="error">{error || "Could not load settings."}</p>
+        <button type="button" className="btn" onClick={() => void load()}>
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="client-app-editor">
+      <div className="client-app-toolbar">
+        <p className="muted" style={{ margin: 0, flex: 1 }}>
+          Layout and branding only — edit check-in forms on{" "}
+          <Link to="/forms">Forms</Link>. Cardio targets and supplements per client are under each
+          client profile.
+        </p>
+        <button type="button" className="btn" onClick={() => void save()} disabled={saving}>
+          {saving ? "Saving…" : "Save changes"}
+        </button>
+      </div>
+
+      {message ? <p className="client-app-banner">{message}</p> : null}
+      {error ? <p className="error">{error}</p> : null}
+
+      <div className="client-app-tabs" role="tablist">
+        {(
+          [
+            ["layout", "Layout"],
+            ["branding", "Colours & branding"],
+            ["login", "Login screen"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            className={`tab${tab === id ? " active" : ""}`}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className="client-app-workspace">
+        <div className="client-app-main">
+          {tab === "layout" ? (
+            <>
+              <section className="panel">
+                <div className="panel-header">
+                  <h2>Daily check-in</h2>
+                </div>
+                <div className="panel-body">
+                  <label className="client-app-toggle">
+                    <input
+                      type="checkbox"
+                      checked={dailyCheckin?.enabled !== false}
+                      onChange={(e) =>
+                        patchModule("daily_checkin", { enabled: e.target.checked })
+                      }
+                    />
+                    Show streak card and daily check-in on the home screen
+                  </label>
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h2>Visible modules</h2>
+                </div>
+                <div className="panel-body">
+                  <ul
+                    className="client-app-module-list"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (!dragKey) return;
+                      patchConfig({
+                        modules: reorderModules(config.modules, dragKey, visibleModules.length, true),
+                      });
+                      setDragKey(null);
+                    }}
+                  >
+                    {visibleModules.map((mod, index) => (
+                      <li
+                        key={mod.key}
+                        className={`client-app-module-row${selectedKey === mod.key ? " selected" : ""}`}
+                        draggable
+                        onDragStart={() => setDragKey(mod.key)}
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={(e) => {
+                          e.stopPropagation();
+                          if (!dragKey) return;
+                          patchConfig({
+                            modules: reorderModules(config.modules, dragKey, index, true),
+                          });
+                          setDragKey(null);
+                        }}
+                        onClick={() => setSelectedKey(mod.key)}
+                      >
+                        <span className="client-app-drag" aria-hidden>
+                          ⋮⋮
+                        </span>
+                        <span className="client-app-module-label">{mod.label}</span>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            patchModule(mod.key, { enabled: false });
+                          }}
+                        >
+                          Hide
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h2>Hidden modules</h2>
+                </div>
+                <div className="panel-body">
+                  <ul
+                    className="client-app-module-list hidden-zone"
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={() => {
+                      if (!dragKey) return;
+                      patchConfig({
+                        modules: reorderModules(config.modules, dragKey, 0, false),
+                      });
+                      setDragKey(null);
+                    }}
+                  >
+                    {hiddenModules.length === 0 ? (
+                      <li className="client-app-drop-hint">Drag here to hide from app</li>
+                    ) : (
+                      hiddenModules.map((mod) => (
+                        <li
+                          key={mod.key}
+                          className="client-app-module-row"
+                          draggable
+                          onDragStart={() => setDragKey(mod.key)}
+                          onClick={() => setSelectedKey(mod.key)}
+                        >
+                          <span className="client-app-drag" aria-hidden>
+                            ⋮⋮
+                          </span>
+                          <span className="client-app-module-label">{mod.label}</span>
+                          <button
+                            type="button"
+                            className="btn btn-sm"
+                            onClick={() => patchModule(mod.key, { enabled: true })}
+                          >
+                            Show
+                          </button>
+                        </li>
+                      ))
+                    )}
+                  </ul>
+                </div>
+              </section>
+
+              {selectedModule ? (
+                <section className="panel">
+                  <div className="panel-header">
+                    <h2>{selectedModule.label}</h2>
+                  </div>
+                  <div className="panel-body client-app-module-settings">
+                    <p className="muted" style={{ marginTop: 0 }}>
+                      Customise how this module appears. Content (forms, plans, check-ins) is
+                      managed elsewhere.
+                    </p>
+                    <div className="field">
+                      <label>Label</label>
+                      <input
+                        value={selectedModule.label}
+                        onChange={(e) =>
+                          patchModule(selectedModule.key, { label: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label>Subtitle</label>
+                      <input
+                        value={selectedModule.subtitle}
+                        onChange={(e) =>
+                          patchModule(selectedModule.key, { subtitle: e.target.value })
+                        }
+                      />
+                    </div>
+                    <div className="field">
+                      <label>Section</label>
+                      <select
+                        value={selectedModule.sectionId}
+                        onChange={(e) =>
+                          patchModule(selectedModule.key, { sectionId: e.target.value })
+                        }
+                      >
+                        {config.sections.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.title}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="settings-grid">
+                      <div className="field">
+                        <label>Icon</label>
+                        <select
+                          value={selectedModule.icon}
+                          onChange={(e) =>
+                            patchModule(selectedModule.key, { icon: e.target.value })
+                          }
+                        >
+                          {MODULE_ICON_OPTIONS.map((icon) => (
+                            <option key={icon} value={icon}>
+                              {icon}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="field">
+                        <label>Icon colour</label>
+                        <select
+                          value={selectedModule.iconColor}
+                          onChange={(e) =>
+                            patchModule(selectedModule.key, { iconColor: e.target.value })
+                          }
+                        >
+                          {MODULE_COLOR_OPTIONS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              ) : null}
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h2>Bottom navigation</h2>
+                </div>
+                <div className="panel-body">
+                  <ul className="client-app-module-list">
+                    {[...config.navigation.tabs]
+                      .sort((a, b) => a.order - b.order)
+                      .map((tab) => (
+                        <li key={tab.key} className="client-app-module-row">
+                          <span className="client-app-module-label">{tab.label}</span>
+                          <label className="client-app-toggle compact">
+                            <input
+                              type="checkbox"
+                              checked={tab.enabled}
+                              onChange={(e) =>
+                                patchConfig({
+                                  navigation: {
+                                    tabs: config.navigation.tabs.map((t) =>
+                                      t.key === tab.key ? { ...t, enabled: e.target.checked } : t
+                                    ),
+                                  },
+                                })
+                              }
+                            />
+                            Visible
+                          </label>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
+                  <h2>Home layout</h2>
+                </div>
+                <div className="panel-body">
+                  <div className="client-app-layout-grid">
+                    {LAYOUT_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className={`client-app-layout-card${config.layout === opt.id ? " active" : ""}`}
+                        onClick={() => patchConfig({ layout: opt.id })}
+                      >
+                        <strong>{opt.label}</strong>
+                        <span className="muted">{opt.hint}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </section>
+            </>
+          ) : null}
+
+          {tab === "branding" ? (
+            <section className="panel">
+              <div className="panel-header">
+                <h2>Branding</h2>
+              </div>
+              <div className="panel-body">
+                <div className="field">
+                  <label>App name</label>
+                  <input
+                    value={config.branding.appName}
+                    onChange={(e) =>
+                      patchConfig({
+                        branding: { ...config.branding, appName: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label>Logo</label>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => onLogoFile(e.target.files?.[0] ?? null)}
+                  />
+                  {config.branding.logoDataUrl ? (
+                    <div className="client-app-logo-preview">
+                      <img src={config.branding.logoDataUrl} alt="Coach logo preview" />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          patchConfig({
+                            branding: { ...config.branding, logoDataUrl: null },
+                          })
+                        }
+                      >
+                        Remove logo
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="muted">PNG or JPEG, max 200 KB. Shown in the app header.</p>
+                  )}
+                </div>
+                <div className="field">
+                  <label>Default theme</label>
+                  <div className="client-app-theme-toggle">
+                    <button
+                      type="button"
+                      className={`btn btn-secondary${config.theme.mode === "light" ? " active" : ""}`}
+                      onClick={() => patchConfig({ theme: { ...config.theme, mode: "light" } })}
+                    >
+                      Light
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-secondary${config.theme.mode === "dark" ? " active" : ""}`}
+                      onClick={() => patchConfig({ theme: { ...config.theme, mode: "dark" } })}
+                    >
+                      Dark
+                    </button>
+                  </div>
+                </div>
+                <div className="field">
+                  <label>Background colour</label>
+                  <div className="client-app-swatches">
+                    {BG_PRESETS.map((hex) => (
+                      <button
+                        key={hex || "default"}
+                        type="button"
+                        title={hex || "Default"}
+                        className={`client-app-swatch${config.theme.backgroundColor === hex ? " active" : ""}`}
+                        style={{ background: hex || "linear-gradient(135deg,#e5e7eb,#f9fafb)" }}
+                        onClick={() =>
+                          patchConfig({
+                            theme: { ...config.theme, backgroundColor: hex },
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="field">
+                  <label>Accent / button colour</label>
+                  <div className="client-app-swatches">
+                    {BTN_PRESETS.map((hex) => (
+                      <button
+                        key={hex || "default"}
+                        type="button"
+                        title={hex || "Default"}
+                        className={`client-app-swatch${config.theme.buttonColor === hex ? " active" : ""}`}
+                        style={{ background: hex || "#8b5cf6" }}
+                        onClick={() =>
+                          patchConfig({
+                            theme: { ...config.theme, buttonColor: hex },
+                          })
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {tab === "login" ? (
+            <section className="panel">
+              <div className="panel-header">
+                <h2>Login screen</h2>
+              </div>
+              <div className="panel-body">
+                <div className="field">
+                  <label>Title</label>
+                  <input
+                    value={config.login.title}
+                    onChange={(e) =>
+                      patchConfig({ login: { ...config.login, title: e.target.value } })
+                    }
+                  />
+                </div>
+                <div className="field">
+                  <label>Subtitle</label>
+                  <input
+                    value={config.login.subtitle}
+                    onChange={(e) =>
+                      patchConfig({ login: { ...config.login, subtitle: e.target.value } })
+                    }
+                  />
+                </div>
+                <p className="muted">
+                  Uses the same logo and colours from the branding tab.
+                </p>
+              </div>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="client-app-preview-panel">
+          <div className="client-app-preview-header">
+            <div>
+              <h2>Live preview</h2>
+              <p className="muted">See how your clients will experience the app.</p>
+            </div>
+            <div className="client-app-theme-toggle">
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm${previewMode === "light" ? " active" : ""}`}
+                onClick={() => setPreviewMode("light")}
+              >
+                Light
+              </button>
+              <button
+                type="button"
+                className={`btn btn-secondary btn-sm${previewMode === "dark" ? " active" : ""}`}
+                onClick={() => setPreviewMode("dark")}
+              >
+                Dark
+              </button>
+            </div>
+          </div>
+          <ClientAppPreview config={config} previewMode={previewMode} />
+        </aside>
+      </div>
+    </div>
+  );
+}

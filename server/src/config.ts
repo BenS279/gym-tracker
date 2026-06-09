@@ -6,7 +6,9 @@ function migrationHintFromDbError(message: string): string | null {
   if (
     m.includes("ingredient_submissions") ||
     (m.includes("ingredient_catalog") &&
-      (m.includes("approval_status") || m.includes("submitted_by_user_id")))
+      (m.includes("approval_status") ||
+        m.includes("submitted_by_user_id") ||
+        m.includes("created_at")))
   ) {
     return "Database is missing food approval tables/columns. Run: cd server && npm run db:migrate (011_ingredient_submissions.sql, 012_catalog_approval_status.sql)";
   }

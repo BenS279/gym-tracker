@@ -22,7 +22,7 @@ function ProtectedRoutes() {
   if (loading) {
     return (
       <div className="login-page">
-        <p className="muted">Loading…</p>
+        <p className="login-subtitle">Loading…</p>
       </div>
     );
   }

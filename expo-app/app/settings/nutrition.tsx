@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useColors } from "../../src/theme/ThemeContext";
 import { openAdminPanel } from "../../src/lib/adminPanelUrl";
+import { canManageSupplements } from "../../src/lib/coachingAccess";
 import { MealsLinksSection } from "../../src/components/settings/MealsLinksSection";
 import { SupplementsEditorSection } from "../../src/components/settings/SupplementsEditorSection";
 import { SettingsSubScreen } from "../../src/components/settings/SettingsSubScreen";
@@ -32,6 +33,7 @@ function AdminPanelLink() {
 export default function SettingsNutritionScreen() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const supplementsEditable = canManageSupplements(user);
 
   return (
     <SettingsSubScreen title="Nutrition">
@@ -39,7 +41,7 @@ export default function SettingsNutritionScreen() {
         <>
           {isAdmin ? <AdminPanelLink /> : null}
           <MealsLinksSection />
-          <SupplementsEditorSection onSaved={onSaved} />
+          {supplementsEditable ? <SupplementsEditorSection onSaved={onSaved} /> : null}
         </>
       )}
     </SettingsSubScreen>

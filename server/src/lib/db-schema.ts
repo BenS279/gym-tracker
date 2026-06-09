@@ -157,6 +157,10 @@ export async function refreshTokensTableExists(): Promise<boolean> {
   return tableExists("refresh_tokens");
 }
 
+export async function coachClientAppConfigTableExists(): Promise<boolean> {
+  return tableExists("coach_client_app_config");
+}
+
 export async function coachClientsTableExists(): Promise<boolean> {
   return tableExists("coach_clients");
 }

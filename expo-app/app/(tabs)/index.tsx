@@ -1,9 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useFocusEffect } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { apiFetch } from "../../src/api/client";
 import { computeStreak } from "../../src/lib/homeStreak";
 import type { DailyLogEntry } from "../../src/lib/homeStreak";
+import {
+  DEFAULT_HOME_SECTIONS,
+  isNavIconColor,
+  MODULE_ROUTES,
+  sortClientAppModules,
+} from "../../src/lib/clientAppConfig";
 import { onAuthSessionChanged } from "../../src/lib/authEvents";
 import { onStreakShouldRefresh } from "../../src/lib/streakEvents";
 import { AppHeader } from "../../src/components/AppHeader";
@@ -11,11 +18,13 @@ import { NavCard } from "../../src/components/NavCard";
 import { Screen } from "../../src/components/Screen";
 import { StreakCard } from "../../src/components/StreakCard";
 import { useAuth } from "../../src/theme/AuthContext";
+import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
 
 export default function HomeScreen() {
   const colors = useColors();
   const { user } = useAuth();
+  const { config } = useClientApp();
   const [streak, setStreak] = useState(0);
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -80,70 +89,74 @@ export default function HomeScreen() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [loadStreak]);
 
+  const sections = useMemo(() => {
+    const modules = sortClientAppModules(config?.modules ?? []).filter(
+      (m) => m.enabled && m.key !== "daily_checkin"
+    );
+    if (!modules.length) {
+      return DEFAULT_HOME_SECTIONS;
+    }
+    const sectionDefs = config?.sections?.length
+      ? config.sections
+      : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
+    return sectionDefs
+      .map((section) => ({
+        id: section.id,
+        title: section.title,
+        modules: modules
+          .filter((m) => m.sectionId === section.id)
+          .map((m) => ({
+            key: m.key,
+            label: m.label,
+            subtitle: m.subtitle,
+            icon: m.icon,
+            iconColor: isNavIconColor(m.iconColor) ? m.iconColor : "violet",
+          })),
+      }))
+      .filter((section) => section.modules.length > 0);
+  }, [config]);
+
+  const showStreak =
+    !config?.modules?.length ||
+    config.modules.find((m) => m.key === "daily_checkin")?.enabled !== false;
+  const compact = config?.layout === "compact";
+  const minimal = config?.layout === "minimal";
+
   return (
     <Screen centered>
       <AppHeader dashboard />
 
-      <StreakCard
-        streak={streak}
-        checkedInToday={checkedInToday}
-        loading={loading}
-        error={loadError}
-      />
+      {showStreak ? (
+        <StreakCard
+          streak={streak}
+          checkedInToday={checkedInToday}
+          loading={loading}
+          error={loadError}
+        />
+      ) : null}
 
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Your routine</Text>
-        <View style={styles.nav}>
-          <NavCard
-            href="/workout-programs"
-            title="Workout Programs"
-            description="Your default training program."
-            icon="barbell-outline"
-            iconColor="orange"
-          />
-          <NavCard
-            href="/nutrition-plans"
-            title="Nutrition Plans"
-            description="Edit training and rest day meals."
-            icon="nutrition-outline"
-            iconColor="blue"
-          />
-          <NavCard
-            href="/supplements"
-            title="Supplements"
-            description="Track what supports your goals."
-            icon="medkit-outline"
-            iconColor="teal"
-          />
+      {sections.map((section) => (
+        <View key={section.id} style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
+          <View style={styles.nav}>
+            {section.modules.map((mod) => {
+              const route = MODULE_ROUTES[mod.key];
+              if (!route) return null;
+              return (
+                <NavCard
+                  key={mod.key}
+                  href={route.href}
+                  title={mod.label}
+                  description={minimal ? "" : mod.subtitle}
+                  icon={mod.icon as keyof typeof Ionicons.glyphMap}
+                  iconColor={mod.iconColor}
+                  compact={compact}
+                />
+              );
+            })}
+          </View>
         </View>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.text }]}>Weekly tracking</Text>
-        <View style={styles.nav}>
-          <NavCard
-            href="/weekly-habits"
-            title="Weekly Habits"
-            description="Track habits that build results."
-            icon="calendar-outline"
-            iconColor="violet"
-          />
-          <NavCard
-            href="/coaching-roadmap"
-            title="Coaching Roadmap"
-            description="Follow your plan. Stay on track."
-            icon="flag-outline"
-            iconColor="green"
-          />
-          <NavCard
-            href="/cardio-steps"
-            title="Cardio & Steps"
-            description="Track activity beyond the gym."
-            icon="heart-outline"
-            iconColor="pink"
-          />
-        </View>
-      </View>
+      ))}
     </Screen>
   );
 }

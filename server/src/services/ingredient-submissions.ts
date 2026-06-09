@@ -294,7 +294,7 @@ export async function listSubmissionsForAdmin(status = "pending"): Promise<Retur
             i.track_mode AS "trackMode",
             i.grams_per_item AS "gramsPerItem",
             i.item_label AS "itemLabel",
-            i.created_at AS "createdAt"
+            i.updated_at AS "createdAt"
      FROM ingredient_catalog i
      LEFT JOIN users u ON u.id = i.submitted_by_user_id
      WHERE i.approval_status = 'pending'
@@ -302,7 +302,7 @@ export async function listSubmissionsForAdmin(status = "pending"): Promise<Retur
          SELECT 1 FROM ingredient_submissions s
          WHERE s.catalog_ingredient_id = i.id AND s.status = 'pending'
        )
-     ORDER BY i.created_at ASC`
+     ORDER BY i.updated_at ASC`
   );
 
   for (const row of orphans.rows) {

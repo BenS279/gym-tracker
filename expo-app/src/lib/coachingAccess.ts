@@ -20,6 +20,16 @@ export function canManageCheckInForm(user: AuthUser | null | undefined): boolean
   return !user?.coaching?.isCoached;
 }
 
+/** Cardio & steps targets in settings — coach portal when client has a coach. */
+export function canManageCardioTargets(user: AuthUser | null | undefined): boolean {
+  return !user?.coaching?.isCoached;
+}
+
+/** Supplements list in settings — coach portal when client has a coach. */
+export function canManageSupplements(user: AuthUser | null | undefined): boolean {
+  return !user?.coaching?.isCoached;
+}
+
 export function coachedCheckInFormMessage(user: AuthUser | null | undefined): string {
   const name = user?.coaching?.coachDisplayName?.trim();
   if (name) {

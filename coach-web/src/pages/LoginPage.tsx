@@ -21,48 +21,58 @@ export function LoginPage() {
     try {
       await login(username.trim(), password);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Login failed.");
+      setError(err instanceof Error ? err.message : "Could not sign in.");
     } finally {
       setBusy(false);
     }
   }
 
+  const canSubmit = Boolean(username.trim() && password && !busy);
+
   return (
     <div className="login-page">
-      <form className="login-card" onSubmit={onSubmit}>
-        <div className="brand-icon" style={{ marginBottom: "1rem" }}>
-          <IconDumbbell size={24} />
+      <div className="login-inner">
+        <div className="login-logo-wrap" aria-hidden>
+          <IconDumbbell size={36} />
         </div>
-        <h1>Coach Portal</h1>
-        <p className="muted">Sign in with your coach or admin account.</p>
-        <p className="muted" style={{ fontSize: "0.8125rem", marginBottom: "1rem" }}>
-          Sign in with your YourPT.app coach account.
-        </p>
-        {error ? <p className="error">{error}</p> : null}
-        <div className="field">
-          <label htmlFor="username">Username</label>
+        <h1 className="login-title">YourPT.app</h1>
+        <p className="login-subtitle">Sign in to continue</p>
+
+        <form className="login-form" onSubmit={onSubmit}>
+          <label className="login-label" htmlFor="username">
+            Username
+          </label>
           <input
             id="username"
+            className="login-input"
             autoComplete="username"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="james"
           />
-        </div>
-        <div className="field">
-          <label htmlFor="password">Password</label>
+
+          <label className="login-label" htmlFor="password">
+            Password
+          </label>
           <input
             id="password"
+            className="login-input"
             type="password"
             autoComplete="current-password"
+            autoCapitalize="off"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-        </div>
-        <button type="submit" className="btn" style={{ width: "100%", marginTop: "0.5rem" }} disabled={busy}>
-          {busy ? "Signing in…" : "Sign in"}
-        </button>
-      </form>
+
+          {error ? <p className="login-error">{error}</p> : null}
+
+          <button type="submit" className="login-submit" disabled={!canSubmit}>
+            {busy ? "Signing in…" : "Sign in"}
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

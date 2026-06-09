@@ -1,7 +1,8 @@
 import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { useClientAppBranding } from "../theme/ClientAppContext";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -15,7 +16,7 @@ interface AppHeaderProps {
 }
 
 export function AppHeader({
-  title = "YourPT.app",
+  title,
   subtitle,
   showSettings = true,
   showNotifications = true,
@@ -23,6 +24,8 @@ export function AppHeader({
   dashboard = false,
 }: AppHeaderProps) {
   const colors = useColors();
+  const branding = useClientAppBranding();
+  const displayTitle = title ?? branding.appName;
   const iconRadius = dashboard ? 14 : 12;
 
   const iconStyle = [
@@ -59,7 +62,10 @@ export function AppHeader({
             </Pressable>
           )}
           <View style={styles.titleBlock}>
-            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+            {dashboard && branding.logoDataUrl ? (
+              <Image source={{ uri: branding.logoDataUrl }} style={styles.logo} />
+            ) : null}
+            <Text style={[styles.title, { color: colors.text }]}>{displayTitle}</Text>
             {subtitle ? (
               <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
             ) : null}
@@ -114,6 +120,14 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  logo: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
   },
   title: {
     fontSize: 24,

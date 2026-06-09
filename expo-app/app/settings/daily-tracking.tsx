@@ -6,6 +6,7 @@ import { Card } from "../../src/components/Card";
 import { MutedText } from "../../src/components/MutedText";
 import { useAuth } from "../../src/theme/AuthContext";
 import {
+  canManageCardioTargets,
   canManageCheckInForm,
   coachedCheckInFormMessage,
 } from "../../src/lib/coachingAccess";
@@ -13,6 +14,7 @@ import {
 export default function SettingsDailyTrackingScreen() {
   const { user } = useAuth();
   const formEditable = canManageCheckInForm(user);
+  const cardioEditable = canManageCardioTargets(user);
 
   return (
     <SettingsSubScreen title="Daily tracking">
@@ -25,7 +27,7 @@ export default function SettingsDailyTrackingScreen() {
               <MutedText>{coachedCheckInFormMessage(user)}</MutedText>
             </Card>
           )}
-          <CardioTargetsSection onSaved={onSaved} />
+          {cardioEditable ? <CardioTargetsSection onSaved={onSaved} /> : null}
         </>
       )}
     </SettingsSubScreen>

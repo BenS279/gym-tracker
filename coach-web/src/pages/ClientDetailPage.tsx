@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchClient } from "../api";
 import { Avatar } from "../components/Avatar";
 import { ClientNutritionPanel } from "../components/nutrition/ClientNutritionPanel";
+import { ClientSupplementsEditor } from "../components/nutrition/ClientSupplementsEditor";
 import { ClientRoadmapPage } from "./ClientRoadmapPage";
 import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
 import { ClientCheckInsPanel } from "../components/checkins/ClientCheckInsPanel";
@@ -19,6 +20,7 @@ const TABS = [
   "Weekly check-ins",
   "Programs",
   "Nutrition",
+  "Supplements",
   "Roadmap",
   "App settings",
   "Messages",
@@ -27,6 +29,7 @@ const TABS = [
 const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
   programs: "Programs",
   nutrition: "Nutrition",
+  supplements: "Supplements",
   roadmap: "Roadmap",
   settings: "App settings",
   messages: "Messages",
@@ -117,6 +120,7 @@ export function ClientDetailPage() {
               const tabQuery: Record<string, string> = {
                 Programs: "programs",
                 Nutrition: "nutrition",
+                Supplements: "supplements",
                 Roadmap: "roadmap",
                 "Check-ins": "checkins",
                 "Weekly check-ins": "weekly-checkins",
@@ -137,6 +141,12 @@ export function ClientDetailPage() {
         <ClientWorkoutPlanPage clientId={client.id} embedded />
       ) : tab === "Nutrition" ? (
         <ClientNutritionPanel clientId={client.id} />
+      ) : tab === "Supplements" ? (
+        <div className="panel">
+          <div className="panel-body">
+            <ClientSupplementsEditor clientId={client.id} />
+          </div>
+        </div>
       ) : tab === "Roadmap" ? (
         <ClientRoadmapPage clientId={client.id} />
       ) : tab === "Check-ins" ? (

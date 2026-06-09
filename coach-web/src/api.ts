@@ -11,6 +11,7 @@ import type {
 } from "./types/workout";
 import type { FoodSearchHit } from "./lib/nutrition/foodSearch";
 import type { IngredientCatalogItem } from "./lib/nutrition/mealMacros";
+import type { CoachClientAppConfig } from "./types/clientApp";
 import {
   getAccessToken,
   refreshAccessToken,
@@ -374,6 +375,16 @@ export function fetchClientCardioTargets(
   return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`);
 }
 
+export function fetchCoachClientAppConfig(): Promise<{ config: CoachClientAppConfig }> {
+  return apiFetch("/client-app");
+}
+
+export function saveCoachClientAppConfig(
+  config: CoachClientAppConfig
+): Promise<{ config: CoachClientAppConfig }> {
+  return apiFetch("/client-app", { method: "PUT", body: { config } });
+}
+
 export function fetchCoachForms(): Promise<{
   daily: { fields: Array<Record<string, unknown>> };
   weekly: { fields: Array<Record<string, unknown>> };
@@ -449,6 +460,22 @@ export function saveClientCardioTargets(
   return apiFetch(`/clients/${encodeURIComponent(clientId)}/cardio-targets`, {
     method: "POST",
     body: targets,
+  });
+}
+
+export function fetchClientSupplements(
+  clientId: string
+): Promise<{ supplements: Array<{ name: string; dosage: string; whenToTake: string }> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/supplements`);
+}
+
+export function saveClientSupplements(
+  clientId: string,
+  supplements: Array<{ name: string; dosage: string; whenToTake: string }>
+): Promise<{ supplements: Array<{ name: string; dosage: string; whenToTake: string }> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/supplements`, {
+    method: "POST",
+    body: { supplements },
   });
 }
 

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,13 +12,18 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../src/theme/AuthContext";
+import { useClientApp } from "../src/theme/ClientAppContext";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
 
 export default function LoginScreen() {
   const colors = useColors();
+  const { config } = useClientApp();
   const { login } = useAuth();
+  const loginTitle = config?.login.title ?? config?.branding.appName ?? "YourPT.app";
+  const loginSubtitle = config?.login.subtitle ?? "Sign in to continue";
+  const logoDataUrl = config?.branding.logoDataUrl;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -42,10 +48,14 @@ export default function LoginScreen() {
     >
       <View style={styles.inner}>
         <View style={[styles.logoWrap, { backgroundColor: `${colors.accent}18` }]}>
-          <Ionicons name="barbell" size={36} color={colors.accent} />
+          {logoDataUrl ? (
+            <Image source={{ uri: logoDataUrl }} style={styles.logoImage} />
+          ) : (
+            <Ionicons name="barbell" size={36} color={colors.accent} />
+          )}
         </View>
-        <Text style={[styles.title, { color: colors.text }]}>YourPT.app</Text>
-        <MutedText style={styles.subtitle}>Sign in to continue</MutedText>
+        <Text style={[styles.title, { color: colors.text }]}>{loginTitle}</Text>
+        <MutedText style={styles.subtitle}>{loginSubtitle}</MutedText>
 
         <View style={[styles.form, { backgroundColor: colors.panel, borderColor: colors.border }]}>
           <Text style={[styles.label, { color: colors.muted }]}>Username</Text>
@@ -119,6 +129,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignSelf: "center",
     marginBottom: 4,
+    overflow: "hidden",
+  },
+  logoImage: {
+    width: 72,
+    height: 72,
+    resizeMode: "contain",
   },
   title: {
     fontSize: 28,

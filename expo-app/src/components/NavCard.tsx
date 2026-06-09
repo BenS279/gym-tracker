@@ -12,6 +12,7 @@ interface NavCardProps {
   description: string;
   icon: keyof typeof Ionicons.glyphMap;
   iconColor?: NavIconColor;
+  compact?: boolean;
 }
 
 export function NavCard({
@@ -20,6 +21,7 @@ export function NavCard({
   description,
   icon,
   iconColor = "violet",
+  compact = false,
 }: NavCardProps) {
   const colors = useColors();
   const tint = NAV_ICON_COLORS[iconColor];
@@ -30,6 +32,7 @@ export function NavCard({
       onPress={() => router.push(href)}
       style={({ pressed }) => [
         styles.card,
+        compact ? styles.cardCompact : null,
         panelGradient(colors.panel, colors.panel2),
         {
           borderColor: colors.border,
@@ -44,7 +47,9 @@ export function NavCard({
       </View>
       <View style={styles.body}>
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-        <Text style={[styles.desc, { color: colors.muted }]}>{description}</Text>
+        {description ? (
+          <Text style={[styles.desc, { color: colors.muted }]}>{description}</Text>
+        ) : null}
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.muted} />
     </Pressable>
@@ -65,6 +70,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 14,
     elevation: 2,
+  },
+  cardCompact: {
+    minHeight: 64,
+    padding: 12,
+    paddingHorizontal: 14,
   },
   iconWrap: {
     width: 48,
