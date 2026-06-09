@@ -15,6 +15,7 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `017_check_in_templates_weekly.sql` | Shared check-in form templates + `weekly_check_in` submissions |
 | `018_coach_clients_weekly_check_in_day.sql` | Per-client `weekly_check_in_day` on `coach_clients` |
 | `019_weekly_check_in_coach_reviewed.sql` | `coach_reviewed_at` on weekly check-ins; Monday default day |
+| `020_check_in_form_template_defaults.sql` | Backfill empty daily/weekly shared form templates |
 
 ## Production upgrades (existing databases)
 

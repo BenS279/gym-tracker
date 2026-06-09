@@ -8,6 +8,7 @@ import {
   IconClipboard,
   IconDashboard,
   IconDumbbell,
+  IconForms,
   IconMessage,
   IconPhone,
   IconPlus,
@@ -26,6 +27,7 @@ const NAV_BASE = [
     badgeKey: "weeklyCheckIns" as const,
   },
   { to: "/messaging", label: "Messaging", icon: IconMessage },
+  { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/app", label: "Client app", icon: IconPhone },
   { to: "/settings", label: "Settings", icon: IconSettings },
 ];
@@ -34,9 +36,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/clients": { title: "Clients", subtitle: "Manage your roster and open client profiles." },
   "/weekly-check-ins": {
     title: "Weekly check-ins",
-    subtitle: "Review weekly submissions from your roster.",
+    subtitle: "Weekly submissions awaiting your review.",
   },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
+  "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms for all clients." },
   "/app": {
     title: "Client app",
     subtitle: "Customise the member app experience for all clients on your roster.",

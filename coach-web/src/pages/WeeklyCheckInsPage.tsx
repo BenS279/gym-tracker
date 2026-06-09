@@ -8,7 +8,6 @@ import { formatDateUk, formatRelativeSubmitted } from "../lib/checkIns";
 interface WeeklySubmission {
   weekStart: string;
   submittedAt: string | null;
-  coachReviewedAt?: string | null;
   clientId: string;
   displayName: string;
   username: string;
@@ -51,9 +50,9 @@ export function WeeklyCheckInsPage() {
       <div className="page-header">
         <div>
           <h1>Weekly check-ins</h1>
-          <p>Review weekly submissions from your roster</p>
+          <p>Submissions awaiting your review — completed check-ins stay on each client&apos;s profile</p>
         </div>
-        <Link to="/app?section=forms&form=weekly" className="btn btn-secondary">
+        <Link to="/forms?form=weekly" className="btn btn-secondary">
           Edit weekly form
         </Link>
       </div>
@@ -62,13 +61,13 @@ export function WeeklyCheckInsPage() {
 
       <section className="panel">
         <div className="panel-header">
-          <h2>Submissions</h2>
+          <h2>Awaiting review</h2>
         </div>
         <div className="panel-body">
           {loading ? (
             <p className="muted">Loading…</p>
           ) : submissions.length === 0 ? (
-            <p className="muted">No weekly check-ins submitted yet.</p>
+            <p className="muted">No weekly check-ins awaiting review.</p>
           ) : (
             <div className="table-wrap">
               <table className="data-table">
@@ -77,7 +76,6 @@ export function WeeklyCheckInsPage() {
                     <th>Client</th>
                     <th>Week</th>
                     <th>Submitted</th>
-                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -106,13 +104,6 @@ export function WeeklyCheckInsPage() {
                         </td>
                         <td>{formatDateUk(s.weekStart)}</td>
                         <td>{formatRelativeSubmitted(s.submittedAt)}</td>
-                        <td>
-                          {s.coachReviewedAt ? (
-                            <span className="badge muted">Complete</span>
-                          ) : (
-                            <span className="badge accent">Needs review</span>
-                          )}
-                        </td>
                       </tr>
                     );
                   })}

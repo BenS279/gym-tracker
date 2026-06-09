@@ -14,6 +14,7 @@ import {
 } from "./pages/RedirectClientWorkoutPlan";
 import { MessagingPage } from "./pages/MessagingPage";
 import { ClientAppPage } from "./pages/ClientAppPage";
+import { FormsPage } from "./pages/FormsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 
 function ProtectedRoutes() {
@@ -40,8 +41,9 @@ function ProtectedRoutes() {
         <Route path="check-ins" element={<CheckInsPage />} />
         <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
         <Route path="messaging" element={<MessagingPage />} />
+        <Route path="forms" element={<FormsPage />} />
         <Route path="app" element={<ClientAppPage />} />
-        <Route path="forms" element={<Navigate to="/app?section=forms" replace />} />
+        <Route path="app/forms" element={<Navigate to="/forms" replace />} />
         <Route path="settings" element={<SettingsPage />} />
       </Route>
     </Routes>

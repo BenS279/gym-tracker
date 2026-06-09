@@ -12,6 +12,18 @@ import {
 
 const TEMPLATE_ID = 1;
 
+function decodeStoredFormFields(
+  stored: unknown,
+  sanitize: (body: Record<string, unknown>) => Array<Record<string, unknown>>,
+  defaults: () => Array<Record<string, unknown>>
+): Array<Record<string, unknown>> {
+  if (!Array.isArray(stored) || stored.length === 0) {
+    return defaults();
+  }
+  const decoded = sanitize({ fields: stored });
+  return decoded.length > 0 ? decoded : defaults();
+}
+
 export interface CheckInFormTemplates {
   dailyFields: Array<Record<string, unknown>>;
   weeklyFields: Array<Record<string, unknown>>;
@@ -57,12 +69,16 @@ export async function getSharedFormTemplates(): Promise<CheckInFormTemplates> {
       updatedAt: null,
     };
   }
-  const dailyDecoded = Array.isArray(row.daily_fields_json)
-    ? sanitizeCheckInFields({ fields: row.daily_fields_json })
-    : defaultCheckInFields();
-  const weeklyDecoded = Array.isArray(row.weekly_fields_json)
-    ? sanitizeWeeklyCheckInFields({ fields: row.weekly_fields_json })
-    : defaultWeeklyCheckInFields();
+  const dailyDecoded = decodeStoredFormFields(
+    row.daily_fields_json,
+    sanitizeCheckInFields,
+    defaultCheckInFields
+  );
+  const weeklyDecoded = decodeStoredFormFields(
+    row.weekly_fields_json,
+    sanitizeWeeklyCheckInFields,
+    defaultWeeklyCheckInFields
+  );
   return {
     dailyFields: dailyDecoded,
     weeklyFields: weeklyDecoded,

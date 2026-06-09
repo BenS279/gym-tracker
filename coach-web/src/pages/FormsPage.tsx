@@ -1,9 +1,24 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { fetchCoachForms, saveCoachDailyForm, saveCoachWeeklyForm } from "../api";
 import { CheckInFormEditor } from "../components/forms/CheckInFormEditor";
 
 export function FormsPage() {
-  const [formType, setFormType] = useState<"daily" | "weekly">("daily");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const formParam = searchParams.get("form");
+  const [formType, setFormType] = useState<"daily" | "weekly">(
+    formParam === "weekly" ? "weekly" : "daily"
+  );
+
+  useEffect(() => {
+    if (formParam === "weekly") setFormType("weekly");
+    if (formParam === "daily") setFormType("daily");
+  }, [formParam]);
+
+  function selectFormType(next: "daily" | "weekly") {
+    setFormType(next);
+    setSearchParams({ form: next });
+  }
 
   return (
     <>
@@ -21,7 +36,7 @@ export function FormsPage() {
               type="button"
               role="tab"
               className={`tab${formType === "daily" ? " active" : ""}`}
-              onClick={() => setFormType("daily")}
+              onClick={() => selectFormType("daily")}
             >
               Daily check-in
             </button>
@@ -29,7 +44,7 @@ export function FormsPage() {
               type="button"
               role="tab"
               className={`tab${formType === "weekly" ? " active" : ""}`}
-              onClick={() => setFormType("weekly")}
+              onClick={() => selectFormType("weekly")}
             >
               Weekly check-in
             </button>

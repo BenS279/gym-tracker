@@ -163,6 +163,9 @@ export function normalizeFields(raw: unknown, weekly = false): FormField[] {
     const custom = normalizeCustomField(row, weekly);
     if (custom) out.push(custom);
   }
+  if (out.length === 0) {
+    return weekly ? getDefaultWeeklyFields() : getDefaultFields();
+  }
   return out.sort((a, b) => a.order - b.order).map((field, index) => ({ ...field, order: index }));
 }
 

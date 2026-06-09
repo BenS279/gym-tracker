@@ -158,7 +158,7 @@ export function ClientWeeklyCheckInsPanel({
           >
             {savingDay ? "Saving…" : "Save day"}
           </button>
-          <Link to="/app?section=forms" className="btn btn-secondary btn-sm">
+          <Link to="/forms?form=weekly" className="btn btn-secondary btn-sm">
             Edit weekly form
           </Link>
           {message ? (

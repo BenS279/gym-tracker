@@ -19,7 +19,11 @@ coachWeeklyCheckInsRoutes.get("/", async (c) => {
   const limit = Math.trunc(Number(c.req.query("limit") || 80));
 
   try {
-    const submissions = await listCoachWeeklyCheckIns(coachId, isAdmin, { weeks, limit });
+    const submissions = await listCoachWeeklyCheckIns(coachId, isAdmin, {
+      weeks,
+      limit,
+      unreviewedOnly: true,
+    });
     return c.json({ submissions });
   } catch (err) {
     rethrowHttpException(err);

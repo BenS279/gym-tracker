@@ -147,10 +147,11 @@ export async function getCheckInForm(userId: string) {
     [userId]
   );
   const decoded = res.rows[0]?.fields_json;
-  if (!Array.isArray(decoded)) {
+  if (!Array.isArray(decoded) || decoded.length === 0) {
     return { fields: defaultCheckInFields() };
   }
-  return { fields: sanitizeCheckInFields({ fields: decoded }) };
+  const fields = sanitizeCheckInFields({ fields: decoded });
+  return { fields: fields.length > 0 ? fields : defaultCheckInFields() };
 }
 
 export async function saveCheckInForm(userId: string, body: Record<string, unknown>) {
