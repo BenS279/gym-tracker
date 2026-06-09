@@ -7,14 +7,14 @@ name: gym-app-dev
 region: lon
 
 # REQUIRED: omitting domains when pasting this spec removes custom domains from the app.
+# DNS for sleeps.dev is managed OUTSIDE DigitalOcean — do NOT set zone: sleeps.dev here.
+# Add domains in DO UI with "You manage your domain", then create CNAMEs at your DNS host.
 domains:
   - domain: dev.sleeps.dev
     type: PRIMARY
-    zone: sleeps.dev
-  # Coach client portals (strivecoaching.dev.sleeps.dev) — add in DO UI → Networking → Add domain:
+  # Coach client portals — add in DO UI (no zone), then CNAME *.dev → app hostname at your DNS host:
   # - domain: "*.dev.sleeps.dev"
   #   type: ALIAS
-  #   zone: sleeps.dev
 
 alerts:
   - rule: DEPLOYMENT_FAILED
