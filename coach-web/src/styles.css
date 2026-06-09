@@ -3058,7 +3058,7 @@ textarea {
 
 .client-app-workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
   gap: 1.25rem;
   align-items: start;
 }
@@ -3278,6 +3278,8 @@ textarea {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
+  min-width: 0;
+  overflow: hidden;
 }
 
 .client-app-preview-header {
@@ -3295,12 +3297,16 @@ textarea {
 
 .client-app-phone-wrap {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
 }
 
 .client-app-phone {
-  width: 280px;
-  min-height: 520px;
+  width: 100%;
+  max-width: 320px;
+  flex-shrink: 0;
+  height: 640px;
   border-radius: 28px;
   border: 3px solid #1f2937;
   overflow: hidden;
@@ -3310,22 +3316,24 @@ textarea {
 }
 
 .client-app-phone-live {
-  min-height: 580px;
+  height: 640px;
 }
 
 .client-app-phone-iframe {
   flex: 1;
   width: 100%;
-  min-height: 536px;
+  min-height: 0;
   border: none;
   background: #f6f7fb;
+  display: block;
 }
 
 .client-app-preview-hint {
   margin: 0.75rem 0 0;
   font-size: 0.75rem;
   text-align: center;
-  max-width: 280px;
+  width: 100%;
+  max-width: 320px;
 }
 
 .client-app-phone-notch {
