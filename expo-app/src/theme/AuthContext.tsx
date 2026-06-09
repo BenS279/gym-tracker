@@ -18,6 +18,8 @@ import { logoutApiSession } from "../api/client";
 import type { AuthUser, LoginResponse, MeResponse } from "../lib/authTypes";
 import { startActivityPing } from "../lib/activityPing";
 import { applyDevCoachingOverlay, loadDevCoaching } from "../lib/devCoaching";
+import { isCoachPreviewActive } from "../lib/coachPreview";
+import { COACH_PREVIEW_DEMO_USER } from "../lib/coachPreviewMock";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -42,6 +44,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       return;
     }
+    if (isCoachPreviewActive()) {
+      setUser(apiUser);
+      return;
+    }
     const dev = await loadDevCoaching();
     setUser(applyDevCoachingOverlay(apiUser, dev));
   }, []);
@@ -54,6 +60,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
+    if (isCoachPreviewActive()) {
+      await applyUserFromApi(COACH_PREVIEW_DEMO_USER);
+      return;
+    }
     const token = await getStoredAuthToken();
     if (!token) {
       await applyUserFromApi(null);
@@ -70,7 +80,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyUserFromApi]);
 
   useEffect(() => {
-    setAuthTokenGetter(getStoredAuthToken);
+    setAuthTokenGetter(async () => {
+      if (isCoachPreviewActive()) return null;
+      return getStoredAuthToken();
+    });
     (async () => {
       try {
         await refreshUser();
@@ -81,6 +94,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshUser]);
 
   useEffect(() => {
+    if (isCoachPreviewActive()) return;
     if (!user || user.mustResetPassword) return;
     return startActivityPing();
   }, [user?.id, user?.mustResetPassword]);

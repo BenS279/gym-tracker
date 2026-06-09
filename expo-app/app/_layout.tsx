@@ -9,7 +9,8 @@ import { AuthProvider, useAuth } from "../src/theme/AuthContext";
 import { ClientAppProvider } from "../src/theme/ClientAppContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
-import { isCoachPreviewActive } from "../src/lib/coachPreview";
+import { CoachPreviewBanner } from "../src/components/CoachPreviewBanner";
+import { initCoachPreviewSandbox, isCoachPreviewActive } from "../src/lib/coachPreview";
 import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
 
 function ThemedApp() {
@@ -17,6 +18,7 @@ function ThemedApp() {
 
   return (
     <>
+      <CoachPreviewBanner />
       <StatusBar style={settings.mode === "light" ? "dark" : "light"} />
       <Stack
         screenOptions={{
@@ -93,9 +95,12 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
-    if (typeof window !== "undefined" && isCoachPreviewActive()) {
-      applyCoachPreviewEmbedLayout();
-    }
+    if (typeof window === "undefined") return;
+    void initCoachPreviewSandbox().then(() => {
+      if (isCoachPreviewActive()) {
+        applyCoachPreviewEmbedLayout();
+      }
+    });
   }, []);
 
   if (!fontsLoaded) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CoachClientAppConfig } from "../../types/clientApp";
 import {
   memberAppOrigin,
@@ -19,7 +19,7 @@ export function ClientAppPreview({ config, previewMode }: ClientAppPreviewProps)
   const wrapRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.85);
   const origin = memberAppOrigin();
-  const iframeSrc = `${origin}/?coachPreview=1`;
+  const [iframeSrc, setIframeSrc] = useState<string | null>(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -36,6 +36,11 @@ export function ClientAppPreview({ config, previewMode }: ClientAppPreviewProps)
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+
+  useLayoutEffect(() => {
+    syncCoachPreviewSession(config, previewMode);
+    setIframeSrc(`${origin}/?coachPreview=1`);
+  }, [origin]);
 
   useEffect(() => {
     syncCoachPreviewSession(config, previewMode);
@@ -62,18 +67,20 @@ export function ClientAppPreview({ config, previewMode }: ClientAppPreviewProps)
             transform: `scale(${scale})`,
           }}
         >
-          <iframe
-            ref={iframeRef}
-            title="Client app live preview"
-            className="client-app-phone-iframe"
-            src={iframeSrc}
-            width={DEVICE_WIDTH}
-            height={DEVICE_HEIGHT}
-          />
+          {iframeSrc ? (
+            <iframe
+              ref={iframeRef}
+              title="Client app live preview"
+              className="client-app-phone-iframe"
+              src={iframeSrc}
+              width={DEVICE_WIDTH}
+              height={DEVICE_HEIGHT}
+            />
+          ) : null}
         </div>
       </div>
       <p className="client-app-preview-hint muted">
-        Interactive preview — tap modules and navigation to browse the real member app.
+        Interactive preview — browse as a demo client. Changes are not saved to real data.
       </p>
     </div>
   );

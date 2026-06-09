@@ -1,12 +1,24 @@
 import type { CoachClientAppConfig } from "./clientAppConfig";
+import { clearStoredAuthToken } from "./authStorage";
 
 export const COACH_PREVIEW_ACTIVE_KEY = "yourpt.coachPreviewActive";
 export const COACH_PREVIEW_STORAGE_KEY = "yourpt.coachPreviewConfig";
 export const COACH_PREVIEW_MODE_KEY = "yourpt.coachPreviewThemeMode";
 
+let previewSandboxReady = false;
+
 function hasPreviewQuery(): boolean {
   if (typeof window === "undefined") return false;
   return new URLSearchParams(window.location.search).get("coachPreview") === "1";
+}
+
+/** Strip real auth and mark preview so the iframe never uses the coach's session or live APIs. */
+export async function initCoachPreviewSandbox(): Promise<void> {
+  if (typeof window === "undefined" || previewSandboxReady) return;
+  if (!hasPreviewQuery()) return;
+  previewSandboxReady = true;
+  sessionStorage.setItem(COACH_PREVIEW_ACTIVE_KEY, "1");
+  await clearStoredAuthToken();
 }
 
 export function isCoachPreviewActive(): boolean {

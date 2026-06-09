@@ -1,5 +1,7 @@
 import { Platform } from "react-native";
 import { API_BASE_URL } from "../config/env";
+import { isCoachPreviewActive } from "../lib/coachPreview";
+import { coachPreviewApiFetch } from "../lib/coachPreviewMock";
 import { withFetchHeaders } from "../lib/devDate";
 import type { RefreshResponse } from "../lib/authTypes";
 import {
@@ -71,6 +73,10 @@ export async function apiFetch<T = unknown>(
   options: FetchOptions = {},
   retried = false
 ): Promise<T> {
+  if (isCoachPreviewActive()) {
+    return coachPreviewApiFetch<T>(path, options);
+  }
+
   const method = (options.method ?? "GET").toUpperCase();
   const devHeaders = await withFetchHeaders();
   const authToken = authTokenGetter ? await authTokenGetter() : null;
@@ -122,6 +128,10 @@ export async function apiFetch<T = unknown>(
 }
 
 export async function logoutApiSession(): Promise<void> {
+  if (isCoachPreviewActive()) {
+    await clearStoredAuthToken();
+    return;
+  }
   const refreshToken = await getStoredRefreshToken();
   try {
     await fetch(resolveUrl("/auth/logout"), {
