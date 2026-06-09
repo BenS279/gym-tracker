@@ -201,6 +201,9 @@ export function fieldShowsPlaceholder(type: FieldType): boolean {
   return type === "text" || type === "textarea" || type === "number";
 }
 
+/** 0 = Sunday … 6 = Saturday */
+export const DEFAULT_WEEKLY_CHECK_IN_DAY = 1;
+
 export const WEEKDAY_LABELS = [
   "Sunday",
   "Monday",

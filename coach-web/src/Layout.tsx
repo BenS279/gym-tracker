@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
 import { fetchDashboard } from "./api";
 import { Avatar } from "./components/Avatar";
@@ -8,8 +8,8 @@ import {
   IconClipboard,
   IconDashboard,
   IconDumbbell,
-  IconForms,
   IconMessage,
+  IconPhone,
   IconPlus,
   IconSearch,
   IconSettings,
@@ -26,7 +26,7 @@ const NAV_BASE = [
     badgeKey: "weeklyCheckIns" as const,
   },
   { to: "/messaging", label: "Messaging", icon: IconMessage },
-  { to: "/forms", label: "Forms", icon: IconForms },
+  { to: "/app", label: "Client app", icon: IconPhone },
   { to: "/settings", label: "Settings", icon: IconSettings },
 ];
 
@@ -37,7 +37,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Review weekly submissions from your roster.",
   },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
-  "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms." },
+  "/app": {
+    title: "Client app",
+    subtitle: "Customise the member app experience for all clients on your roster.",
+  },
   "/settings": { title: "Settings", subtitle: "Coach account and portal preferences." },
 };
 
@@ -53,14 +56,24 @@ export function Layout() {
   const { pathname } = useLocation();
   const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
 
-  useEffect(() => {
+  const refreshBadge = useCallback(() => {
     fetchDashboard()
       .then((data) => {
         const n = data.stats.weeklyCheckInsRecent;
         setWeeklyCheckInsBadge(n > 0 ? n : null);
       })
       .catch(() => setWeeklyCheckInsBadge(null));
-  }, [pathname]);
+  }, []);
+
+  useEffect(() => {
+    refreshBadge();
+  }, [pathname, refreshBadge]);
+
+  useEffect(() => {
+    const onRefresh = () => refreshBadge();
+    window.addEventListener("coach-dashboard-refresh", onRefresh);
+    return () => window.removeEventListener("coach-dashboard-refresh", onRefresh);
+  }, [refreshBadge]);
 
   const navItems = useMemo(
     () =>

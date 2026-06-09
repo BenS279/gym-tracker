@@ -8,6 +8,7 @@ import { formatDateUk, formatRelativeSubmitted } from "../lib/checkIns";
 interface WeeklySubmission {
   weekStart: string;
   submittedAt: string | null;
+  coachReviewedAt?: string | null;
   clientId: string;
   displayName: string;
   username: string;
@@ -52,7 +53,7 @@ export function WeeklyCheckInsPage() {
           <h1>Weekly check-ins</h1>
           <p>Review weekly submissions from your roster</p>
         </div>
-        <Link to="/forms" className="btn btn-secondary">
+        <Link to="/app?section=forms&form=weekly" className="btn btn-secondary">
           Edit weekly form
         </Link>
       </div>
@@ -76,6 +77,7 @@ export function WeeklyCheckInsPage() {
                     <th>Client</th>
                     <th>Week</th>
                     <th>Submitted</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -104,6 +106,13 @@ export function WeeklyCheckInsPage() {
                         </td>
                         <td>{formatDateUk(s.weekStart)}</td>
                         <td>{formatRelativeSubmitted(s.submittedAt)}</td>
+                        <td>
+                          {s.coachReviewedAt ? (
+                            <span className="badge muted">Complete</span>
+                          ) : (
+                            <span className="badge accent">Needs review</span>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

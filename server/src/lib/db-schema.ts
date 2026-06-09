@@ -177,6 +177,10 @@ export async function ingredientSubmissionsTableExists(): Promise<boolean> {
   return tableExists("ingredient_submissions");
 }
 
+export async function weeklyCheckInHasCoachReviewedColumn(): Promise<boolean> {
+  return columnExists("weekly_check_in", "coach_reviewed_at");
+}
+
 export async function exerciseSubmissionsTableExists(): Promise<boolean> {
   return tableExists("exercise_submissions");
 }

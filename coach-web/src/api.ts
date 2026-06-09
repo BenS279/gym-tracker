@@ -390,6 +390,16 @@ export function saveClientWeeklyCheckInDay(
   });
 }
 
+export function markWeeklyCheckInReviewed(
+  clientId: string,
+  weekStart: string
+): Promise<{ entry: Record<string, unknown> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/weekly-check-ins/review`, {
+    method: "POST",
+    body: { weekStart },
+  });
+}
+
 export function fetchClientWeeklyCheckIns(
   clientId: string,
   opts?: { limit?: number }

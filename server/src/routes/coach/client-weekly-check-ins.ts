@@ -6,7 +6,10 @@ import {
   getClientWeeklyCheckInDay,
   saveClientWeeklyCheckInDay,
 } from "../../services/coaching-access.js";
-import { listClientWeeklyCheckIns } from "../../services/weekly-check-in.js";
+import {
+  listClientWeeklyCheckIns,
+  markWeeklyCheckInReviewed,
+} from "../../services/weekly-check-in.js";
 
 export const clientWeeklyCheckInsRoutes = new Hono();
 
@@ -29,6 +32,28 @@ clientWeeklyCheckInsRoutes.get("/", async (c) => {
       submissions,
       weeklyCheckInDay,
     });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+clientWeeklyCheckInsRoutes.post("/review", async (c) => {
+  const coachId = getCoachUserId(c);
+  const isAdmin = getCoachRole(c) === "admin";
+  const clientId = c.req.param("clientId");
+  if (!clientId) {
+    return c.json({ error: "clientId is required." }, 400);
+  }
+
+  try {
+    const body = await parseJsonBody(c);
+    const weekStart = String(body.weekStart ?? "").trim();
+    if (!weekStart) {
+      return c.json({ error: "weekStart is required." }, 400);
+    }
+    const entry = await markWeeklyCheckInReviewed(coachId, clientId, isAdmin, weekStart);
+    return c.json({ entry });
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

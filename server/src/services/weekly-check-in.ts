@@ -1,17 +1,25 @@
 import { query } from "../db.js";
 import { mondayOnOrBefore } from "../lib/dates.js";
 import { jsonError } from "../lib/http.js";
-import { coachClientsTableExists } from "../lib/db-schema.js";
+import {
+  coachClientsTableExists,
+  weeklyCheckInHasCoachReviewedColumn,
+} from "../lib/db-schema.js";
 import { assertCoachCanAccessClient } from "./coaching-access.js";
 
 const CUSTOM_KEY = /^custom_[a-z0-9]{6,16}$/;
 const PHOTO_KEYS = new Set(["photosFront", "photosSide", "photosBack"]);
+
+async function hasCoachReviewedColumn(): Promise<boolean> {
+  return weeklyCheckInHasCoachReviewedColumn();
+}
 
 export interface WeeklyCheckInEntry {
   weekStart: string;
   values: Record<string, unknown>;
   photos: Record<string, string | null>;
   submittedAt: string | null;
+  coachReviewedAt: string | null;
 }
 
 function normalizePhotos(raw: unknown): Record<string, string | null> {
@@ -56,6 +64,7 @@ function rowToEntry(row: {
   values_json: unknown;
   photos_json: unknown;
   submitted_at: Date | null;
+  coach_reviewed_at?: Date | null;
 }): WeeklyCheckInEntry {
   const values = normalizeValues(row.values_json);
   const photos = normalizePhotos(row.photos_json);
@@ -64,7 +73,15 @@ function rowToEntry(row: {
     values: { ...values, ...photos },
     photos,
     submittedAt: row.submitted_at?.toISOString() ?? null,
+    coachReviewedAt: row.coach_reviewed_at?.toISOString() ?? null,
   };
+}
+
+const SELECT_ENTRY = `week_start::text, values_json, photos_json, submitted_at`;
+
+async function selectEntrySql(): Promise<string> {
+  const hasReviewed = await hasCoachReviewedColumn();
+  return hasReviewed ? `${SELECT_ENTRY}, coach_reviewed_at` : `${SELECT_ENTRY}, NULL::timestamptz AS coach_reviewed_at`;
 }
 
 export function resolveWeekStart(weekParam: string | undefined, todayIso: string): string {
@@ -79,13 +96,15 @@ export async function getWeeklyCheckIn(
   userId: string,
   weekStart: string
 ): Promise<{ entry: WeeklyCheckInEntry | null }> {
+  const cols = await selectEntrySql();
   const res = await query<{
     week_start: string;
     values_json: unknown;
     photos_json: unknown;
     submitted_at: Date | null;
+    coach_reviewed_at: Date | null;
   }>(
-    `SELECT week_start::text, values_json, photos_json, submitted_at
+    `SELECT ${cols}
      FROM weekly_check_in
      WHERE user_id = $1 AND week_start = $2::date
      LIMIT 1`,
@@ -100,13 +119,15 @@ export async function listWeeklyCheckInsForUser(
   userId: string,
   limit = 52
 ): Promise<WeeklyCheckInEntry[]> {
+  const cols = await selectEntrySql();
   const res = await query<{
     week_start: string;
     values_json: unknown;
     photos_json: unknown;
     submitted_at: Date | null;
+    coach_reviewed_at: Date | null;
   }>(
-    `SELECT week_start::text, values_json, photos_json, submitted_at
+    `SELECT ${cols}
      FROM weekly_check_in
      WHERE user_id = $1
      ORDER BY week_start DESC
@@ -150,6 +171,40 @@ export async function saveWeeklyCheckIn(
   return saved;
 }
 
+export async function markWeeklyCheckInReviewed(
+  coachId: string,
+  clientId: string,
+  isAdmin: boolean,
+  weekStart: string
+): Promise<WeeklyCheckInEntry> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+  await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+
+  const week = resolveWeekStart(weekStart, new Date().toISOString().slice(0, 10));
+  if (!(await hasCoachReviewedColumn())) {
+    jsonError(503, "Weekly check-in review is not set up yet. Run database migrations.");
+  }
+
+  const res = await query<{ week_start: string }>(
+    `UPDATE weekly_check_in
+     SET coach_reviewed_at = NOW()
+     WHERE user_id = $1 AND week_start = $2::date AND submitted_at IS NOT NULL
+     RETURNING week_start::text`,
+    [clientId, week]
+  );
+  if (!res.rows[0]) {
+    jsonError(404, "Submitted weekly check-in not found for that week.");
+  }
+
+  const saved = await getWeeklyCheckIn(clientId, week);
+  if (!saved.entry) {
+    jsonError(404, "Could not load reviewed check-in.");
+  }
+  return saved.entry;
+}
+
 export async function listClientWeeklyCheckIns(
   coachId: string,
   clientId: string,
@@ -161,13 +216,15 @@ export async function listClientWeeklyCheckIns(
   await assertCoachCanAccessClient(coachId, clientId, isAdmin);
 
   const limit = Math.min(52, Math.max(1, opts.limit ?? 26));
+  const cols = await selectEntrySql();
   const res = await query<{
     week_start: string;
     values_json: unknown;
     photos_json: unknown;
     submitted_at: Date | null;
+    coach_reviewed_at: Date | null;
   }>(
-    `SELECT week_start::text, values_json, photos_json, submitted_at
+    `SELECT ${cols}
      FROM weekly_check_in
      WHERE user_id = $1
      ORDER BY week_start DESC
@@ -180,7 +237,7 @@ export async function listClientWeeklyCheckIns(
 export async function listCoachWeeklyCheckIns(
   coachId: string,
   isAdmin: boolean,
-  opts: { limit?: number; weeks?: number }
+  opts: { limit?: number; weeks?: number; unreviewedOnly?: boolean }
 ): Promise<
   Array<
     WeeklyCheckInEntry & {
@@ -196,23 +253,32 @@ export async function listCoachWeeklyCheckIns(
   const weeks = Math.max(1, opts.weeks ?? 12);
   const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
   const params: unknown[] = isAdmin ? [weeks, limit] : [coachId, weeks, limit];
+  const hasReviewed = await hasCoachReviewedColumn();
+  const unreviewedClause =
+    opts.unreviewedOnly && hasReviewed ? "AND w.coach_reviewed_at IS NULL" : "";
+  const reviewedCol = hasReviewed
+    ? "w.coach_reviewed_at"
+    : "NULL::timestamptz AS coach_reviewed_at";
 
   const res = await query<{
     week_start: string;
     values_json: unknown;
     photos_json: unknown;
     submitted_at: Date | null;
+    coach_reviewed_at: Date | null;
     client_id: string;
     display_name: string;
     username: string;
   }>(
     `SELECT w.week_start::text, w.values_json, w.photos_json, w.submitted_at,
+            ${reviewedCol},
             u.id AS client_id, u.display_name, u.username
      FROM weekly_check_in w
      JOIN users u ON u.id = w.user_id
      JOIN coach_clients cc ON cc.client_id = w.user_id AND cc.status = 'active'
      WHERE w.submitted_at IS NOT NULL
        AND w.week_start >= CURRENT_DATE - ($${isAdmin ? 1 : 2}::int * INTERVAL '7 days')
+       ${unreviewedClause}
        ${coachClause}
      ORDER BY w.submitted_at DESC, w.week_start DESC
      LIMIT $${isAdmin ? 2 : 3}`,

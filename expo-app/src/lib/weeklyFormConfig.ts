@@ -65,7 +65,9 @@ export async function loadWeeklyConfig(): Promise<{
   );
   return {
     fields: normalizeWeeklyFields(data.fields),
-    weeklyCheckInDay: Number(data.weeklyCheckInDay) || 0,
+    weeklyCheckInDay: Number.isFinite(Number(data.weeklyCheckInDay))
+      ? Number(data.weeklyCheckInDay)
+      : 1,
   };
 }
 

@@ -1,5 +1,6 @@
 import { query } from "../db.js";
 import { jsonError } from "../lib/http.js";
+import { DEFAULT_WEEKLY_CHECK_IN_DAY } from "../lib/weekly-check-in-constants.js";
 import { fetchMemberCoachingStatus, getClientWeeklyCheckInDay } from "./coaching-access.js";
 import {
   defaultCheckInFields,
@@ -52,7 +53,7 @@ export async function getSharedFormTemplates(): Promise<CheckInFormTemplates> {
     return {
       dailyFields: defaultCheckInFields(),
       weeklyFields: defaultWeeklyCheckInFields(),
-      weeklyCheckInDay: 0,
+      weeklyCheckInDay: DEFAULT_WEEKLY_CHECK_IN_DAY,
       updatedAt: null,
     };
   }
@@ -65,7 +66,7 @@ export async function getSharedFormTemplates(): Promise<CheckInFormTemplates> {
   return {
     dailyFields: dailyDecoded,
     weeklyFields: weeklyDecoded,
-    weeklyCheckInDay: Number(row.weekly_check_in_day) || 0,
+    weeklyCheckInDay: Number(row.weekly_check_in_day) || DEFAULT_WEEKLY_CHECK_IN_DAY,
     updatedAt: row.updated_at?.toISOString() ?? null,
   };
 }

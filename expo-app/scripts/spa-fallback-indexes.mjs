@@ -17,7 +17,9 @@ const COACH_ROUTE_DIRS = [
   "login",
   "clients",
   "check-ins",
+  "weekly-check-ins",
   "messaging",
+  "app",
   "forms",
   "settings",
 ];

@@ -57,7 +57,7 @@ export default function WeeklyCheckInScreen() {
       const week = mondayOnOrBefore(today);
       setWeekStart(week);
       weekRef.current = week;
-      setCheckInDayLabel(weekdayNames[weeklyCheckInDay] ?? "Sunday");
+      setCheckInDayLabel(weekdayNames[weeklyCheckInDay] ?? "Monday");
       setValues(emptyWeeklyValues(loaded));
       const data = await apiFetch<{ entry: Record<string, unknown> | null }>(
         `/weekly-check-in.php?week=${encodeURIComponent(week)}`

@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchClientWeeklyCheckIns, saveClientWeeklyCheckInDay } from "../../api";
-import { WEEKDAY_LABELS } from "../../lib/checkInForm";
+import {
+  fetchClientWeeklyCheckIns,
+  markWeeklyCheckInReviewed,
+  saveClientWeeklyCheckInDay,
+} from "../../api";
+import { DEFAULT_WEEKLY_CHECK_IN_DAY, WEEKDAY_LABELS } from "../../lib/checkInForm";
 import { formatDateUk, formatRelativeSubmitted } from "../../lib/checkIns";
-
-interface WeeklySubmission {
-  weekStart: string;
-  values: Record<string, unknown>;
-  photos: Record<string, string | null>;
-  submittedAt: string | null;
-}
+import { WeeklyCheckInDetail, type WeeklyCheckInSubmission } from "./WeeklyCheckInDetail";
 
 interface ClientWeeklyCheckInsPanelProps {
   clientId: string;
@@ -17,33 +15,42 @@ interface ClientWeeklyCheckInsPanelProps {
   initialWeek?: string;
 }
 
+function dispatchDashboardRefresh() {
+  window.dispatchEvent(new CustomEvent("coach-dashboard-refresh"));
+}
+
 export function ClientWeeklyCheckInsPanel({
   clientId,
   clientName,
   initialWeek = "",
 }: ClientWeeklyCheckInsPanelProps) {
-  const [submissions, setSubmissions] = useState<WeeklySubmission[]>([]);
-  const [checkInDay, setCheckInDay] = useState(0);
+  const [submissions, setSubmissions] = useState<WeeklyCheckInSubmission[]>([]);
+  const [checkInDay, setCheckInDay] = useState(DEFAULT_WEEKLY_CHECK_IN_DAY);
   const [loading, setLoading] = useState(true);
   const [savingDay, setSavingDay] = useState(false);
+  const [markingReview, setMarkingReview] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [selectedWeek, setSelectedWeek] = useState("");
+  const [view, setView] = useState<"list" | "detail">("list");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const res = await fetchClientWeeklyCheckIns(clientId);
-      const items = (res.submissions ?? []) as WeeklySubmission[];
+      const items = (res.submissions ?? []) as WeeklyCheckInSubmission[];
       const submitted = items.filter((s) => s.submittedAt);
       setSubmissions(submitted);
-      setCheckInDay(res.weeklyCheckInDay ?? 0);
+      setCheckInDay(res.weeklyCheckInDay ?? DEFAULT_WEEKLY_CHECK_IN_DAY);
       setSelectedWeek((prev) => {
         const preferred = prev || initialWeek;
         if (preferred && submitted.some((s) => s.weekStart === preferred)) return preferred;
         return submitted[0]?.weekStart ?? "";
       });
+      if (initialWeek && submitted.some((s) => s.weekStart === initialWeek)) {
+        setView("detail");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load weekly check-ins.");
       setSubmissions([]);
@@ -61,6 +68,15 @@ export function ClientWeeklyCheckInsPanel({
     [submissions, selectedWeek]
   );
 
+  function openDetail(weekStart: string) {
+    setSelectedWeek(weekStart);
+    setView("detail");
+  }
+
+  function closeDetail() {
+    setView("list");
+  }
+
   async function onSaveDay() {
     setSavingDay(true);
     setMessage("");
@@ -75,8 +91,42 @@ export function ClientWeeklyCheckInsPanel({
     }
   }
 
+  async function onMarkReviewed() {
+    if (!selected) return;
+    setMarkingReview(true);
+    setError("");
+    try {
+      const res = await markWeeklyCheckInReviewed(clientId, selected.weekStart);
+      const entry = res.entry as WeeklyCheckInSubmission;
+      setSubmissions((prev) =>
+        prev.map((s) => (s.weekStart === entry.weekStart ? { ...s, ...entry } : s))
+      );
+      dispatchDashboardRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not mark check-in complete.");
+    } finally {
+      setMarkingReview(false);
+    }
+  }
+
   if (loading) {
     return <div className="empty-state">Loading weekly check-ins…</div>;
+  }
+
+  if (view === "detail" && selected) {
+    return (
+      <>
+        {error ? <p className="error">{error}</p> : null}
+        <WeeklyCheckInDetail
+          clientName={clientName}
+          submission={selected}
+          priorSubmissions={submissions}
+          markingReview={markingReview}
+          onMarkReviewed={() => void onMarkReviewed()}
+          onBack={closeDetail}
+        />
+      </>
+    );
   }
 
   return (
@@ -108,7 +158,7 @@ export function ClientWeeklyCheckInsPanel({
           >
             {savingDay ? "Saving…" : "Save day"}
           </button>
-          <Link to="/forms" className="btn btn-secondary btn-sm">
+          <Link to="/app?section=forms" className="btn btn-secondary btn-sm">
             Edit weekly form
           </Link>
           {message ? (
@@ -121,84 +171,47 @@ export function ClientWeeklyCheckInsPanel({
 
       {error ? <p className="error">{error}</p> : null}
 
-      <div className="dashboard-grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
-        <section className="panel">
-          <div className="panel-header">
-            <h2>{clientName}&apos;s weekly submissions</h2>
-          </div>
-          <div className="panel-body">
-            {submissions.length === 0 ? (
-              <p className="muted">No weekly check-ins submitted yet.</p>
-            ) : (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Week starting</th>
-                      <th>Submitted</th>
+      <section className="panel">
+        <div className="panel-header">
+          <h2>{clientName}&apos;s weekly submissions</h2>
+        </div>
+        <div className="panel-body">
+          {submissions.length === 0 ? (
+            <p className="muted">No weekly check-ins submitted yet.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Week starting</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {submissions.map((s) => (
+                    <tr
+                      key={s.weekStart}
+                      onClick={() => openDetail(s.weekStart)}
+                      style={{ cursor: "pointer" }}
+                    >
+                      <td>{formatDateUk(s.weekStart)}</td>
+                      <td>{formatRelativeSubmitted(s.submittedAt)}</td>
+                      <td>
+                        {s.coachReviewedAt ? (
+                          <span className="badge muted">Complete</span>
+                        ) : (
+                          <span className="badge accent">Needs review</span>
+                        )}
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {submissions.map((s) => (
-                      <tr
-                        key={s.weekStart}
-                        className={selectedWeek === s.weekStart ? "row-active" : ""}
-                        onClick={() => setSelectedWeek(s.weekStart)}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <td>{formatDateUk(s.weekStart)}</td>
-                        <td>{formatRelativeSubmitted(s.submittedAt)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="panel">
-          <div className="panel-header">
-            <h2>Detail</h2>
-          </div>
-          <div className="panel-body">
-            {!selected ? (
-              <p className="muted">Select a week to review.</p>
-            ) : (
-              <>
-                <p style={{ marginTop: 0 }}>
-                  <strong>Week of {formatDateUk(selected.weekStart)}</strong>
-                </p>
-                <dl className="detail-dl">
-                  {Object.entries(selected.values).map(([key, value]) => {
-                    if (value == null || value === "") return null;
-                    if (typeof value === "string" && value.startsWith("data:image")) {
-                      return (
-                        <div key={key}>
-                          <dt>{key}</dt>
-                          <dd>
-                            <img
-                              src={value}
-                              alt={key}
-                              style={{ maxWidth: "100%", borderRadius: 8, marginTop: 4 }}
-                            />
-                          </dd>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div key={key}>
-                        <dt>{key}</dt>
-                        <dd>{String(value)}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-              </>
-            )}
-          </div>
-        </section>
-      </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </section>
     </>
   );
 }

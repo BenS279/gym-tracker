@@ -1,5 +1,8 @@
 import { query } from "../db.js";
-import { coachClientsTableExists } from "../lib/db-schema.js";
+import {
+  coachClientsTableExists,
+  weeklyCheckInHasCoachReviewedColumn,
+} from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import {
   listCoachClients,
@@ -178,12 +181,16 @@ async function countRecentWeeklyCheckIns(coachId: string, isAdmin: boolean): Pro
   const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
   const params = isAdmin ? [] : [coachId];
 
+  const hasReviewed = await weeklyCheckInHasCoachReviewedColumn();
+  const unreviewedClause = hasReviewed ? "AND w.coach_reviewed_at IS NULL" : "";
+
   const res = await query<{ c: string }>(
     `SELECT COUNT(*)::text AS c
      FROM weekly_check_in w
      JOIN coach_clients cc ON cc.client_id = w.user_id AND cc.status = 'active'
      WHERE w.submitted_at IS NOT NULL
        AND w.submitted_at >= NOW() - INTERVAL '7 days'
+       ${unreviewedClause}
        ${coachClause}`,
     params
   );

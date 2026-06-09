@@ -1,6 +1,7 @@
 import { query } from "../db.js";
 import { coachClientsTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import { DEFAULT_WEEKLY_CHECK_IN_DAY } from "../lib/weekly-check-in-constants.js";
 
 export interface MemberCoachingStatus {
   isCoached: boolean;
@@ -113,7 +114,7 @@ export async function assertCoachCanAccessClient(
 }
 
 export async function getClientWeeklyCheckInDay(clientId: string): Promise<number> {
-  if (!(await coachClientsTableExists())) return 0;
+  if (!(await coachClientsTableExists())) return DEFAULT_WEEKLY_CHECK_IN_DAY;
 
   const res = await query<{ weekly_check_in_day: number }>(
     `SELECT weekly_check_in_day
@@ -123,7 +124,7 @@ export async function getClientWeeklyCheckInDay(clientId: string): Promise<numbe
     [clientId]
   );
   const day = res.rows[0]?.weekly_check_in_day;
-  if (day == null || !Number.isFinite(Number(day))) return 0;
+  if (day == null || !Number.isFinite(Number(day))) return DEFAULT_WEEKLY_CHECK_IN_DAY;
   return Math.min(6, Math.max(0, Math.trunc(Number(day))));
 }
 
