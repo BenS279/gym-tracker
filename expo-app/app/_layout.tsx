@@ -9,6 +9,7 @@ import { AuthProvider, useAuth } from "../src/theme/AuthContext";
 import { ClientAppProvider } from "../src/theme/ClientAppContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
+import { isCoachPreviewActive } from "../src/lib/coachPreview";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -52,10 +53,11 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (loading) return;
+    const preview = isCoachPreviewActive();
     const onLogin = segments[0] === "login";
     const onResetPassword = segments[0] === "reset-password";
     const onAdminDev = segments[0] === "admin-dev";
-    if (!user && !onLogin && !onAdminDev) {
+    if (!user && !onLogin && !onAdminDev && !preview) {
       router.replace("/login");
     } else if (user?.mustResetPassword && !onResetPassword) {
       router.replace("/reset-password");

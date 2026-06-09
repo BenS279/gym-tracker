@@ -10,6 +10,11 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import { useAuth } from "./AuthContext";
 import {
+  isCoachPreviewActive,
+  readCoachPreviewConfig,
+  readCoachPreviewThemeMode,
+} from "../lib/coachPreview";
+import {
   defaultSettings,
   normalizeSettings,
   resolveTheme,
@@ -69,7 +74,32 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applySettings, user]);
 
+  const applyPreviewTheme = useCallback(async () => {
+    const preview = readCoachPreviewConfig();
+    const modeOverride = readCoachPreviewThemeMode();
+    if (!preview?.theme) {
+      setSettings(defaultSettings());
+      return;
+    }
+    await applySettings(
+      normalizeSettings({
+        ...preview.theme,
+        mode: modeOverride ?? preview.theme.mode,
+      })
+    );
+  }, [applySettings]);
+
   useEffect(() => {
+    if (isCoachPreviewActive()) {
+      void applyPreviewTheme();
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.type === "coachPreviewUpdate") {
+          void applyPreviewTheme();
+        }
+      };
+      window.addEventListener("message", onMessage);
+      return () => window.removeEventListener("message", onMessage);
+    }
     if (!user) {
       setSettings(defaultSettings());
       return;

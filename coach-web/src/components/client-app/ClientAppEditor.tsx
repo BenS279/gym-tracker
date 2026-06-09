@@ -9,7 +9,20 @@ import type {
 } from "../../types/clientApp";
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
 import { compressLogoDataUrl, compressLogoFile } from "../../lib/compressLogo";
+import {
+  addSection,
+  hiddenModules,
+  hideModule,
+  moveModuleToSection,
+  moveHiddenModule,
+  moveModuleWithinSection,
+  modulesForSection,
+  removeSection,
+  renameSection,
+  showModuleInSection,
+} from "../../lib/moduleLayoutUtils";
 import { ClientAppPreview } from "./ClientAppPreview";
+import { ModuleRow } from "./ModuleRow";
 
 type EditorTab = "layout" | "branding" | "login";
 
@@ -21,45 +34,6 @@ const LAYOUT_OPTIONS: { id: ClientAppLayout; label: string; hint: string }[] = [
 
 const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
 const BTN_PRESETS = ["", "#8b5cf6", "#3b82f6", "#14b8a6", "#22c55e", "#f97316", "#ec4899"];
-
-function sortModules(modules: ClientAppModule[]): ClientAppModule[] {
-  return [...modules].sort((a, b) => a.order - b.order);
-}
-
-function reorderModules(
-  modules: ClientAppModule[],
-  key: ClientAppModuleKey,
-  targetIndex: number,
-  enable: boolean
-): ClientAppModule[] {
-  const list = sortModules(modules).map((m) =>
-    m.key === key ? { ...m, enabled: enable } : m
-  );
-  const visible = list.filter((m) => m.enabled && m.key !== "daily_checkin");
-  const hidden = list.filter((m) => !m.enabled && m.key !== "daily_checkin");
-  const hero = list.find((m) => m.key === "daily_checkin");
-  const fromVisible = visible.find((m) => m.key === key);
-  const fromHidden = hidden.find((m) => m.key === key);
-  const moving = fromVisible ?? fromHidden;
-  if (!moving) return modules;
-
-  const nextVisible = visible.filter((m) => m.key !== key);
-  const nextHidden = hidden.filter((m) => m.key !== key);
-  const item = { ...moving, enabled: enable };
-
-  if (enable) {
-    nextVisible.splice(Math.max(0, Math.min(targetIndex, nextVisible.length)), 0, item);
-  } else {
-    nextHidden.push(item);
-  }
-
-  const merged = [
-    ...(hero ? [hero] : []),
-    ...nextVisible.map((m, i) => ({ ...m, order: i })),
-    ...nextHidden.map((m, i) => ({ ...m, order: nextVisible.length + i })),
-  ];
-  return merged;
-}
 
 export function ClientAppEditor() {
   const [config, setConfig] = useState<CoachClientAppConfig | null>(null);
@@ -90,23 +64,8 @@ export function ClientAppEditor() {
     void load();
   }, [load]);
 
-  const visibleModules = useMemo(
-    () =>
-      config
-        ? sortModules(config.modules).filter(
-            (m) => m.enabled && m.key !== "daily_checkin"
-          )
-        : [],
-    [config]
-  );
-
-  const hiddenModules = useMemo(
-    () =>
-      config
-        ? sortModules(config.modules).filter(
-            (m) => !m.enabled && m.key !== "daily_checkin"
-          )
-        : [],
+  const hidden = useMemo(
+    () => (config ? hiddenModules(config.modules) : []),
     [config]
   );
 
@@ -251,55 +210,132 @@ export function ClientAppEditor() {
               </section>
 
               <section className="panel">
-                <div className="panel-header">
-                  <h2>Visible modules</h2>
-                </div>
-                <div className="panel-body">
-                  <ul
-                    className="client-app-module-list"
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => {
-                      if (!dragKey) return;
-                      patchConfig({
-                        modules: reorderModules(config.modules, dragKey, visibleModules.length, true),
-                      });
-                      setDragKey(null);
-                    }}
+                <div className="panel-header client-app-category-header">
+                  <h2>Categories &amp; modules</h2>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      patchConfig({ sections: addSection(config.sections) })
+                    }
                   >
-                    {visibleModules.map((mod, index) => (
-                      <li
-                        key={mod.key}
-                        className={`client-app-module-row${selectedKey === mod.key ? " selected" : ""}`}
-                        draggable
-                        onDragStart={() => setDragKey(mod.key)}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.stopPropagation();
-                          if (!dragKey) return;
-                          patchConfig({
-                            modules: reorderModules(config.modules, dragKey, index, true),
-                          });
-                          setDragKey(null);
-                        }}
-                        onClick={() => setSelectedKey(mod.key)}
-                      >
-                        <span className="client-app-drag" aria-hidden>
-                          ⋮⋮
-                        </span>
-                        <span className="client-app-module-label">{mod.label}</span>
-                        <button
-                          type="button"
-                          className="btn btn-secondary btn-sm"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            patchModule(mod.key, { enabled: false });
+                    Add category
+                  </button>
+                </div>
+                <div className="panel-body client-app-categories">
+                  {config.sections.map((section) => {
+                    const sectionMods = modulesForSection(config.modules, section.id, true);
+                    return (
+                      <div key={section.id} className="client-app-category">
+                        <div className="client-app-category-title-row">
+                          <input
+                            className="client-app-category-input"
+                            value={section.title}
+                            aria-label="Category name"
+                            onChange={(e) =>
+                              patchConfig({
+                                sections: renameSection(
+                                  config.sections,
+                                  section.id,
+                                  e.target.value
+                                ),
+                              })
+                            }
+                          />
+                          {config.sections.length > 1 ? (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => patchConfig(removeSection(config, section.id))}
+                            >
+                              Remove
+                            </button>
+                          ) : null}
+                        </div>
+                        <ul
+                          className="client-app-module-list client-app-category-drop"
+                          onDragOver={(e) => e.preventDefault()}
+                          onDrop={() => {
+                            if (!dragKey) return;
+                            patchConfig({
+                              modules: moveModuleToSection(
+                                config.modules,
+                                config.sections,
+                                dragKey,
+                                section.id,
+                                sectionMods.length,
+                                true
+                              ),
+                            });
+                            setDragKey(null);
                           }}
                         >
-                          Hide
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
+                          {sectionMods.length === 0 ? (
+                            <li className="client-app-drop-hint">
+                              Drag modules here
+                            </li>
+                          ) : (
+                            sectionMods.map((mod, index) => (
+                              <ModuleRow
+                                key={mod.key}
+                                mod={mod}
+                                selected={selectedKey === mod.key}
+                                canMoveUp={index > 0}
+                                canMoveDown={index < sectionMods.length - 1}
+                                onSelect={() => setSelectedKey(mod.key)}
+                                onDragStart={() => setDragKey(mod.key)}
+                                onDragOver={(e) => e.preventDefault()}
+                                onDrop={(e) => {
+                                  e.stopPropagation();
+                                  if (!dragKey) return;
+                                  patchConfig({
+                                    modules: moveModuleToSection(
+                                      config.modules,
+                                      config.sections,
+                                      dragKey,
+                                      section.id,
+                                      index,
+                                      true
+                                    ),
+                                  });
+                                  setDragKey(null);
+                                }}
+                                onMoveUp={() =>
+                                  patchConfig({
+                                    modules: moveModuleWithinSection(
+                                      config.modules,
+                                      config.sections,
+                                      mod.key,
+                                      "up"
+                                    ),
+                                  })
+                                }
+                                onMoveDown={() =>
+                                  patchConfig({
+                                    modules: moveModuleWithinSection(
+                                      config.modules,
+                                      config.sections,
+                                      mod.key,
+                                      "down"
+                                    ),
+                                  })
+                                }
+                                onHide={() =>
+                                  patchConfig({
+                                    modules: hideModule(
+                                      config.modules,
+                                      config.sections,
+                                      mod.key
+                                    ),
+                                  })
+                                }
+                              />
+                            ))
+                          )}
+                        </ul>
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
 
@@ -314,34 +350,54 @@ export function ClientAppEditor() {
                     onDrop={() => {
                       if (!dragKey) return;
                       patchConfig({
-                        modules: reorderModules(config.modules, dragKey, 0, false),
+                        modules: hideModule(config.modules, config.sections, dragKey),
                       });
                       setDragKey(null);
                     }}
                   >
-                    {hiddenModules.length === 0 ? (
+                    {hidden.length === 0 ? (
                       <li className="client-app-drop-hint">Drag here to hide from app</li>
                     ) : (
-                      hiddenModules.map((mod) => (
-                        <li
+                      hidden.map((mod, index) => (
+                        <ModuleRow
                           key={mod.key}
-                          className="client-app-module-row"
-                          draggable
+                          mod={mod}
+                          selected={selectedKey === mod.key}
+                          canMoveUp={index > 0}
+                          canMoveDown={index < hidden.length - 1}
+                          onSelect={() => setSelectedKey(mod.key)}
                           onDragStart={() => setDragKey(mod.key)}
-                          onClick={() => setSelectedKey(mod.key)}
-                        >
-                          <span className="client-app-drag" aria-hidden>
-                            ⋮⋮
-                          </span>
-                          <span className="client-app-module-label">{mod.label}</span>
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => patchModule(mod.key, { enabled: true })}
-                          >
-                            Show
-                          </button>
-                        </li>
+                          onMoveUp={() =>
+                            patchConfig({
+                              modules: moveHiddenModule(
+                                config.modules,
+                                config.sections,
+                                mod.key,
+                                "up"
+                              ),
+                            })
+                          }
+                          onMoveDown={() =>
+                            patchConfig({
+                              modules: moveHiddenModule(
+                                config.modules,
+                                config.sections,
+                                mod.key,
+                                "down"
+                              ),
+                            })
+                          }
+                          onShow={() =>
+                            patchConfig({
+                              modules: showModuleInSection(
+                                config.modules,
+                                config.sections,
+                                mod.key,
+                                config.sections[0]?.id ?? mod.sectionId
+                              ),
+                            })
+                          }
+                        />
                       ))
                     )}
                   </ul>

@@ -9,6 +9,7 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import type { CoachClientAppConfig } from "../lib/clientAppConfig";
+import { isCoachPreviewActive, readCoachPreviewConfig } from "../lib/coachPreview";
 import { useAuth } from "./AuthContext";
 
 const CONFIG_CACHE_KEY = "gymTracker.clientAppConfig.v1";
@@ -39,14 +40,34 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const [config, setConfig] = useState<CoachClientAppConfig | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const applyPreviewConfig = useCallback(() => {
+    const preview = readCoachPreviewConfig();
+    setCoached(Boolean(preview));
+    setConfig(preview);
+  }, []);
+
   useEffect(() => {
+    if (isCoachPreviewActive()) {
+      applyPreviewConfig();
+      const onMessage = (event: MessageEvent) => {
+        if (event.data?.type === "coachPreviewUpdate") {
+          applyPreviewConfig();
+        }
+      };
+      window.addEventListener("message", onMessage);
+      return () => window.removeEventListener("message", onMessage);
+    }
     if (user) return;
     void readCachedConfig().then((cached) => {
       if (cached) setConfig(cached);
     });
-  }, [user]);
+  }, [user, applyPreviewConfig]);
 
   const refresh = useCallback(async () => {
+    if (isCoachPreviewActive()) {
+      applyPreviewConfig();
+      return;
+    }
     if (!user) {
       setCoached(false);
       return;
