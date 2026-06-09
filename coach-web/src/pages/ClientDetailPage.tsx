@@ -6,6 +6,7 @@ import { ClientNutritionPanel } from "../components/nutrition/ClientNutritionPan
 import { ClientRoadmapPage } from "./ClientRoadmapPage";
 import { ClientWorkoutPlanPage } from "./ClientWorkoutPlanPage";
 import { ClientCheckInsPanel } from "../components/checkins/ClientCheckInsPanel";
+import { ClientWeeklyCheckInsPanel } from "../components/checkins/ClientWeeklyCheckInsPanel";
 import { ClientOverviewPanel } from "../components/overview/ClientOverviewPanel";
 import { ClientCardioTargetsEditor } from "../components/settings/ClientCardioTargetsEditor";
 import { PlanControlToggle } from "../components/PlanControlToggle";
@@ -15,6 +16,7 @@ import type { CoachClient } from "../types/coach";
 const TABS = [
   "Overview",
   "Check-ins",
+  "Weekly check-ins",
   "Programs",
   "Nutrition",
   "Roadmap",
@@ -29,6 +31,7 @@ const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
   settings: "App settings",
   messages: "Messages",
   checkins: "Check-ins",
+  "weekly-checkins": "Weekly check-ins",
 };
 
 export function ClientDetailPage() {
@@ -116,6 +119,7 @@ export function ClientDetailPage() {
                 Nutrition: "nutrition",
                 Roadmap: "roadmap",
                 "Check-ins": "checkins",
+                "Weekly check-ins": "weekly-checkins",
                 "App settings": "settings",
                 Messages: "messages",
               };
@@ -137,6 +141,12 @@ export function ClientDetailPage() {
         <ClientRoadmapPage clientId={client.id} />
       ) : tab === "Check-ins" ? (
         <ClientCheckInsPanel clientId={client.id} clientName={client.displayName} />
+      ) : tab === "Weekly check-ins" ? (
+        <ClientWeeklyCheckInsPanel
+          clientId={client.id}
+          clientName={client.displayName}
+          initialWeek={searchParams.get("week") ?? ""}
+        />
       ) : (
       <div className="panel">
         <div className="panel-body">

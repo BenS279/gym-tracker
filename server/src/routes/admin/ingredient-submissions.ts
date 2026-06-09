@@ -3,6 +3,7 @@ import { dbErrorMessage } from "../../config.js";
 import { parseJsonBody } from "../../lib/http.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
+import { ensureIngredientFoodSchema } from "../../lib/ensure-catalog-approval-schema.js";
 import {
   approveSubmission,
   isUniqueViolation,
@@ -11,6 +12,11 @@ import {
 } from "../../services/ingredient-submissions.js";
 
 export const adminIngredientSubmissionsRoutes = new Hono();
+
+adminIngredientSubmissionsRoutes.use("*", async (_c, next) => {
+  await ensureIngredientFoodSchema();
+  await next();
+});
 
 adminIngredientSubmissionsRoutes.get("/", async (c) => {
   try {

@@ -19,8 +19,12 @@ import {
 const NAV_BASE = [
   { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
   { to: "/clients", label: "Clients", icon: IconUsers },
-  { to: "/check-ins", label: "Check-ins", icon: IconClipboard, badgeKey: "checkIns" as const },
-  { to: "/weekly-check-ins", label: "Weekly check-ins", icon: IconClipboard },
+  {
+    to: "/weekly-check-ins",
+    label: "Weekly check-ins",
+    icon: IconClipboard,
+    badgeKey: "weeklyCheckIns" as const,
+  },
   { to: "/messaging", label: "Messaging", icon: IconMessage },
   { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/settings", label: "Settings", icon: IconSettings },
@@ -28,10 +32,9 @@ const NAV_BASE = [
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/clients": { title: "Clients", subtitle: "Manage your roster and open client profiles." },
-  "/check-ins": { title: "Check-ins", subtitle: "Review daily submissions from clients." },
   "/weekly-check-ins": {
     title: "Weekly check-ins",
-    subtitle: "Review weekly submissions and set the check-in day.",
+    subtitle: "Review weekly submissions from your roster.",
   },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
   "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms." },
@@ -48,26 +51,26 @@ function coachFirstName(displayName: string | undefined, username: string | unde
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
-  const [checkInsBadge, setCheckInsBadge] = useState<number | null>(null);
+  const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
 
   useEffect(() => {
     fetchDashboard()
       .then((data) => {
-        const n = data.stats.checkInsRecent;
-        setCheckInsBadge(n > 0 ? n : null);
+        const n = data.stats.weeklyCheckInsRecent;
+        setWeeklyCheckInsBadge(n > 0 ? n : null);
       })
-      .catch(() => setCheckInsBadge(null));
+      .catch(() => setWeeklyCheckInsBadge(null));
   }, [pathname]);
 
   const navItems = useMemo(
     () =>
       NAV_BASE.map((item) => {
-        if (item.badgeKey === "checkIns" && checkInsBadge != null) {
-          return { ...item, badge: checkInsBadge, badgeVariant: "accent" as const };
+        if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
+          return { ...item, badge: weeklyCheckInsBadge, badgeVariant: "accent" as const };
         }
         return item;
       }),
-    [checkInsBadge]
+    [weeklyCheckInsBadge]
   );
 
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;

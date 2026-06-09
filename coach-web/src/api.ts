@@ -350,7 +350,6 @@ export function fetchClientCardioTargets(
 export function fetchCoachForms(): Promise<{
   daily: { fields: Array<Record<string, unknown>> };
   weekly: { fields: Array<Record<string, unknown>> };
-  weeklyCheckInDay: number;
   updatedAt: string | null;
 }> {
   return apiFetch("/forms");
@@ -368,27 +367,42 @@ export function saveCoachWeeklyForm(body: {
   return apiFetch("/forms/weekly", { method: "POST", body });
 }
 
-export function saveWeeklyCheckInDay(
-  weeklyCheckInDay: number
-): Promise<{ weeklyCheckInDay: number }> {
-  return apiFetch("/weekly-check-ins/settings", {
-    method: "PATCH",
-    body: { weeklyCheckInDay },
-  });
-}
-
 export function fetchWeeklyCheckIns(opts?: {
   weeks?: number;
   limit?: number;
 }): Promise<{
   submissions: Array<Record<string, unknown>>;
-  weeklyCheckInDay: number;
 }> {
   const params = new URLSearchParams();
   if (opts?.weeks != null) params.set("weeks", String(opts.weeks));
   if (opts?.limit != null) params.set("limit", String(opts.limit));
   const qs = params.toString();
   return apiFetch(`/weekly-check-ins${qs ? `?${qs}` : ""}`);
+}
+
+export function saveClientWeeklyCheckInDay(
+  clientId: string,
+  weeklyCheckInDay: number
+): Promise<{ weeklyCheckInDay: number }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/weekly-check-ins/settings`, {
+    method: "PATCH",
+    body: { weeklyCheckInDay },
+  });
+}
+
+export function fetchClientWeeklyCheckIns(
+  clientId: string,
+  opts?: { limit?: number }
+): Promise<{
+  submissions: Array<Record<string, unknown>>;
+  weeklyCheckInDay: number;
+}> {
+  const params = new URLSearchParams();
+  if (opts?.limit != null) params.set("limit", String(opts.limit));
+  const qs = params.toString();
+  return apiFetch(
+    `/clients/${encodeURIComponent(clientId)}/weekly-check-ins${qs ? `?${qs}` : ""}`
+  );
 }
 
 export function saveClientCardioTargets(

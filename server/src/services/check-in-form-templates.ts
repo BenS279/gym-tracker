@@ -1,6 +1,6 @@
 import { query } from "../db.js";
 import { jsonError } from "../lib/http.js";
-import { fetchMemberCoachingStatus } from "./coaching-access.js";
+import { fetchMemberCoachingStatus, getClientWeeklyCheckInDay } from "./coaching-access.js";
 import {
   defaultCheckInFields,
   defaultWeeklyCheckInFields,
@@ -131,10 +131,11 @@ export async function getDailyFormForUser(userId: string) {
   return getCheckInForm(userId);
 }
 
-export async function getWeeklyFormForUser(_userId: string) {
+export async function getWeeklyFormForUser(userId: string) {
   const templates = await getSharedFormTemplates();
+  const weeklyCheckInDay = await getClientWeeklyCheckInDay(userId);
   return {
     fields: templates.weeklyFields,
-    weeklyCheckInDay: templates.weeklyCheckInDay,
+    weeklyCheckInDay,
   };
 }

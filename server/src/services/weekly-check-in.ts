@@ -2,6 +2,7 @@ import { query } from "../db.js";
 import { mondayOnOrBefore } from "../lib/dates.js";
 import { jsonError } from "../lib/http.js";
 import { coachClientsTableExists } from "../lib/db-schema.js";
+import { assertCoachCanAccessClient } from "./coaching-access.js";
 
 const CUSTOM_KEY = /^custom_[a-z0-9]{6,16}$/;
 const PHOTO_KEYS = new Set(["photosFront", "photosSide", "photosBack"]);
@@ -147,6 +148,33 @@ export async function saveWeeklyCheckIn(
 
   const saved = await getWeeklyCheckIn(userId, weekStart);
   return saved;
+}
+
+export async function listClientWeeklyCheckIns(
+  coachId: string,
+  clientId: string,
+  isAdmin: boolean,
+  opts: { limit?: number } = {}
+): Promise<WeeklyCheckInEntry[]> {
+  if (!(await coachClientsTableExists())) return [];
+
+  await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+
+  const limit = Math.min(52, Math.max(1, opts.limit ?? 26));
+  const res = await query<{
+    week_start: string;
+    values_json: unknown;
+    photos_json: unknown;
+    submitted_at: Date | null;
+  }>(
+    `SELECT week_start::text, values_json, photos_json, submitted_at
+     FROM weekly_check_in
+     WHERE user_id = $1
+     ORDER BY week_start DESC
+     LIMIT $2`,
+    [clientId, limit]
+  );
+  return res.rows.map(rowToEntry);
 }
 
 export async function listCoachWeeklyCheckIns(

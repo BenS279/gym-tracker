@@ -1,8 +1,11 @@
 import { getPool, query } from "../db.js";
 import { ingredientFromCatalogRow } from "../lib/catalog-ingredient.js";
 import { sanitizeFoodPayload } from "../lib/food-payload.js";
-import { ingredientCatalogHasApprovalColumns } from "../lib/db-schema.js";
-import { ensureCatalogApprovalColumns } from "../lib/ensure-catalog-approval-schema.js";
+import {
+  ingredientCatalogHasApprovalColumns,
+  ingredientSubmissionsTableExists,
+} from "../lib/db-schema.js";
+import { ensureIngredientFoodSchema } from "../lib/ensure-catalog-approval-schema.js";
 
 export interface SubmissionRow {
   id: number;
@@ -44,10 +47,9 @@ const SELECT_SUBMISSION = `SELECT s.id,
 FROM ingredient_submissions s
 LEFT JOIN users u ON u.id = s.submitted_by_user_id`;
 
-const CATALOG_SELECT = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
+const CATALOG_SELECT_BASE = `SELECT id, name, kcal_per_100g AS "kcalPer100g", protein_per_100g AS "proteinPer100g",
   carbs_per_100g AS "carbsPer100g", fat_per_100g AS "fatPer100g",
-  track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel",
-  approval_status AS "approvalStatus", submitted_by_user_id AS "submittedByUserId"`;
+  track_mode AS "trackMode", grams_per_item AS "gramsPerItem", item_label AS "itemLabel"`;
 
 function isMissingTable(err: unknown): boolean {
   return (
@@ -90,12 +92,31 @@ function formatSubmission(row: SubmissionRow) {
 }
 
 async function fetchCatalogIngredient(id: number) {
-  const res = await query(`${CATALOG_SELECT} FROM ingredient_catalog WHERE id = $1 LIMIT 1`, [id]);
+  const hasApproval = await ingredientCatalogHasApprovalColumns();
+  const extra = hasApproval
+    ? `, approval_status AS "approvalStatus", submitted_by_user_id AS "submittedByUserId"`
+    : "";
+  const res = await query(
+    `${CATALOG_SELECT_BASE}${extra} FROM ingredient_catalog WHERE id = $1 LIMIT 1`,
+    [id]
+  );
   return res.rows[0] ? ingredientFromCatalogRow(res.rows[0] as never) : null;
 }
 
 /** Approved catalog entry, or same name already pending for this user. */
 async function catalogBlocksNewSubmission(name: string, userId: string): Promise<string | null> {
+  const hasApproval = await ingredientCatalogHasApprovalColumns();
+  if (!hasApproval) {
+    const existing = await query<{ c: string }>(
+      `SELECT COUNT(*)::text AS c FROM ingredient_catalog WHERE LOWER(name) = LOWER($1)`,
+      [name]
+    );
+    if (Number(existing.rows[0]?.c) > 0) {
+      return "This food is already in the database. Search for it instead.";
+    }
+    return null;
+  }
+
   const approved = await query<{ c: string }>(
     `SELECT COUNT(*)::text AS c FROM ingredient_catalog
      WHERE LOWER(name) = LOWER($1) AND approval_status = 'approved'`,
@@ -119,6 +140,7 @@ async function catalogBlocksNewSubmission(name: string, userId: string): Promise
 }
 
 async function pendingSubmissionExists(name: string, userId: string): Promise<boolean> {
+  if (!(await ingredientSubmissionsTableExists())) return false;
   const res = await query<{ c: string }>(
     `SELECT COUNT(*)::text AS c FROM ingredient_submissions
      WHERE status = 'pending' AND LOWER(name) = LOWER($1)
@@ -132,7 +154,7 @@ export async function submitIngredientForApproval(
   userId: string,
   body: Record<string, unknown>
 ) {
-  await ensureCatalogApprovalColumns();
+  await ensureIngredientFoodSchema();
   const food = sanitizeFoodPayload(body, false);
 
   const blockMsg = await catalogBlocksNewSubmission(food.name, userId);
@@ -238,13 +260,22 @@ type OrphanIngredientRow = {
 };
 
 export async function listSubmissionsForAdmin(status = "pending"): Promise<ReturnType<typeof formatSubmission>[]> {
-  const res = await query<SubmissionRow>(
-    `${SELECT_SUBMISSION}
-     WHERE s.status = $1
-     ORDER BY s.created_at ASC`,
-    [status]
-  );
-  const rows = res.rows.map(formatSubmission);
+  await ensureIngredientFoodSchema();
+
+  let rows: ReturnType<typeof formatSubmission>[] = [];
+  if (await ingredientSubmissionsTableExists()) {
+    try {
+      const res = await query<SubmissionRow>(
+        `${SELECT_SUBMISSION}
+         WHERE s.status = $1
+         ORDER BY s.created_at ASC`,
+        [status]
+      );
+      rows = res.rows.map(formatSubmission);
+    } catch (err) {
+      if (!isMissingTable(err)) throw err;
+    }
+  }
 
   if (status !== "pending" || !(await ingredientCatalogHasApprovalColumns())) {
     return rows;
@@ -303,6 +334,7 @@ export async function approveSubmission(
   submissionId: number,
   adminUserId: string
 ): Promise<{ submission: ReturnType<typeof formatSubmission>; ingredient: ReturnType<typeof ingredientFromCatalogRow> }> {
+  await ensureIngredientFoodSchema();
   if (submissionId < 0) {
     const catalogId = -submissionId;
     await query(
@@ -410,6 +442,7 @@ export async function rejectSubmission(
   adminUserId: string,
   reason?: string
 ): Promise<ReturnType<typeof formatSubmission>> {
+  await ensureIngredientFoodSchema();
   if (submissionId < 0) {
     const catalogId = -submissionId;
     await query(

@@ -111,3 +111,44 @@ export async function assertCoachCanAccessClient(
     jsonError(403, "You do not have access to this client.");
   }
 }
+
+export async function getClientWeeklyCheckInDay(clientId: string): Promise<number> {
+  if (!(await coachClientsTableExists())) return 0;
+
+  const res = await query<{ weekly_check_in_day: number }>(
+    `SELECT weekly_check_in_day
+     FROM coach_clients
+     WHERE client_id = $1 AND status = 'active'
+     LIMIT 1`,
+    [clientId]
+  );
+  const day = res.rows[0]?.weekly_check_in_day;
+  if (day == null || !Number.isFinite(Number(day))) return 0;
+  return Math.min(6, Math.max(0, Math.trunc(Number(day))));
+}
+
+export async function saveClientWeeklyCheckInDay(
+  coachId: string,
+  clientId: string,
+  isAdmin: boolean,
+  day: number
+): Promise<{ weeklyCheckInDay: number }> {
+  await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+
+  const d = Math.trunc(day);
+  if (!Number.isFinite(d) || d < 0 || d > 6) {
+    jsonError(400, "weeklyCheckInDay must be 0–6 (Sunday–Saturday).");
+  }
+
+  const res = await query(
+    `UPDATE coach_clients
+     SET weekly_check_in_day = $3
+     WHERE client_id = $1 AND status = 'active'${isAdmin ? "" : " AND coach_id = $2"}
+     RETURNING client_id`,
+    isAdmin ? [clientId, coachId, d] : [clientId, coachId, d]
+  );
+  if (!res.rowCount) {
+    jsonError(404, "Active coach–client link not found.");
+  }
+  return { weeklyCheckInDay: d };
+}

@@ -9,6 +9,7 @@ import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { importFoodToCatalog } from "../../services/catalog-import.js";
 import { ingredientCatalogHasApprovalColumns } from "../../lib/db-schema.js";
+import { ensureIngredientFoodSchema } from "../../lib/ensure-catalog-approval-schema.js";
 import { searchUnifiedFoods } from "../../services/unified-food-search.js";
 
 interface IngredientRow {
@@ -46,6 +47,11 @@ function isUniqueViolation(err: unknown): boolean {
 
 export const adminIngredientsRoutes = new Hono();
 
+adminIngredientsRoutes.use("*", async (_c, next) => {
+  await ensureIngredientFoodSchema();
+  await next();
+});
+
 adminIngredientsRoutes.get("/", async (c) => {
   try {
     const hasApproval = await ingredientCatalogHasApprovalColumns();
@@ -76,12 +82,19 @@ adminIngredientsRoutes.post("/", async (c) => {
   try {
     const body = await parseJsonBody(c);
     const food = sanitizeFoodPayload(body, false);
+    const hasApproval = await ingredientCatalogHasApprovalColumns();
     const res = await query<{ id: number }>(
-      `INSERT INTO ingredient_catalog (
-         name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
-         track_mode, grams_per_item, item_label
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id`,
+      hasApproval
+        ? `INSERT INTO ingredient_catalog (
+             name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+             track_mode, grams_per_item, item_label, approval_status, submitted_by_user_id
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'approved', NULL)
+           RETURNING id`
+        : `INSERT INTO ingredient_catalog (
+             name, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g,
+             track_mode, grams_per_item, item_label
+           ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           RETURNING id`,
       [
         food.name,
         food.kcalPer100g,

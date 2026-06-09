@@ -25,6 +25,7 @@ export interface CoachDashboardPayload {
   stats: {
     activeClients: number;
     checkInsRecent: number;
+    weeklyCheckInsRecent: number;
     clientsOffTrack: number;
   };
   attentionClients: CoachDashboardAttentionClient[];

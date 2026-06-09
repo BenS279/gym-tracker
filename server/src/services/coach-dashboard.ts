@@ -35,6 +35,7 @@ export interface CoachDashboardPayload {
   stats: {
     activeClients: number;
     checkInsRecent: number;
+    weeklyCheckInsRecent: number;
     clientsOffTrack: number;
   };
   attentionClients: CoachDashboardAttentionClient[];
@@ -171,6 +172,24 @@ async function pendingCheckInsForCoach(
     });
 }
 
+async function countRecentWeeklyCheckIns(coachId: string, isAdmin: boolean): Promise<number> {
+  if (!(await coachClientsTableExists())) return 0;
+
+  const coachClause = isAdmin ? "" : "AND cc.coach_id = $1";
+  const params = isAdmin ? [] : [coachId];
+
+  const res = await query<{ c: string }>(
+    `SELECT COUNT(*)::text AS c
+     FROM weekly_check_in w
+     JOIN coach_clients cc ON cc.client_id = w.user_id AND cc.status = 'active'
+     WHERE w.submitted_at IS NOT NULL
+       AND w.submitted_at >= NOW() - INTERVAL '7 days'
+       ${coachClause}`,
+    params
+  );
+  return Number(res.rows[0]?.c) || 0;
+}
+
 async function countRecentCheckIns(coachId: string, isAdmin: boolean): Promise<number> {
   if (!(await coachClientsTableExists())) return 0;
 
@@ -197,19 +216,27 @@ export async function getCoachDashboard(
     jsonError(503, "Coaching is not set up yet. Run database migrations.");
   }
 
-  const [allClients, attentionClients, recentActivity, pendingCheckIns, checkInsRecent] =
-    await Promise.all([
-      listCoachClients(coachId, isAdmin, {}),
-      listCoachClients(coachId, isAdmin, { attention: true }),
-      recentActivityForCoach(coachId, isAdmin),
-      pendingCheckInsForCoach(coachId, isAdmin),
-      countRecentCheckIns(coachId, isAdmin),
-    ]);
+  const [
+    allClients,
+    attentionClients,
+    recentActivity,
+    pendingCheckIns,
+    checkInsRecent,
+    weeklyCheckInsRecent,
+  ] = await Promise.all([
+    listCoachClients(coachId, isAdmin, {}),
+    listCoachClients(coachId, isAdmin, { attention: true }),
+    recentActivityForCoach(coachId, isAdmin),
+    pendingCheckInsForCoach(coachId, isAdmin),
+    countRecentCheckIns(coachId, isAdmin),
+    countRecentWeeklyCheckIns(coachId, isAdmin),
+  ]);
 
   return {
     stats: {
       activeClients: allClients.length,
       checkInsRecent,
+      weeklyCheckInsRecent,
       clientsOffTrack: attentionClients.length,
     },
     attentionClients: attentionClients.slice(0, 5).map(mapAttentionClient),

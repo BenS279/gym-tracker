@@ -6,7 +6,6 @@ import {
   getSharedFormTemplates,
   saveSharedDailyForm,
   saveSharedWeeklyForm,
-  saveWeeklyCheckInDay,
 } from "../../services/check-in-form-templates.js";
 
 export const coachFormsRoutes = new Hono();
@@ -19,7 +18,6 @@ coachFormsRoutes.get("/", async (c) => {
     return c.json({
       daily: { fields: templates.dailyFields },
       weekly: { fields: templates.weeklyFields },
-      weeklyCheckInDay: templates.weeklyCheckInDay,
       updatedAt: templates.updatedAt,
     });
   } catch (err) {
@@ -50,15 +48,3 @@ coachFormsRoutes.post("/weekly", async (c) => {
   }
 });
 
-coachFormsRoutes.patch("/settings", async (c) => {
-  try {
-    const body = await parseJsonBody(c);
-    if (body.weeklyCheckInDay == null) {
-      return c.json({ error: "weeklyCheckInDay is required." }, 400);
-    }
-    return c.json(await saveWeeklyCheckInDay(Number(body.weeklyCheckInDay)));
-  } catch (err) {
-    rethrowHttpException(err);
-    return c.json({ error: dbErrorMessage(err) }, 500);
-  }
-});

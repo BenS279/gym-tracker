@@ -66,11 +66,20 @@ export function FoodPage() {
 
   const load = useCallback(async () => {
     setError("");
+    const errors: string[] = [];
     try {
-      await Promise.all([loadFoods(), loadPending()]);
+      await loadFoods();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load.");
+      errors.push(e instanceof Error ? e.message : "Could not load foods.");
+      setItems([]);
     }
+    try {
+      await loadPending();
+    } catch (e) {
+      errors.push(e instanceof Error ? e.message : "Could not load pending submissions.");
+      setPending([]);
+    }
+    if (errors.length) setError(errors.join(" "));
   }, [loadFoods, loadPending]);
 
   useEffect(() => {
