@@ -168,6 +168,10 @@ export async function coachClientAppConfigTableExists(): Promise<boolean> {
   return tableExists("coach_client_app_config");
 }
 
+export async function coachPortalsTableExists(): Promise<boolean> {
+  return tableExists("coach_portals");
+}
+
 export async function coachClientsTableExists(): Promise<boolean> {
   return tableExists("coach_clients");
 }

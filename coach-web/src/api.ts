@@ -405,6 +405,35 @@ export function saveCoachClientAppConfig(
   });
 }
 
+export interface CoachPortalInfo {
+  subdomain: string;
+  status: "active" | "disabled";
+  portalUrl: string;
+}
+
+export function fetchCoachPortal(): Promise<{
+  portal: CoachPortalInfo | null;
+  rootDomain: string;
+}> {
+  return apiFetch("/portal");
+}
+
+export function checkCoachPortalAvailability(
+  slug: string
+): Promise<{ subdomain: string; available: boolean; reason: string | null }> {
+  return apiFetch(`/portal/check?slug=${encodeURIComponent(slug)}`);
+}
+
+export function saveCoachPortal(
+  subdomain: string
+): Promise<{ portal: CoachPortalInfo; rootDomain: string }> {
+  return apiFetch("/portal", { method: "PUT", body: { subdomain } });
+}
+
+export function deleteCoachPortal(): Promise<{ ok: boolean }> {
+  return apiFetch("/portal", { method: "DELETE" });
+}
+
 export function fetchCoachForms(): Promise<{
   daily: { fields: Array<Record<string, unknown>> };
   weekly: { fields: Array<Record<string, unknown>> };

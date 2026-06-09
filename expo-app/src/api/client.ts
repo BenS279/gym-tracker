@@ -1,5 +1,5 @@
 import { Platform } from "react-native";
-import { API_BASE_URL } from "../config/env";
+import { resolveApiBaseUrl } from "../config/env";
 import { isCoachPreviewActive } from "../lib/coachPreview";
 import { coachPreviewApiFetch } from "../lib/coachPreviewMock";
 import { withFetchHeaders } from "../lib/devDate";
@@ -33,7 +33,7 @@ export function setAuthTokenGetter(getter: AuthTokenGetter): void {
 
 function resolveUrl(path: string): string {
   if (/^https?:\/\//i.test(path)) return path;
-  const base = API_BASE_URL.replace(/\/$/, "");
+  const base = resolveApiBaseUrl().replace(/\/$/, "");
   const normalized = path.startsWith("/") ? path : `/${path}`;
   return `${base}${normalized}`;
 }

@@ -24,6 +24,7 @@ import {
   refreshAuthSession,
 } from "../lib/auth-session.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
+import { assertPortalLoginAllowed } from "../lib/portal-login-guard.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   return (
@@ -110,6 +111,11 @@ authRoutes.post("/login", async (c) => {
           : "This account is not available.";
       return c.json({ error: message }, 403);
     }
+
+    await assertPortalLoginAllowed(c, {
+      id: user.id,
+      role: state.role,
+    });
 
     if (await usersHasLastLoginAt()) {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);

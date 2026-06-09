@@ -23,6 +23,7 @@ import { workoutSessionsRoutes } from "./routes/workout-sessions.js";
 import { authRoutes } from "./routes/auth.js";
 import { clearDataRoutes } from "./routes/clear-data.js";
 import { clientAppConfigRoutes } from "./routes/client-app-config.js";
+import { publicPortalRoutes } from "./routes/public-portal.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
@@ -83,6 +84,7 @@ api.get("/", (c) =>
 );
 
 api.route("/auth", authRoutes);
+api.route("/public/portal", publicPortalRoutes);
 
 const phpRoutes: Array<[string, Hono]> = [
   ["/daily-log.php", dailyLogRoutes],

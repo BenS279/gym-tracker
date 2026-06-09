@@ -11,6 +11,10 @@ domains:
   - domain: dev.sleeps.dev
     type: PRIMARY
     zone: sleeps.dev
+  # Coach client portals (strivecoaching.dev.sleeps.dev) — add in DO UI → Networking → Add domain:
+  # - domain: "*.dev.sleeps.dev"
+  #   type: ALIAS
+  #   zone: sleeps.dev
 
 alerts:
   - rule: DEPLOYMENT_FAILED
@@ -68,7 +72,11 @@ services:
         value: /api
       - key: CORS_ALLOWED_ORIGINS
         scope: RUN_TIME
-        value: https://dev.sleeps.dev,https://yourpt.app,https://www.yourpt.app
+        value: https://dev.sleeps.dev
+      # Coach client portals: strivecoaching.dev.sleeps.dev (extra subdomains allowed via wildcard CORS).
+      - key: COACH_PORTAL_ROOT_DOMAIN
+        scope: RUN_TIME
+        value: dev.sleeps.dev
     health_check:
       http_path: /api/health
       initial_delay_seconds: 30
@@ -90,3 +98,9 @@ static_sites:
       - key: EXPO_PUBLIC_API_BASE_URL
         scope: BUILD_TIME
         value: https://dev.sleeps.dev/api
+      - key: EXPO_PUBLIC_PORTAL_ROOT_DOMAIN
+        scope: BUILD_TIME
+        value: dev.sleeps.dev
+      - key: EXPO_PUBLIC_PORTAL_APEX_URL
+        scope: BUILD_TIME
+        value: https://dev.sleeps.dev

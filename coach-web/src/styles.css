@@ -3034,6 +3034,41 @@ textarea {
   gap: 1rem;
 }
 
+.client-app-portal-panel {
+  margin-bottom: 0.25rem;
+}
+
+.client-app-portal-input-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.client-app-portal-slug-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.client-app-portal-slug-wrap input {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  min-width: 12rem;
+}
+
+.client-app-portal-suffix {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-left: none;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--bg-muted, #f3f4f6);
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
 .client-app-toolbar {
   display: flex;
   align-items: center;

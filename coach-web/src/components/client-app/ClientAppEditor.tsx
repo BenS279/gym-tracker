@@ -23,6 +23,7 @@ import {
 } from "../../lib/moduleLayoutUtils";
 import { ClientAppPreview } from "./ClientAppPreview";
 import { ModuleRow } from "./ModuleRow";
+import { PortalUrlSection } from "./PortalUrlSection";
 
 type EditorTab = "layout" | "branding" | "login";
 
@@ -166,6 +167,8 @@ export function ClientAppEditor() {
 
       {message ? <p className="client-app-banner">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
+
+      <PortalUrlSection />
 
       <div className="client-app-tabs" role="tablist">
         {(

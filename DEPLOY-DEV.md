@@ -170,6 +170,117 @@ After redeploying the static site, verify `GET /api/health` → `checks.portals.
 
 ---
 
+## Coach client subdomains on dev (`dev.yourpt.app`)
+
+Use this to test coach-branded client portals **without touching production** `yourpt.app`.
+
+### URL layout (dev)
+
+| URL | Purpose |
+|-----|---------|
+| `https://dev.yourpt.app` | Dev apex — coach dashboard `/coach/`, admin `/admin/`, member app `/` |
+| `https://dev.yourpt.app/coach/` | Coach signs in here |
+| `https://strivecoaching.dev.yourpt.app` | Example **client** portal (coach picks slug in Client app) |
+
+Production `yourpt.app` stays on your live app until you deliberately cut over.
+
+### 1. DNS (yourpt.app registrar — do not change apex `yourpt.app` yet)
+
+Point only **dev** hosts at the **dev** DigitalOcean app (`gym-app-dev`):
+
+| Record | Type | Target |
+|--------|------|--------|
+| `dev` | CNAME | `gym-app-dev-….ondigitalocean.app` (from DO app settings) |
+| `*` (under `dev`) or `*.dev` | CNAME | same target |
+
+Exact syntax depends on your DNS provider:
+
+- **Cloudflare / many registrars:** `dev` → CNAME → DO hostname; `*.dev` → CNAME → same (wildcard under `dev.yourpt.app`).
+- **DigitalOcean DNS** (if `yourpt.app` zone is on DO): add `dev.yourpt.app` and wildcard `*.dev.yourpt.app` in Networking → Domains on **gym-app-dev**.
+
+Leave **`yourpt.app`** and **`www`** pointing at your **production** app unchanged.
+
+### 2. DigitalOcean — gym-app-dev domains
+
+1. Apps → **gym-app-dev** → **Networking** → **Add domain** → `dev.yourpt.app`
+2. Complete SSL verification (TXT/CNAME as shown)
+3. **Add domain** → `*.dev.yourpt.app` (wildcard for client portals)
+4. Complete wildcard SSL TXT records when prompted
+
+You can keep `dev.sleeps.dev` as an extra alias on the same app if you still use it.
+
+### 3. Environment variables (dev only)
+
+Set on **gym-app-dev** (see `.do/app.dev.yaml`):
+
+**Web Service (`gym-tracker-server-dev`):**
+
+```env
+COACH_PORTAL_ROOT_DOMAIN=dev.yourpt.app
+CORS_ALLOWED_ORIGINS=https://dev.sleeps.dev,https://dev.yourpt.app
+```
+
+Coach subdomains (`https://slug.dev.yourpt.app`) are allowed automatically — do not list every slug.
+
+**Static site (`gym-tracker-expo-app`):**
+
+```env
+EXPO_PUBLIC_API_BASE_URL=https://dev.yourpt.app/api
+EXPO_PUBLIC_PORTAL_ROOT_DOMAIN=dev.yourpt.app
+EXPO_PUBLIC_PORTAL_APEX_URL=https://dev.yourpt.app
+```
+
+Redeploy the **static** component after changing build-time env vars.
+
+### 4. Database migration
+
+```powershell
+$env:DATABASE_URL = "postgresql://...@...gym-db-dev?sslmode=require"
+cd server
+npm run db:migrate
+```
+
+Applies `024_coach_portals.sql` on the **dev** database only.
+
+### 5. Test on dev
+
+1. Open `https://dev.yourpt.app/coach/` → sign in as coach
+2. **Client app** → set subdomain e.g. `strivecoaching` → Save
+3. Customise **Login screen** tab → Save changes
+4. Open `https://strivecoaching.dev.yourpt.app` → branded login
+5. `GET https://strivecoaching.dev.yourpt.app/api/public/portal` → JSON with config
+6. Client (linked to that coach) can log in; wrong coach / coach account on client URL → 403
+
+### Cutover checklist (dev → production `yourpt.app`)
+
+When dev is stable, enable on **production** app (`main` / gym-app) — **not** by copying the dev database:
+
+| Item | Dev | Production |
+|------|-----|------------|
+| App | `gym-app-dev` | `gym-app` (live) |
+| DB | `gym-db-dev` | `gym-db` |
+| `COACH_PORTAL_ROOT_DOMAIN` | `dev.yourpt.app` | `yourpt.app` |
+| `EXPO_PUBLIC_PORTAL_ROOT_DOMAIN` | `dev.yourpt.app` | `yourpt.app` |
+| `EXPO_PUBLIC_PORTAL_APEX_URL` | `https://dev.yourpt.app` | `https://yourpt.app` |
+| DNS | `dev` + `*.dev.yourpt.app` → dev app | `yourpt.app` + `*.yourpt.app` → prod app |
+| Coach portal URLs | `slug.dev.yourpt.app` | `slug.yourpt.app` |
+
+**Steps for production:**
+
+1. Run `npm run db:migrate` on **production** `DATABASE_URL` (migration 024).
+2. Add `yourpt.app` + `*.yourpt.app` to **production** DO app (if not already).
+3. Set production env vars above on prod server + static site; rebuild static site.
+4. Coaches **re-save** their subdomain in `/coach/app` on production (portal rows live in prod DB — not copied from dev).
+5. Share new client links: `https://strivecoaching.yourpt.app` (no `.dev`).
+
+**What stays safe during dev work:**
+
+- Production `yourpt.app` DNS and env unchanged
+- Dev and prod use separate databases — dev coach portals never affect live clients
+- Same codebase on `dev` vs `main` branch; only env + DNS differ
+
+---
+
 ## Coach portal on dev (`/coach/`)
 
 The coach UI is a static SPA bundled into the **same** static site as the member app and admin (no separate component).

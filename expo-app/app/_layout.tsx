@@ -1,6 +1,6 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import React, { useEffect } from "react";
 import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,6 +12,7 @@ import { UnitsProvider } from "../src/theme/UnitsContext";
 import { CoachPreviewBanner } from "../src/components/CoachPreviewBanner";
 import { initCoachPreviewSandbox, isCoachPreviewActive } from "../src/lib/coachPreview";
 import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
+import { coachPortalApexUrl, isCoachPortalHost } from "../src/lib/coachPortal";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -103,6 +104,15 @@ export default function RootLayout() {
     });
   }, []);
 
+  useEffect(() => {
+    if (Platform.OS !== "web" || typeof window === "undefined") return;
+    if (!isCoachPortalHost()) return;
+    const path = window.location.pathname;
+    if (path.startsWith("/coach") || path.startsWith("/admin")) {
+      window.location.replace(`${coachPortalApexUrl()}${path}`);
+    }
+  }, []);
+
   if (!fontsLoaded) {
     return (
       <View
@@ -120,15 +130,15 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <ThemeProvider>
-        <ClientAppProvider>
+      <ClientAppProvider>
+        <ThemeProvider>
           <UnitsProvider>
             <AuthGate>
               <ThemedApp />
             </AuthGate>
           </UnitsProvider>
-        </ClientAppProvider>
-      </ThemeProvider>
+        </ThemeProvider>
+      </ClientAppProvider>
     </AuthProvider>
   );
 }

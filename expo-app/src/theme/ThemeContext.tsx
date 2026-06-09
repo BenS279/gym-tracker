@@ -9,6 +9,8 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import { useAuth } from "./AuthContext";
+import { useClientApp } from "./ClientAppContext";
+import { isCoachPortalHost } from "../lib/coachPortal";
 import {
   isCoachPreviewActive,
   readCoachPreviewConfig,
@@ -41,6 +43,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const { config: portalConfig } = useClientApp();
   const [settings, setSettings] = useState<ThemeSettings>(defaultSettings());
 
   const applySettings = useCallback(
@@ -101,6 +104,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       return () => window.removeEventListener("message", onMessage);
     }
     if (!user) {
+      if (isCoachPortalHost() && portalConfig?.theme) {
+        void applySettings(normalizeSettings(portalConfig.theme));
+        return;
+      }
       setSettings(defaultSettings());
       return;
     }
@@ -117,7 +124,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       }
       refreshFromApi();
     })();
-  }, [user, refreshFromApi]);
+  }, [user, refreshFromApi, portalConfig?.theme, applySettings]);
 
   const setMode = useCallback(
     (mode: "dark" | "light") => {

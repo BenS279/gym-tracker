@@ -9,15 +9,24 @@ import React, {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import type { CoachClientAppConfig } from "../lib/clientAppConfig";
+import { fetchPublicCoachPortal } from "../lib/fetchPublicPortal";
+import { getCoachPortalSlugFromHost, isCoachPortalHost } from "../lib/coachPortal";
 import { isCoachPreviewActive, readCoachPreviewConfig } from "../lib/coachPreview";
 import { useAuth } from "./AuthContext";
 
 const CONFIG_CACHE_KEY = "gymTracker.clientAppConfig.v1";
 
+function portalConfigCacheKey(slug: string): string {
+  return `gymTracker.portalConfig.${slug}.v1`;
+}
+
 interface ClientAppContextValue {
   coached: boolean;
   config: CoachClientAppConfig | null;
   loading: boolean;
+  portalSlug: string | null;
+  portalError: string | null;
+  isCoachPortal: boolean;
   refresh: () => Promise<void>;
 }
 
@@ -39,12 +48,38 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const [coached, setCoached] = useState(false);
   const [config, setConfig] = useState<CoachClientAppConfig | null>(null);
   const [loading, setLoading] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
+  const portalSlug = getCoachPortalSlugFromHost();
+  const isCoachPortal = isCoachPortalHost();
 
   const applyPreviewConfig = useCallback(() => {
     const preview = readCoachPreviewConfig();
     setCoached(Boolean(preview));
     setConfig(preview);
+    setPortalError(null);
   }, []);
+
+  const loadPortalConfig = useCallback(async () => {
+    if (!isCoachPortalHost()) return false;
+    setLoading(true);
+    setPortalError(null);
+    try {
+      const data = await fetchPublicCoachPortal();
+      setCoached(true);
+      setConfig(data.config);
+      if (portalSlug) {
+        await AsyncStorage.setItem(portalConfigCacheKey(portalSlug), JSON.stringify(data.config));
+      }
+      return true;
+    } catch (err) {
+      setCoached(false);
+      setConfig(null);
+      setPortalError(err instanceof Error ? err.message : "Coach portal not found.");
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }, [portalSlug]);
 
   useEffect(() => {
     if (isCoachPreviewActive()) {
@@ -57,16 +92,40 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
       window.addEventListener("message", onMessage);
       return () => window.removeEventListener("message", onMessage);
     }
+    if (isCoachPortalHost()) {
+      void (async () => {
+        if (portalSlug) {
+          try {
+            const raw = await AsyncStorage.getItem(portalConfigCacheKey(portalSlug));
+            if (raw) {
+              const parsed = JSON.parse(raw) as CoachClientAppConfig;
+              if (parsed?.version === 1) {
+                setConfig(parsed);
+                setCoached(true);
+              }
+            }
+          } catch {
+            /* ignore */
+          }
+        }
+        await loadPortalConfig();
+      })();
+      return;
+    }
     if (user) return;
     void readCachedConfig().then((cached) => {
       if (cached) setConfig(cached);
     });
-  }, [user, applyPreviewConfig]);
+  }, [user, applyPreviewConfig, loadPortalConfig, portalSlug]);
 
   const refresh = useCallback(async () => {
     if (isCoachPreviewActive()) {
       applyPreviewConfig();
       return;
+    }
+    if (isCoachPortalHost()) {
+      await loadPortalConfig();
+      if (!user) return;
     }
     if (!user) {
       setCoached(false);
@@ -84,20 +143,29 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
       } else {
         await AsyncStorage.removeItem(CONFIG_CACHE_KEY);
       }
+      setPortalError(null);
     } catch {
       setCoached(false);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, applyPreviewConfig, loadPortalConfig]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const value = useMemo(
-    () => ({ coached, config, loading, refresh }),
-    [coached, config, loading, refresh]
+    () => ({
+      coached,
+      config,
+      loading,
+      portalSlug,
+      portalError,
+      isCoachPortal,
+      refresh,
+    }),
+    [coached, config, loading, portalSlug, portalError, isCoachPortal, refresh]
   );
 
   return <ClientAppContext.Provider value={value}>{children}</ClientAppContext.Provider>;

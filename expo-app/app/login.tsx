@@ -19,7 +19,7 @@ import { MutedText } from "../src/components/MutedText";
 
 export default function LoginScreen() {
   const colors = useColors();
-  const { config } = useClientApp();
+  const { config, loading: portalLoading, portalError, isCoachPortal } = useClientApp();
   const { login } = useAuth();
   const loginTitle = config?.login.title ?? config?.branding.appName ?? "YourPT.app";
   const loginSubtitle = config?.login.subtitle ?? "Sign in to continue";
@@ -40,6 +40,23 @@ export default function LoginScreen() {
       setSubmitting(false);
     }
   };
+
+  if (isCoachPortal && portalLoading && !config) {
+    return (
+      <View style={[styles.screen, styles.centered, { backgroundColor: colors.bg }]}>
+        <ActivityIndicator color={colors.accent} size="large" />
+      </View>
+    );
+  }
+
+  if (isCoachPortal && portalError && !config) {
+    return (
+      <View style={[styles.screen, styles.centered, { backgroundColor: colors.bg }]}>
+        <Text style={[styles.title, { color: colors.text }]}>Portal not found</Text>
+        <MutedText style={styles.subtitle}>{portalError}</MutedText>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -111,6 +128,11 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  centered: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
   },
   inner: {
     flex: 1,

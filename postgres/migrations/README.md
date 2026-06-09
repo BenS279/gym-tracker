@@ -16,6 +16,8 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `018_coach_clients_weekly_check_in_day.sql` | Per-client `weekly_check_in_day` on `coach_clients` |
 | `019_weekly_check_in_coach_reviewed.sql` | `coach_reviewed_at` on weekly check-ins; Monday default day |
 | `020_check_in_form_template_defaults.sql` | Backfill empty daily/weekly shared form templates |
+| `023_coach_client_app_config.sql` | Per-coach member app branding and layout |
+| `024_coach_portals.sql` | Per-coach client portal subdomain (e.g. `slug.yourpt.app`) |
 
 ## Production upgrades (existing databases)
 

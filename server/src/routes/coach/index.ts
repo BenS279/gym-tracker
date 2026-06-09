@@ -5,6 +5,7 @@ import { coachCheckInsRoutes } from "./check-ins.js";
 import { coachFormsRoutes } from "./forms.js";
 import { coachWeeklyCheckInsRoutes } from "./weekly-check-ins.js";
 import { coachClientAppRoutes } from "./client-app.js";
+import { coachPortalRoutes } from "./portal.js";
 
 export const coachRoutes = new Hono();
 
@@ -13,6 +14,7 @@ coachRoutes.route("/check-ins", coachCheckInsRoutes);
 coachRoutes.route("/weekly-check-ins", coachWeeklyCheckInsRoutes);
 coachRoutes.route("/forms", coachFormsRoutes);
 coachRoutes.route("/client-app", coachClientAppRoutes);
+coachRoutes.route("/portal", coachPortalRoutes);
 coachRoutes.route("/clients", coachClientsRoutes);
 
 coachRoutes.all("*", (c) => c.json({ error: "Not found." }, 404));
