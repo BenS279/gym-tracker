@@ -11,7 +11,12 @@ import {
   type UserStatus,
 } from "../../lib/user-account.js";
 import { hashPassword } from "../../lib/password.js";
+import { ACCESS_TOKEN_TTL_SECONDS, createAuthToken } from "../../lib/jwt.js";
 import { revokeAllRefreshTokensForUser } from "../../lib/refresh-tokens.js";
+import {
+  fetchUserAuthState,
+  userAuthStateAllowsLogin,
+} from "../../lib/user-auth-state.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { hardDeleteUserAccount } from "../../services/delete-user-account.js";
@@ -215,6 +220,50 @@ adminUsersRoutes.patch("/:id/must-reset-password", async (c) => {
     });
 
     return c.json({ ok: true, mustResetPassword });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+/** Admin-only: issue a short-lived coach access token (no refresh cookie) for support setup. */
+adminUsersRoutes.post("/:id/coach-impersonate", async (c) => {
+  const adminId = getAdminId(c);
+  try {
+    const coachId = c.req.param("id");
+    const state = await fetchUserAuthState(coachId);
+    if (!state) {
+      return c.json({ error: "User not found." }, 404);
+    }
+    if (state.role !== "coach") {
+      return c.json({ error: "Only coach accounts can be opened in the coach dashboard." }, 403);
+    }
+    if (!userAuthStateAllowsLogin(state)) {
+      return c.json({ error: "This coach account is not available." }, 403);
+    }
+
+    const token = await createAuthToken({
+      id: state.id,
+      username: state.username,
+      displayName: state.displayName,
+    });
+
+    await recordAdminAudit(adminId, "coach.impersonate", {
+      targetType: "user",
+      targetId: coachId,
+      metadata: { coachUsername: state.username },
+    });
+
+    return c.json({
+      token,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      user: {
+        id: state.id,
+        username: state.username,
+        displayName: state.displayName,
+        role: "coach",
+      },
+    });
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiFetch } from "../api";
+import { canOpenCoachDashboard, openCoachDashboard } from "../lib/coachImpersonate";
 
 interface UserRow {
   id: string;
@@ -30,6 +31,7 @@ export function UsersPage() {
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
+  const [openingCoachId, setOpeningCoachId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -47,6 +49,18 @@ export function UsersPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function onOpenCoachDashboard(user: UserRow) {
+    setError("");
+    setOpeningCoachId(user.id);
+    try {
+      await openCoachDashboard(user.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not open coach dashboard.");
+    } finally {
+      setOpeningCoachId(null);
+    }
+  }
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
@@ -142,9 +156,25 @@ export function UsersPage() {
             {users.map((u) => (
               <tr key={u.id}>
                 <td>
-                  <strong>{u.displayName}</strong>
-                  <br />
-                  <span className="muted">@{u.username}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <div>
+                      <strong>{u.displayName}</strong>
+                      <br />
+                      <span className="muted">@{u.username}</span>
+                    </div>
+                    {canOpenCoachDashboard(u) ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        style={{ padding: "0.25rem 0.5rem", fontSize: "0.8rem" }}
+                        disabled={openingCoachId === u.id}
+                        title="Open coach dashboard as this coach (admin only)"
+                        onClick={() => void onOpenCoachDashboard(u)}
+                      >
+                        {openingCoachId === u.id ? "Opening…" : "Coach dashboard"}
+                      </button>
+                    ) : null}
+                  </div>
                 </td>
                 <td>{u.role}</td>
                 <td>

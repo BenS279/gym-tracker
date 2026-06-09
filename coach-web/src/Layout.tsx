@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
+import { isImpersonationSession } from "./lib/adminHandoff";
 import { fetchDashboard } from "./api";
 import { AddClientModal } from "./components/AddClientModal";
 import { Avatar } from "./components/Avatar";
@@ -90,6 +91,7 @@ export function Layout() {
     [weeklyCheckInsBadge]
   );
 
+  const adminSupportSession = isImpersonationSession();
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
   const pageMeta =
     pageKey === "/"
@@ -169,6 +171,16 @@ export function Layout() {
             </NavLink>
           </div>
         </header>
+
+        {adminSupportSession ? (
+          <div className="insight-banner" style={{ margin: "0 1.5rem", marginTop: "0.75rem" }}>
+            <p>
+              <strong>Admin support session</strong> — you are signed in as{" "}
+              {user?.displayName ?? "this coach"} to configure their portal and branding. Changes
+              apply to their live account.
+            </p>
+          </div>
+        ) : null}
 
         <main className="coach-content">
           <Outlet />

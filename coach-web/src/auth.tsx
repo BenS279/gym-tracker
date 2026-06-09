@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { authLogin, authMe, getToken, setToken } from "./api";
+import { consumeAdminHandoff } from "./lib/adminHandoff";
 import { logoutSession, restoreSession } from "./lib/authSession";
 
 export interface CoachUser {
@@ -57,6 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void (async () => {
       try {
+        const handoff = consumeAdminHandoff();
+        if (handoff) {
+          setToken(handoff.token);
+          setUser(toCoachUser(handoff.user));
+          return;
+        }
         await refreshUser();
       } finally {
         setLoading(false);

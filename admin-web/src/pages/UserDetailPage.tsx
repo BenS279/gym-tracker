@@ -1,6 +1,7 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../api";
+import { canOpenCoachDashboard, openCoachDashboard } from "../lib/coachImpersonate";
 
 type UserRole = "user" | "coach" | "admin";
 
@@ -36,6 +37,7 @@ export function UserDetailPage() {
   const [forceResetOnLogin, setForceResetOnLogin] = useState(false);
   const [role, setRole] = useState<UserRole>("user");
   const [busy, setBusy] = useState(false);
+  const [openingCoach, setOpeningCoach] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -175,8 +177,28 @@ export function UserDetailPage() {
         <Link to="/users">← Users</Link>
       </p>
       <div className="page-header">
-        <h1>{u.displayName}</h1>
-        <span className="muted">@{u.username}</span>
+        <div>
+          <h1>{u.displayName}</h1>
+          <span className="muted">@{u.username}</span>
+        </div>
+        {canOpenCoachDashboard(u) ? (
+          <button
+            type="button"
+            className="btn"
+            disabled={openingCoach || busy}
+            onClick={() => {
+              setOpeningCoach(true);
+              setError("");
+              void openCoachDashboard(u.id)
+                .catch((e) =>
+                  setError(e instanceof Error ? e.message : "Could not open coach dashboard.")
+                )
+                .finally(() => setOpeningCoach(false));
+            }}
+          >
+            {openingCoach ? "Opening…" : "Open coach dashboard"}
+          </button>
+        ) : null}
       </div>
       {error ? <p className="error">{error}</p> : null}
 
