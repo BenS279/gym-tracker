@@ -1,15 +1,9 @@
 import { Hono } from "hono";
 import { dbErrorMessage, routeErrorMessage } from "../config.js";
 import { query } from "../db.js";
-import { createAuthToken } from "../lib/jwt.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
-import {
-  normalizeUsername,
-  slugUserId,
-  validatePassword,
-  type UserRole,
-} from "../lib/user-account.js";
+import { validatePassword, type UserRole } from "../lib/user-account.js";
 import {
   fetchUserAuthState,
   fetchUserCredentialsByUsername,
@@ -19,10 +13,25 @@ import {
   usersHasLastLoginAt,
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
-import { authMiddleware, getAuthUserId, getAuthRole } from "../middleware/auth.js";
+import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 import { touchUserActive } from "../services/user-activity.js";
+import { checkLoginRateLimit } from "../lib/rate-limit.js";
+import {
+  clearAuthSession,
+  issueAuthSession,
+  refreshAuthSession,
+} from "../lib/auth-session.js";
+import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
+
+function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
+  return (
+    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
+    c.req.header("x-real-ip") ||
+    null
+  );
+}
 
 function publicAuthUser(user: {
   id: string;
@@ -72,6 +81,14 @@ authRoutes.post("/login", async (c) => {
       jsonError(400, "Username and password are required.");
     }
 
+    const rate = checkLoginRateLimit(clientIp(c), username);
+    if (!rate.allowed) {
+      return c.json(
+        { error: "Too many login attempts. Try again later." },
+        429
+      );
+    }
+
     const user = await fetchUserCredentialsByUsername(username);
     const passwordOk = user && verifyPassword(password, user.password_hash);
 
@@ -99,17 +116,53 @@ authRoutes.post("/login", async (c) => {
     }
     await touchUserActive(user.id);
 
-    const token = await createAuthToken({
-      id: user.id,
-      username: user.username,
-      displayName: user.display_name,
-    });
+    const includeRefreshInBody = body.client === "native" || body.client === "mobile";
+    const session = await issueAuthSession(
+      c,
+      {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+      },
+      { includeRefreshInBody }
+    );
 
     return c.json({
-      token,
+      token: session.token,
+      expiresIn: session.expiresIn,
+      refreshToken: session.refreshToken,
       user: await publicAuthUserWithCoaching(user),
       mustResetPassword: user.must_reset_password,
     });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/refresh", async (c) => {
+  try {
+    const body = await parseJsonBody(c).catch(() => ({}));
+    const session = await refreshAuthSession(c, body);
+    if (!session) {
+      return c.json({ error: "Session expired. Sign in again." }, 401);
+    }
+    return c.json({
+      token: session.token,
+      expiresIn: session.expiresIn,
+      refreshToken: session.refreshToken,
+    });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/logout", async (c) => {
+  try {
+    const body = await parseJsonBody(c).catch(() => ({}));
+    await clearAuthSession(c, body);
+    return c.json({ ok: true });
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: routeErrorMessage(err) }, 500);
@@ -160,6 +213,9 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
       );
     }
 
+    await revokeAllRefreshTokensForUser(userId);
+    await clearAuthSession(c, body);
+
     return c.json({ ok: true });
   } catch (err) {
     rethrowHttpException(err);
@@ -167,60 +223,13 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
   }
 });
 
-/** @deprecated Use admin panel POST /admin/login */
-authRoutes.post("/users", authMiddleware, async (c) => {
-  if (getAuthRole(c) !== "admin") {
-    return c.json({ error: "Admin access required." }, 403);
-  }
+authRoutes.post("/users", (c) =>
+  c.json(
+    { error: "This endpoint has been removed. Use the admin panel to create users." },
+    410
+  )
+);
 
-  try {
-    const body = await parseJsonBody(c);
-    const username = normalizeUsername(String(body.username ?? ""));
-    const password = String(body.password ?? "");
-    const displayName = String(body.displayName ?? username).trim() || username;
-
-    if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
-      jsonError(
-        400,
-        "Username must be 2–64 characters (letters, numbers, underscore, hyphen)."
-      );
-    }
-    try {
-      validatePassword(password);
-    } catch (e) {
-      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
-    }
-
-    const id = slugUserId(username);
-    const passwordHash = hashPassword(password);
-
-    const existing = await query<{ id: string }>(
-      `SELECT id FROM users WHERE username = $1 OR id = $2 LIMIT 1`,
-      [username, id]
-    );
-    if (existing.rows[0]) {
-      return c.json({ error: "That username is already taken." }, 409);
-    }
-
-    await query(
-      `INSERT INTO users (id, username, display_name, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, 'user', 'active')`,
-      [id, username, displayName, passwordHash]
-    );
-
-    return c.json(
-      {
-        user: { id, username, displayName, role: "user", mustResetPassword: false },
-      },
-      201
-    );
-  } catch (err) {
-    rethrowHttpException(err);
-    return c.json({ error: dbErrorMessage(err) }, 500);
-  }
-});
-
-/** Lightweight keep-alive while the app is open (auth middleware also records activity). */
 authRoutes.post("/ping", authMiddleware, async (c) => {
   await touchUserActive(getAuthUserId(c));
   return c.json({ ok: true });

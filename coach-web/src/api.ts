@@ -11,19 +11,26 @@ import type {
 } from "./types/workout";
 import type { FoodSearchHit } from "./lib/nutrition/foodSearch";
 import type { IngredientCatalogItem } from "./lib/nutrition/mealMacros";
+import {
+  getAccessToken,
+  refreshAccessToken,
+  restoreSession,
+  setAccessToken,
+} from "./lib/authSession";
 
 const COACH_API_BASE = import.meta.env.VITE_COACH_API_BASE ?? "/api/coach";
 const AUTH_API_BASE = "/api/auth";
 
-const TOKEN_KEY = "gym_coach_token";
-
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return getAccessToken();
 }
 
 export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  setAccessToken(token);
+}
+
+function authFetch(path: string, init?: RequestInit): Promise<Response> {
+  return fetch(`${AUTH_API_BASE}${path}`, { ...init, credentials: "include" });
 }
 
 async function parseJsonResponse<T>(res: Response): Promise<T> {
@@ -46,7 +53,7 @@ export async function authLogin(username: string, password: string): Promise<{
   token: string;
   user: { id: string; username: string; displayName: string; role: string };
 }> {
-  const res = await fetch(`${AUTH_API_BASE}/login`, {
+  const res = await authFetch("/login", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ username, password }),
@@ -58,17 +65,25 @@ export async function authLogin(username: string, password: string): Promise<{
   if (data.user.role !== "coach" && data.user.role !== "admin") {
     throw new Error("Coach or admin account required.");
   }
+  setAccessToken(data.token);
   return data;
 }
 
 export async function authMe(): Promise<{
   user: { id: string; username: string; displayName: string; role: string };
 }> {
-  const token = getToken();
+  let token = getAccessToken() ?? (await restoreSession());
   if (!token) throw new Error("Not signed in.");
-  const res = await fetch(`${AUTH_API_BASE}/me`, {
+  let res = await authFetch("/me", {
     headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) {
+    token = await refreshAccessToken();
+    if (!token) throw new Error("Not signed in.");
+    res = await authFetch("/me", {
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+    });
+  }
   const data = await parseJsonResponse<{
     user: { id: string; username: string; displayName: string; role: string };
   }>(res);
@@ -80,13 +95,14 @@ export async function authMe(): Promise<{
 
 export async function apiFetch<T>(
   path: string,
-  init?: RequestInit & { body?: unknown }
+  init?: RequestInit & { body?: unknown },
+  retried = false
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(init?.headers as Record<string, string>),
   };
-  const token = getToken();
+  const token = getAccessToken() ?? (await restoreSession());
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: string | undefined;
@@ -95,7 +111,18 @@ export async function apiFetch<T>(
     body = JSON.stringify(init.body);
   }
 
-  const res = await fetch(`${COACH_API_BASE}${path}`, { ...init, headers, body });
+  const res = await fetch(`${COACH_API_BASE}${path}`, {
+    ...init,
+    headers,
+    body,
+    credentials: "include",
+  });
+
+  if (res.status === 401 && !retried) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return apiFetch<T>(path, init, true);
+  }
+
   return parseJsonResponse<T>(res);
 }
 

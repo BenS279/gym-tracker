@@ -6,9 +6,10 @@ import {
   fetchUserCredentialsByUsername,
   userAuthStateAllowsLogin,
 } from "../../lib/user-auth-state.js";
-import { createAuthToken } from "../../lib/jwt.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { verifyPassword } from "../../lib/password.js";
+import { checkLoginRateLimit } from "../../lib/rate-limit.js";
+import { issueAuthSession } from "../../lib/auth-session.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
@@ -43,6 +44,15 @@ adminRoutes.post("/login", async (c) => {
       jsonError(400, "Username and password are required.");
     }
 
+    const ip =
+      c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
+      c.req.header("x-real-ip") ||
+      null;
+    const rate = checkLoginRateLimit(ip, username);
+    if (!rate.allowed) {
+      return c.json({ error: "Too many login attempts. Try again later." }, 429);
+    }
+
     const user = await fetchUserCredentialsByUsername(username);
     const passwordOk = user && verifyPassword(password, user.password_hash);
     const adminOk = Boolean(passwordOk && user?.role === "admin");
@@ -69,14 +79,15 @@ adminRoutes.post("/login", async (c) => {
     }
     await touchUserActive(user.id);
 
-    const token = await createAuthToken({
+    const session = await issueAuthSession(c, {
       id: user.id,
       username: user.username,
       displayName: user.display_name,
     });
 
     return c.json({
-      token,
+      token: session.token,
+      expiresIn: session.expiresIn,
       user: {
         id: user.id,
         username: user.username,

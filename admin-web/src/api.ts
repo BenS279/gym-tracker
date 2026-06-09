@@ -1,28 +1,35 @@
+import {
+  getAccessToken,
+  refreshAccessToken,
+  restoreSession,
+  setAccessToken,
+} from "./lib/authSession";
+
 /** Production static site: /api/admin. Local Node server: /admin/api */
 const API_BASE =
   import.meta.env.VITE_ADMIN_API_BASE ??
   (import.meta.env.PROD ? "/api/admin" : "/admin/api");
 
-const TOKEN_KEY = "gym_admin_token";
+const AUTH_API_BASE = "/api/auth";
 
 export function getToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  return getAccessToken();
 }
 
 export function setToken(token: string | null): void {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  setAccessToken(token);
 }
 
 export async function apiFetch<T>(
   path: string,
-  init?: RequestInit & { body?: unknown }
+  init?: RequestInit & { body?: unknown },
+  retried = false
 ): Promise<T> {
   const headers: Record<string, string> = {
     Accept: "application/json",
     ...(init?.headers as Record<string, string>),
   };
-  const token = getToken();
+  const token = getAccessToken() ?? (await restoreSession());
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: string | undefined;
@@ -35,7 +42,13 @@ export async function apiFetch<T>(
     ...init,
     headers,
     body,
+    credentials: "include",
   });
+
+  if (res.status === 401 && !retried) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) return apiFetch<T>(path, init, true);
+  }
 
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) {

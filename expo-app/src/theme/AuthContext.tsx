@@ -8,7 +8,13 @@ import React, {
 } from "react";
 import { apiFetch, setAuthTokenGetter } from "../api/client";
 import { notifyAuthSessionChanged } from "../lib/authEvents";
-import { clearStoredAuthToken, getStoredAuthToken, setStoredAuthToken } from "../lib/authStorage";
+import {
+  clearStoredAuthToken,
+  getStoredAuthToken,
+  setStoredAuthToken,
+  setStoredRefreshToken,
+} from "../lib/authStorage";
+import { logoutApiSession } from "../api/client";
 import type { AuthUser, LoginResponse, MeResponse } from "../lib/authTypes";
 import { startActivityPing } from "../lib/activityPing";
 import { applyDevCoachingOverlay, loadDevCoaching } from "../lib/devCoaching";
@@ -82,9 +88,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     const data = await apiFetch<LoginResponse>("/auth/login", {
       method: "POST",
-      body: { username, password },
+      body: { username, password, client: "native" },
     });
     await setStoredAuthToken(data.token);
+    if (data.refreshToken) {
+      await setStoredRefreshToken(data.refreshToken);
+    }
     await applyUserFromApi({
       ...data.user,
       mustResetPassword: data.mustResetPassword ?? data.user.mustResetPassword ?? false,
@@ -93,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [applyUserFromApi]);
 
   const logout = useCallback(async () => {
-    await clearStoredAuthToken();
+    await logoutApiSession();
     setUser(null);
     notifyAuthSessionChanged();
   }, []);

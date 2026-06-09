@@ -1,5 +1,14 @@
+import { Platform } from "react-native";
 import { API_BASE_URL } from "../config/env";
 import { withFetchHeaders } from "../lib/devDate";
+import type { RefreshResponse } from "../lib/authTypes";
+import {
+  clearStoredAuthToken,
+  getStoredAuthToken,
+  getStoredRefreshToken,
+  setStoredAuthToken,
+  setStoredRefreshToken,
+} from "../lib/authStorage";
 
 export class ApiError extends Error {
   status: number;
@@ -14,6 +23,7 @@ export class ApiError extends Error {
 type AuthTokenGetter = () => Promise<string | null>;
 
 let authTokenGetter: AuthTokenGetter | null = null;
+let refreshInFlight: Promise<string | null> | null = null;
 
 export function setAuthTokenGetter(getter: AuthTokenGetter): void {
   authTokenGetter = getter;
@@ -26,13 +36,40 @@ function resolveUrl(path: string): string {
   return `${base}${normalized}`;
 }
 
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const refreshToken = await getStoredRefreshToken();
+      const body = refreshToken ? JSON.stringify({ refreshToken }) : "{}";
+      const res = await fetch(resolveUrl("/auth/refresh"), {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        credentials: Platform.OS === "web" ? "include" : "same-origin",
+        body,
+      });
+      if (!res.ok) return null;
+      const data = (await res.json().catch(() => ({}))) as RefreshResponse;
+      if (!data.token) return null;
+      await setStoredAuthToken(data.token);
+      if (data.refreshToken) {
+        await setStoredRefreshToken(data.refreshToken);
+      }
+      return data.token;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+  return refreshInFlight;
+}
+
 export interface FetchOptions extends Omit<RequestInit, "body"> {
   body?: unknown;
 }
 
 export async function apiFetch<T = unknown>(
   path: string,
-  options: FetchOptions = {}
+  options: FetchOptions = {},
+  retried = false
 ): Promise<T> {
   const method = (options.method ?? "GET").toUpperCase();
   const devHeaders = await withFetchHeaders();
@@ -54,6 +91,7 @@ export async function apiFetch<T = unknown>(
     ...options,
     method,
     headers,
+    credentials: Platform.OS === "web" ? "include" : "same-origin",
     body:
       options.body !== undefined
         ? typeof options.body === "string"
@@ -65,6 +103,14 @@ export async function apiFetch<T = unknown>(
   const res = await fetch(resolveUrl(path), init);
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
 
+  if (res.status === 401 && !retried && !path.includes("/auth/login")) {
+    const refreshed = await refreshAccessToken();
+    if (refreshed) {
+      return apiFetch<T>(path, options, true);
+    }
+    await clearStoredAuthToken();
+  }
+
   if (!res.ok) {
     throw new ApiError(
       (data as { error?: string })?.error ?? "Request failed.",
@@ -73,4 +119,19 @@ export async function apiFetch<T = unknown>(
   }
 
   return data;
+}
+
+export async function logoutApiSession(): Promise<void> {
+  const refreshToken = await getStoredRefreshToken();
+  try {
+    await fetch(resolveUrl("/auth/logout"), {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      credentials: Platform.OS === "web" ? "include" : "same-origin",
+      body: refreshToken ? JSON.stringify({ refreshToken }) : "{}",
+    });
+  } catch {
+    /* ignore */
+  }
+  await clearStoredAuthToken();
 }

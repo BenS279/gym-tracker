@@ -1,9 +1,14 @@
 import { HTTPException } from "hono/http-exception";
 import type { Context } from "hono";
 
+import { MAX_REQUEST_BODY_BYTES } from "../middleware/security.js";
+
 export async function parseJsonBody(c: Context): Promise<Record<string, unknown>> {
   try {
     const raw = await c.req.text();
+    if (raw.length > MAX_REQUEST_BODY_BYTES) {
+      throw new HTTPException(413, { message: "Request body too large." });
+    }
     if (!raw.trim()) {
       return {};
     }
@@ -38,5 +43,8 @@ export function rethrowHttpException(err: unknown): void {
 }
 
 export function getDevDateHeader(c: Context): string | undefined {
+  if (process.env.NODE_ENV === "production") {
+    return undefined;
+  }
   return c.req.header("X-Dev-Date");
 }

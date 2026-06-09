@@ -17,8 +17,16 @@ export interface AuthUser {
 
 export interface LoginResponse {
   token: string;
+  expiresIn?: number;
+  refreshToken?: string;
   user: AuthUser;
   mustResetPassword?: boolean;
+}
+
+export interface RefreshResponse {
+  token: string;
+  expiresIn?: number;
+  refreshToken?: string;
 }
 
 export interface MeResponse {

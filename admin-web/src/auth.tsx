@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiFetch, getToken, setToken } from "./api";
+import { logoutSession, restoreSession } from "./lib/authSession";
 
 export interface AdminUser {
   id: string;
@@ -22,6 +23,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const refresh = useCallback(async () => {
+    if (!getToken()) {
+      await restoreSession();
+    }
     if (!getToken()) {
       setUser(null);
       return;
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    void logoutSession();
     setToken(null);
     setUser(null);
   }, []);

@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { authLogin, authMe, getToken, setToken } from "./api";
+import { logoutSession, restoreSession } from "./lib/authSession";
 
 export interface CoachUser {
   id: string;
@@ -38,6 +39,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     if (!getToken()) {
+      await restoreSession();
+    }
+    if (!getToken()) {
       setUser(null);
       return;
     }
@@ -67,6 +71,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    void logoutSession();
     setToken(null);
     setUser(null);
   }, []);

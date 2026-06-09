@@ -210,7 +210,7 @@ function checkBundledAdminAssets(dirRel, label) {
 
   const indexText = readFile(path.join(dirRel, "index.html"));
 
-  if (indexText.includes("Gym Tracker Admin")) {
+  if (indexText.includes("YourPT.app Admin")) {
 
     ok(`${label}: index.html is admin SPA`);
 
@@ -224,7 +224,7 @@ function checkBundledAdminAssets(dirRel, label) {
 
   } else {
 
-    fail(`${label}: index.html missing "Gym Tracker Admin" title`);
+    fail(`${label}: index.html missing "YourPT.app Admin" title`);
 
   }
 

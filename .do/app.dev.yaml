@@ -66,6 +66,9 @@ services:
       - key: API_PATH_PREFIX
         scope: RUN_TIME
         value: /api
+      - key: CORS_ALLOWED_ORIGINS
+        scope: RUN_TIME
+        value: https://dev.sleeps.dev,https://yourpt.app,https://www.yourpt.app
     health_check:
       http_path: /api/health
       initial_delay_seconds: 30

@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import {
@@ -16,7 +15,7 @@ clearDataRoutes.get("/preview", async (c) => {
     const preview = await clearUserDataPreview(userId);
     return c.json({ preview });
   } catch (err) {
-    return c.json({ error: "Could not load data summary.", detail: dbErrorMessage(err) }, 500);
+    return c.json({ error: "Could not load data summary." }, 500);
   }
 });
 
@@ -46,7 +45,7 @@ clearDataRoutes.post("/", async (c) => {
     if (err instanceof Error && err.message.includes("Select at least one")) {
       return c.json({ error: err.message }, 400);
     }
-    return c.json({ error: "Could not clear data.", detail: dbErrorMessage(err) }, 500);
+    return c.json({ error: "Could not clear data." }, 500);
   }
 });
 

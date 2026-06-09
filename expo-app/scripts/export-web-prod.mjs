@@ -45,8 +45,8 @@ if (!fs.existsSync(adminIndex)) {
 }
 const adminHtml = fs.readFileSync(adminIndex, "utf8");
 const rootHtml = fs.existsSync(rootIndex) ? fs.readFileSync(rootIndex, "utf8") : "";
-if (!adminHtml.includes("Gym Tracker Admin")) {
-  console.error('dist/admin/index.html is not the admin SPA (missing "Gym Tracker Admin")');
+if (!adminHtml.includes("YourPT.app Admin")) {
+  console.error('dist/admin/index.html is not the admin SPA (missing "YourPT.app Admin")');
   process.exit(1);
 }
 if (adminHtml.includes("__EXPO_ROUTER_HYDRATE__")) {
@@ -72,8 +72,8 @@ if (!fs.existsSync(coachIndex)) {
   process.exit(1);
 }
 const coachHtml = fs.readFileSync(coachIndex, "utf8");
-if (!coachHtml.includes("Gym Tracker Coach")) {
-  console.error('dist/coach/index.html is not the coach SPA (missing "Gym Tracker Coach")');
+if (!coachHtml.includes("YourPT.app Coach")) {
+  console.error('dist/coach/index.html is not the coach SPA (missing "YourPT.app Coach")');
   process.exit(1);
 }
 console.log(`Coach bundle OK — coach ${fs.statSync(coachIndex).size}B`);

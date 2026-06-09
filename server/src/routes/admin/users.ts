@@ -11,6 +11,7 @@ import {
   type UserStatus,
 } from "../../lib/user-account.js";
 import { hashPassword } from "../../lib/password.js";
+import { revokeAllRefreshTokensForUser } from "../../lib/refresh-tokens.js";
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { hardDeleteUserAccount } from "../../services/delete-user-account.js";
@@ -130,6 +131,7 @@ adminUsersRoutes.patch("/:id/password", async (c) => {
       `UPDATE users SET password_hash = $2, must_reset_password = $3, updated_at = NOW() WHERE id = $1`,
       [id, passwordHash, forceResetOnLogin]
     );
+    await revokeAllRefreshTokensForUser(id);
 
     await recordAdminAudit(adminId, "user.set_password", {
       targetType: "user",
@@ -272,8 +274,10 @@ adminUsersRoutes.post("/", async (c) => {
         "Username must be 2–64 characters (letters, numbers, underscore, hyphen)."
       );
     }
-    if (password.length < 6) {
-      jsonError(400, "Password must be at least 6 characters.");
+    try {
+      validatePassword(password);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
     }
 
     const id = slugUserId(username);

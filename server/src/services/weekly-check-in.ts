@@ -6,6 +6,7 @@ import {
   weeklyCheckInHasCoachReviewedColumn,
 } from "../lib/db-schema.js";
 import { assertCoachCanAccessClient } from "./coaching-access.js";
+import { validatePhotoDataUrl } from "../lib/photo-validation.js";
 
 const CUSTOM_KEY = /^custom_[a-z0-9]{6,16}$/;
 const PHOTO_KEYS = new Set(["photosFront", "photosSide", "photosBack"]);
@@ -30,7 +31,7 @@ function normalizePhotos(raw: unknown): Record<string, string | null> {
   const out: Record<string, string | null> = {};
   for (const key of PHOTO_KEYS) {
     const v = obj[key];
-    out[key] = typeof v === "string" && v.trim() ? v.trim() : null;
+    out[key] = validatePhotoDataUrl(v);
   }
   return out;
 }
@@ -148,7 +149,7 @@ export async function saveWeeklyCheckIn(
   for (const key of PHOTO_KEYS) {
     if (key in (body as Record<string, unknown>)) {
       const v = (body as Record<string, unknown>)[key];
-      photos[key] = typeof v === "string" && v.trim() ? v.trim() : null;
+      photos[key] = validatePhotoDataUrl(v);
     }
   }
 

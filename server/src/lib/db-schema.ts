@@ -153,6 +153,10 @@ export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
 }
 
+export async function refreshTokensTableExists(): Promise<boolean> {
+  return tableExists("refresh_tokens");
+}
+
 export async function coachClientsTableExists(): Promise<boolean> {
   return tableExists("coach_clients");
 }

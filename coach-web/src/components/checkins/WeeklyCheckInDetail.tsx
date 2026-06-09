@@ -24,18 +24,27 @@ interface WeeklyCheckInDetailProps {
   onBack: () => void;
 }
 
+function sanitizePhotoSrc(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const trimmed = value.trim();
+  if (
+    !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(trimmed) ||
+    trimmed.length > 700_000
+  ) {
+    return null;
+  }
+  return trimmed;
+}
+
 function photoUrl(
   submission: WeeklyCheckInSubmission | null,
   key: string
 ): string | null {
   if (!submission) return null;
-  const fromPhotos = submission.photos[key];
-  if (typeof fromPhotos === "string" && fromPhotos.trim()) return fromPhotos;
-  const fromValues = submission.values[key];
-  if (typeof fromValues === "string" && fromValues.startsWith("data:image")) {
-    return fromValues;
-  }
-  return null;
+  return (
+    sanitizePhotoSrc(submission.photos[key]) ??
+    sanitizePhotoSrc(submission.values[key])
+  );
 }
 
 export function WeeklyCheckInDetail({

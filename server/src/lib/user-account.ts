@@ -21,7 +21,13 @@ export function canUserLogin(status: UserStatus, deletedAt: Date | string | null
 }
 
 export function validatePassword(password: string): void {
-  if (password.length < 6) {
-    throw new Error("Password must be at least 6 characters.");
+  if (password.length < 10) {
+    throw new Error("Password must be at least 10 characters.");
+  }
+  if (password.length > 128) {
+    throw new Error("Password must be at most 128 characters.");
+  }
+  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+    throw new Error("Password must include at least one letter and one number.");
   }
 }

@@ -23,8 +23,8 @@ if (!fs.existsSync(adminIndex)) {
 const adminHtml = fs.readFileSync(adminIndex, "utf8");
 const rootHtml = fs.existsSync(rootIndex) ? fs.readFileSync(rootIndex, "utf8") : "";
 
-if (!adminHtml.includes("Gym Tracker Admin")) {
-  fail('dist/admin/index.html is not the admin SPA (missing "Gym Tracker Admin")');
+if (!adminHtml.includes("YourPT.app Admin")) {
+  fail('dist/admin/index.html is not the admin SPA (missing "YourPT.app Admin")');
 }
 if (adminHtml.includes("__EXPO_ROUTER_HYDRATE__")) {
   fail("dist/admin/index.html is the Expo member app — admin copy failed");
@@ -41,5 +41,5 @@ if (!fs.existsSync(adminAssets) || !fs.readdirSync(adminAssets).some((f) => f.en
 const adminSize = fs.statSync(adminIndex).size;
 const rootSize = rootHtml ? fs.statSync(rootIndex).size : 0;
 console.log(
-  `verify-dist-admin: OK — admin ${adminSize}B, member ${rootSize}B, title "Gym Tracker Admin"`
+  `verify-dist-admin: OK — admin ${adminSize}B, member ${rootSize}B, title "YourPT.app Admin"`
 );

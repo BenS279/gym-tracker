@@ -46,6 +46,9 @@ weeklyCheckInRoutes.post("/", async (c) => {
     return c.json({ ...result, weekStart });
   } catch (err) {
     rethrowHttpException(err);
+    if (err instanceof Error && /photo|image|Invalid photo/i.test(err.message)) {
+      return c.json({ error: err.message }, 400);
+    }
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });

@@ -35,6 +35,15 @@ export function poolOptions(connectionString: string): pg.PoolConfig {
     url += url.includes("?") ? "&uselibpqcompat=true" : "?uselibpqcompat=true";
   }
 
+  const caPem = process.env.DATABASE_CA_CERT?.trim();
+  if (caPem) {
+    return {
+      connectionString: url,
+      ssl: { rejectUnauthorized: true, ca: caPem },
+    };
+  }
+
+  // Managed Postgres (e.g. DigitalOcean) without a custom CA bundle.
   return {
     connectionString: url,
     ssl: { rejectUnauthorized: false },
