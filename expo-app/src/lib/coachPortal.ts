@@ -6,6 +6,28 @@ const PORTAL_ROOT =
 
 const SUBDOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9])?$/;
 
+const RESERVED_PORTAL_SUBDOMAINS = new Set([
+  "www",
+  "api",
+  "admin",
+  "coach",
+  "app",
+  "dev",
+  "staging",
+  "test",
+  "mail",
+  "email",
+  "login",
+  "static",
+  "cdn",
+  "assets",
+  "help",
+  "support",
+  "status",
+  "blog",
+  "docs",
+]);
+
 export interface PublicCoachPortalResponse {
   portal: {
     subdomain: string;
@@ -17,7 +39,8 @@ export interface PublicCoachPortalResponse {
 
 function normalizeSlug(raw: string): string | null {
   const slug = raw.trim().toLowerCase().replace(/_/g, "-");
-  return SUBDOMAIN_RE.test(slug) ? slug : null;
+  if (!SUBDOMAIN_RE.test(slug) || RESERVED_PORTAL_SUBDOMAINS.has(slug)) return null;
+  return slug;
 }
 
 export function coachPortalRootDomain(): string {

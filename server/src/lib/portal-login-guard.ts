@@ -5,7 +5,10 @@ import {
   readRequestHost,
 } from "./coach-portal-host.js";
 import { jsonError } from "./http.js";
-import { getCoachPortalBySubdomain } from "../services/coach-portals.js";
+import {
+  getCoachPortal,
+  getCoachPortalBySubdomain,
+} from "../services/coach-portals.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 import type { UserRole } from "./user-account.js";
 
@@ -35,10 +38,24 @@ export async function assertPortalLoginAllowed(
   const portalCoachId = await resolvePortalCoachIdFromRequest(c);
   if (!portalCoachId) return;
 
-  if (user.role === "coach" || user.role === "admin") {
+  if (user.role === "coach") {
+    if (user.id === portalCoachId) {
+      return;
+    }
+    const ownPortal = await getCoachPortal(user.id);
+    const dashboardUrl = ownPortal
+      ? `${ownPortal.portalUrl}/coach/`
+      : `https://${coachPortalRootDomain()}/coach/`;
     jsonError(
       403,
-      `Coaches sign in at https://${coachPortalRootDomain()}/coach/ — not on a client portal.`
+      `This portal is for your clients. Sign in to your coach dashboard at ${dashboardUrl}`
+    );
+  }
+
+  if (user.role === "admin") {
+    jsonError(
+      403,
+      `Admins sign in at https://${coachPortalRootDomain()}/admin/ — not on a client portal.`
     );
   }
 

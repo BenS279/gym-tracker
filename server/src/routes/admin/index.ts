@@ -10,6 +10,7 @@ import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.j
 import { verifyPassword } from "../../lib/password.js";
 import { checkLoginRateLimit } from "../../lib/rate-limit.js";
 import { issueAuthSession } from "../../lib/auth-session.js";
+import { apexAdminHostMiddleware } from "../../middleware/apex-admin-host.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
@@ -31,6 +32,8 @@ const REQUIRED_TABLES = [
 ] as const;
 
 export const adminRoutes = new Hono();
+
+adminRoutes.use("*", apexAdminHostMiddleware);
 
 adminRoutes.post("/login", async (c) => {
   try {

@@ -2,7 +2,10 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
 import App from "./App";
+import { redirectAdminFromCoachPortal } from "./lib/portalHost";
 import "./styles.css";
+
+redirectAdminFromCoachPortal();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

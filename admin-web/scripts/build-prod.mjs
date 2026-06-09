@@ -20,5 +20,13 @@ execSync(`node "${viteBin}" build`, {
   env: {
     ...process.env,
     VITE_ADMIN_API_BASE: "/api/admin",
+    VITE_PORTAL_ROOT_DOMAIN:
+      process.env.VITE_PORTAL_ROOT_DOMAIN ??
+      process.env.EXPO_PUBLIC_PORTAL_ROOT_DOMAIN ??
+      "yourpt.app",
+    VITE_PORTAL_APEX_URL:
+      process.env.VITE_PORTAL_APEX_URL ??
+      process.env.EXPO_PUBLIC_PORTAL_APEX_URL ??
+      "https://yourpt.app",
   },
 });
