@@ -195,6 +195,10 @@ export async function coachSubscriptionsHasRenewsAtColumn(): Promise<boolean> {
   return columnExists("coach_subscriptions", "subscription_renews_at");
 }
 
+export async function coachSubscriptionsHasCancelAtPeriodEndColumn(): Promise<boolean> {
+  return columnExists("coach_subscriptions", "cancel_at_period_end");
+}
+
 export async function passwordResetTokensTableExists(): Promise<boolean> {
   return tableExists("password_reset_tokens");
 }

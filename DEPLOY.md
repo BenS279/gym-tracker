@@ -36,6 +36,8 @@ Reference spec: `.do/app.yaml` (branch **`main`** → production app **`gym-app`
 
 > **Stripe (when you turn on coach billing):** Set `COACH_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` on the API. Register webhook endpoint `https://yourpt.app/api/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`. Until then, coaches stay on **complimentary** (free) access.
 
+> **Coach billing emails:** Trial reminders, payment-failure notices, and admin-triggered billing reminders are sent via **Resend** (`EMAIL_PROVIDER=resend`, verified `EMAIL_FROM` domain). Stripe still sends its own branded receipts and payment-method emails to customers; our app emails link coaches to **Settings → Billing** in the coach portal. Apply migration `034_billing_email_tracking.sql` (`npm run db:migrate`) so duplicate automated reminders are not sent.
+
 > **Phase 6 (migration `030`):** Run `cd server && npm run db:migrate` for profile photos, in-app messaging, and notification feed tables.
 
 Run from **repo root** before each release (or rely on DO build commands in `app.yaml`):

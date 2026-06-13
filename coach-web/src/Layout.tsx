@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
 import { isImpersonationSession } from "./lib/adminHandoff";
 import { coachBillingBlockedMessage, isCoachBillingLocked } from "./lib/billingAccess";
+import { TrialBanner } from "./components/billing/TrialBanner";
 import { fetchDashboard } from "./api";
 import { AddClientModal } from "./components/AddClientModal";
 import { Avatar } from "./components/Avatar";
@@ -211,6 +212,17 @@ export function Layout() {
         ) : null}
 
         <main className="coach-content">
+          {!billingLocked &&
+          user?.role === "coach" &&
+          user.subscription?.showTrialBanner &&
+          user.subscription.trialCountdownText ? (
+            <div style={{ marginBottom: "0.75rem" }}>
+              <TrialBanner
+                trialCountdownText={user.subscription.trialCountdownText}
+                trialDaysRemaining={user.subscription.trialDaysRemaining ?? null}
+              />
+            </div>
+          ) : null}
           <Outlet />
         </main>
       </div>

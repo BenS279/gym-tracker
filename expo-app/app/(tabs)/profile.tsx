@@ -156,7 +156,7 @@ export default function ProfileScreen() {
       {user?.coaching?.accessBlocked ? (
         <MutedText error style={styles.cardIntro}>
           {user.coaching.accessBlockedReason ??
-            "Your coach's account is inactive. App access is paused."}
+            `${user.coaching.coachDisplayName?.trim() || "Your coach"}'s coaching account is inactive. Please contact ${user.coaching.coachDisplayName?.trim() || "your coach"} — their portal subscription needs to be renewed before you can use the app again.`}
         </MutedText>
       ) : null}
 

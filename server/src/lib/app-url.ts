@@ -21,3 +21,11 @@ export function coachRecoverPasswordUrl(token: string): string {
   }
   return `${base}/coach/recover-password?token=${encodeURIComponent(token)}`;
 }
+
+export function coachBillingSettingsUrl(): string {
+  const base = getAppPublicUrl();
+  if (base.includes("localhost")) {
+    return `${base.replace(/:\d+$/, ":5175")}/coach/settings`;
+  }
+  return `${base}/coach/settings`;
+}

@@ -27,6 +27,8 @@ coachBillingRoutes.get("/", async (c) => {
     return c.json({
       billingLive: status.billingLive,
       stripeConfigured: status.stripeConfigured,
+      plan: status.plan,
+      payments: status.payments,
       subscription: status.public,
     });
   } catch (err) {

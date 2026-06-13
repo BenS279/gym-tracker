@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiFetch } from "../api";
 import { canOpenCoachDashboard, openCoachDashboard } from "../lib/coachImpersonate";
@@ -18,11 +18,45 @@ interface CoachSubscription {
   status: CoachSubscriptionStatus;
   trialEndsAt: string | null;
   subscriptionRenewsAt?: string | null;
+  cancelAtPeriodEnd?: boolean;
   billingEnabled: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
   stripeCustomerId?: string | null;
   stripeSubscriptionId?: string | null;
+}
+
+function formatAdminSubscriptionStatus(sub: CoachSubscription): ReactNode {
+  const blocked =
+    sub.status === "suspended" || sub.status === "cancelled" || sub.status === "past_due";
+  const periodDate = sub.subscriptionRenewsAt
+    ? new Date(sub.subscriptionRenewsAt).toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      })
+    : null;
+
+  let detail = "";
+  if (sub.status === "trialing" && sub.trialEndsAt) {
+    detail = ` — trial ends ${new Date(sub.trialEndsAt).toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    })}`;
+  } else if (sub.status === "active" && sub.cancelAtPeriodEnd && periodDate) {
+    detail = ` — expires on ${periodDate} due to cancellation`;
+  } else if (sub.status === "active" && periodDate) {
+    detail = ` — renews on ${periodDate}`;
+  }
+
+  return (
+    <>
+      Current status:{" "}
+      <span className={`badge ${blocked ? "badge-blocked" : "badge-active"}`}>{sub.status}</span>
+      {detail}
+    </>
+  );
 }
 
 interface UserDetail {
@@ -65,6 +99,8 @@ export function UserDetailPage() {
   const [subTrialEndsAt, setSubTrialEndsAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [openingCoach, setOpeningCoach] = useState(false);
+  const [billingReminderMessage, setBillingReminderMessage] = useState("");
+  const [billingReminderError, setBillingReminderError] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -199,6 +235,27 @@ export function UserDetailPage() {
     }
   }
 
+  async function sendBillingReminder() {
+    if (!id) return;
+    setBusy(true);
+    setBillingReminderMessage("");
+    setBillingReminderError(false);
+    try {
+      const res = await apiFetch<{ ok: boolean; message?: string }>(
+        `/users/${id}/billing-reminder`,
+        { method: "POST" }
+      );
+      setBillingReminderMessage(res.message ?? "Billing reminder sent.");
+    } catch (e) {
+      setBillingReminderError(true);
+      setBillingReminderMessage(
+        e instanceof Error ? e.message : "Could not send billing reminder."
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function restore() {
     if (!id) return;
     setBusy(true);
@@ -266,6 +323,12 @@ export function UserDetailPage() {
       subTrialEndsAt !== subscriptionTrialIso ||
       ((subStatus === "suspended" || subStatus === "past_due") &&
         subReason !== (data.subscription!.suspendedReason ?? "")));
+  const showBillingReminder =
+    Boolean(data.subscription) &&
+    (data.subscription!.status === "past_due" ||
+      data.subscription!.status === "suspended" ||
+      data.subscription!.status === "cancelled" ||
+      (data.subscription!.status === "trialing" && data.subscription!.billingEnabled));
 
   return (
     <>
@@ -406,40 +469,11 @@ export function UserDetailPage() {
             access.
           </p>
           <p>
-            Current status:{" "}
-            <span
-              className={`badge ${
-                data.subscription.status === "suspended" ||
-                data.subscription.status === "cancelled" ||
-                data.subscription.status === "past_due"
-                  ? "badge-blocked"
-                  : "badge-active"
-              }`}
-            >
-              {data.subscription.status}
-            </span>
+            {formatAdminSubscriptionStatus(data.subscription)}
             {data.subscription.billingEnabled
               ? " · trial enforcement on"
               : " · trial enforcement off"}
           </p>
-          {data.subscription.status === "trialing" && data.subscription.trialEndsAt ? (
-            <p className="muted">
-              Trial ends {new Date(data.subscription.trialEndsAt).toLocaleString()}
-            </p>
-          ) : null}
-          {data.subscription.subscriptionRenewsAt &&
-          (data.subscription.status === "active" ||
-            data.subscription.status === "past_due" ||
-            data.subscription.status === "cancelled") ? (
-            <p className="muted">
-              Subscription renews on{" "}
-              {new Date(data.subscription.subscriptionRenewsAt).toLocaleDateString(undefined, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              })}
-            </p>
-          ) : null}
           {data.subscription.suspendedAt ? (
             <p className="muted">
               Suspended {new Date(data.subscription.suspendedAt).toLocaleString()}
@@ -518,7 +552,23 @@ export function UserDetailPage() {
                 Clear Stripe linkage
               </button>
             ) : null}
+            {showBillingReminder ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy || !u.email}
+                onClick={sendBillingReminder}
+                title={u.email ? undefined : "Coach has no email on file"}
+              >
+                Send billing reminder
+              </button>
+            ) : null}
           </div>
+          {billingReminderMessage ? (
+            <p className={billingReminderError ? "error" : "muted"} style={{ marginTop: "0.5rem" }}>
+              {billingReminderMessage}
+            </p>
+          ) : null}
         </div>
       ) : null}
 

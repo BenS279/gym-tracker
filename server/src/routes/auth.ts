@@ -44,6 +44,7 @@ import {
   subscriptionAllowsPortalAccess,
 } from "../services/coach-subscription.js";
 import { isBillingOperational } from "../lib/stripe-config.js";
+import { scheduleAutomatedBillingEmails } from "../services/billing-emails.js";
 import { sanitizeAvatarSrc } from "../lib/photo-validation.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
@@ -100,19 +101,41 @@ async function publicAuthUserWithCoaching(user: {
   };
 
   if (user.role === "coach") {
+    const billingLive = isBillingOperational();
+    const subPayload = subscription ? publicSubscriptionPayload(subscription) : null;
+    const accessAllowed = subscription
+      ? subscriptionAllowsPortalAccess(subscription.status)
+      : true;
+    const trialDays = subPayload?.trialDaysRemaining ?? null;
+
+    if (subscription) {
+      scheduleAutomatedBillingEmails({
+        coachId: user.id,
+        email: user.email ?? null,
+        displayName: user.display_name,
+        subscription,
+      });
+    }
+
     return {
       ...base,
       coachCode: user.coach_code,
       coaching: coachingPayload,
-      subscription: subscription
+      subscription: subPayload
         ? {
-            ...publicSubscriptionPayload(subscription),
-            billingLive: isBillingOperational(),
-            accessAllowed: subscriptionAllowsPortalAccess(subscription.status),
-            blockedReason: subscriptionAllowsPortalAccess(subscription.status)
+            ...subPayload,
+            billingLive,
+            accessAllowed,
+            blockedReason: accessAllowed
               ? null
-              : subscription.suspendedReason?.trim() ||
+              : subscription!.suspendedReason?.trim() ||
                 "Subscription has expired. Renew now.",
+            showTrialBanner:
+              billingLive &&
+              subscription!.status === "trialing" &&
+              accessAllowed &&
+              trialDays !== null &&
+              trialDays <= 14,
           }
         : null,
     };

@@ -295,15 +295,33 @@ export function fetchClient(clientId: string): Promise<{ client: CoachClient }> 
 export function fetchCoachBilling(): Promise<{
   billingLive: boolean;
   stripeConfigured: boolean;
+  plan: {
+    name: string;
+    amountFormatted: string;
+    interval: string;
+    intervalLabel: string;
+    checkoutSummary: string;
+  } | null;
+  payments: {
+    lastPaymentAmount: string | null;
+    lastPaymentDate: string | null;
+    nextChargeDate: string | null;
+  } | null;
   subscription: {
     status: string;
+    statusLabel?: string;
+    statusLine?: string;
     trialEndsAt: string | null;
+    trialDaysRemaining?: number | null;
+    trialCountdownText?: string | null;
     subscriptionRenewsAt: string | null;
+    cancelAtPeriodEnd?: boolean;
     billingEnabled: boolean;
     hasStripeCustomer: boolean;
     hasStripeSubscription: boolean;
     accessAllowed: boolean;
     blockedReason: string | null;
+    showTrialBanner?: boolean;
   };
 }> {
   return apiFetch("/billing");

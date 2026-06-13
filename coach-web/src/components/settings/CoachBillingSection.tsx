@@ -6,29 +6,45 @@ import {
   fetchCoachBilling,
 } from "../../api";
 import { useAuth } from "../../auth";
+import {
+  BillingHelpCopy,
+  CancelAtPeriodEndHint,
+  PaymentSummaryPanel,
+  PreCheckoutSummary,
+} from "../billing/BillingHelpCopy";
+import { formatSubscriptionStatusLine } from "../../lib/formatSubscriptionStatus";
+
+interface BillingPlan {
+  name: string;
+  amountFormatted: string;
+  intervalLabel: string;
+  checkoutSummary: string;
+}
 
 interface BillingState {
   billingLive: boolean;
   stripeConfigured: boolean;
+  plan: BillingPlan | null;
+  payments: {
+    lastPaymentAmount: string | null;
+    lastPaymentDate: string | null;
+    nextChargeDate: string | null;
+  } | null;
   subscription: {
     status: string;
+    statusLabel?: string;
+    statusLine?: string;
     trialEndsAt: string | null;
+    trialDaysRemaining?: number | null;
+    trialCountdownText?: string | null;
     subscriptionRenewsAt: string | null;
+    cancelAtPeriodEnd?: boolean;
     billingEnabled: boolean;
     hasStripeCustomer: boolean;
     hasStripeSubscription: boolean;
     accessAllowed: boolean;
     blockedReason: string | null;
   };
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
 }
 
 export function CoachBillingSection() {
@@ -111,6 +127,18 @@ export function CoachBillingSection() {
   const sub = data.subscription;
   const blocked = !sub.accessAllowed;
   const renewLabel = blocked ? "Renew now" : sub.hasStripeSubscription ? "Update subscription" : "Subscribe";
+  const statusLine =
+    sub.statusLine?.trim() ||
+    formatSubscriptionStatusLine({
+      status: sub.status,
+      trialEndsAt: sub.trialEndsAt,
+      subscriptionRenewsAt: sub.subscriptionRenewsAt,
+      cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+    });
+  const showPreCheckout =
+    data.billingLive &&
+    data.plan?.checkoutSummary &&
+    (blocked || sub.status === "trialing" || sub.status === "past_due");
 
   return (
     <div className="settings-grid">
@@ -122,18 +150,30 @@ export function CoachBillingSection() {
         </div>
       ) : null}
 
-      <p style={{ gridColumn: "1 / -1", margin: 0 }}>
-        Status: <strong>{sub.status}</strong>
-        {sub.status === "trialing" && sub.trialEndsAt ? (
-          <> · Trial ends {formatDate(sub.trialEndsAt)}</>
-        ) : null}
-        {(sub.status === "active" ||
-          sub.status === "past_due" ||
-          sub.status === "cancelled") &&
-        sub.subscriptionRenewsAt ? (
-          <> · Subscription renews on {formatDate(sub.subscriptionRenewsAt)}</>
-        ) : null}
-      </p>
+      {data.plan ? (
+        <div style={{ gridColumn: "1 / -1" }}>
+          <p style={{ margin: "0 0 0.25rem", fontWeight: 600 }}>{data.plan.name}</p>
+          <p className="muted" style={{ margin: 0, fontSize: "0.875rem" }}>
+            {data.plan.amountFormatted}/{data.plan.intervalLabel}
+          </p>
+        </div>
+      ) : null}
+
+      <p style={{ gridColumn: "1 / -1", margin: 0 }}>{statusLine}</p>
+
+      {sub.status === "trialing" && sub.trialCountdownText ? (
+        <p className="muted" style={{ gridColumn: "1 / -1", margin: 0, fontSize: "0.875rem" }}>
+          {sub.trialCountdownText}
+        </p>
+      ) : null}
+
+      <PaymentSummaryPanel payments={data.payments} />
+
+      {sub.status === "active" && sub.cancelAtPeriodEnd ? <CancelAtPeriodEndHint /> : null}
+
+      {showPreCheckout && data.plan ? (
+        <PreCheckoutSummary summary={data.plan.checkoutSummary} />
+      ) : null}
 
       {!data.billingLive ? (
         <p className="muted" style={{ gridColumn: "1 / -1", margin: 0, fontSize: "0.8125rem" }}>
@@ -146,6 +186,8 @@ export function CoachBillingSection() {
           until you renew.
         </p>
       )}
+
+      {data.billingLive ? <BillingHelpCopy /> : null}
 
       {message ? (
         <p className="login-success" style={{ gridColumn: "1 / -1", margin: 0 }}>

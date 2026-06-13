@@ -26,6 +26,8 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `030_phase6_avatar_messages_notifications.sql` | Profile photos, coach–client messages, notification feed |
 | `031_app_settings.sql` | Admin-managed billing toggles (`app_settings`) |
 | `032_coach_subscription_renews_at.sql` | Stripe billing period end (`subscription_renews_at`) |
+| `033_coach_subscription_cancel_at_period_end.sql` | Pending cancellation at period end flag |
+| `034_billing_email_tracking.sql` | Tracks sent billing reminder emails (trial, payment failed, past due) |
 
 ## Production upgrades (existing databases)
 

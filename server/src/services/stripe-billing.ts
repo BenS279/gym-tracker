@@ -16,6 +16,13 @@ import {
   setCoachStripeIds,
   type CoachSubscriptionRow,
 } from "./coach-subscription.js";
+import {
+  fetchBillingPlanSummary,
+  fetchCoachPaymentSummary,
+  type BillingPaymentSummary,
+  type BillingPlanSummary,
+} from "./billing-stripe-details.js";
+import { scheduleAutomatedBillingEmails } from "./billing-emails.js";
 
 let stripeClient: Stripe | null = null;
 
@@ -61,6 +68,17 @@ function stripeSubscriptionPeriodEnd(subscription: Stripe.Subscription): number 
   return null;
 }
 
+function stripeSubscriptionCancelAtPeriodEnd(subscription: Stripe.Subscription): boolean {
+  return Boolean(subscription.cancel_at_period_end);
+}
+
+function stripeSubscriptionSyncPayload(subscription: Stripe.Subscription) {
+  return {
+    currentPeriodEnd: stripeSubscriptionPeriodEnd(subscription),
+    cancelAtPeriodEnd: stripeSubscriptionCancelAtPeriodEnd(subscription),
+  };
+}
+
 async function syncCoachSubscriptionFromStripe(
   sub: CoachSubscriptionRow
 ): Promise<CoachSubscriptionRow> {
@@ -70,9 +88,10 @@ async function syncCoachSubscriptionFromStripe(
 
   const needsSync =
     (sub.status === "active" && sub.trialEndsAt) ||
+    sub.status === "active" ||
     (sub.stripeSubscriptionId &&
       !sub.subscriptionRenewsAt &&
-      (sub.status === "active" || sub.status === "past_due" || sub.status === "cancelled"));
+      (sub.status === "past_due" || sub.status === "cancelled"));
   if (!needsSync) {
     return sub;
   }
@@ -88,7 +107,7 @@ async function syncCoachSubscriptionFromStripe(
     stripeStatus: subscription.status,
     stripeSubscriptionId: subscription.id,
     stripeCustomerId: customerId,
-    currentPeriodEnd: stripeSubscriptionPeriodEnd(subscription),
+    ...stripeSubscriptionSyncPayload(subscription),
   });
 }
 
@@ -115,9 +134,12 @@ export async function getCoachBillingStatus(coachId: string): Promise<{
   subscription: CoachSubscriptionRow;
   billingLive: boolean;
   stripeConfigured: boolean;
+  plan: BillingPlanSummary | null;
+  payments: BillingPaymentSummary | null;
   public: ReturnType<typeof publicSubscriptionPayload> & {
     accessAllowed: boolean;
     blockedReason: string | null;
+    showTrialBanner: boolean;
   };
 }> {
   let subscription = await refreshCoachSubscriptionState(coachId);
@@ -130,17 +152,51 @@ export async function getCoachBillingStatus(coachId: string): Promise<{
     subscription.status === "active" ||
     subscription.status === "complimentary";
 
+  const [plan, payments, contactRow] = await Promise.all([
+    billingLive ? fetchBillingPlanSummary() : Promise.resolve(null),
+    stripeConfigured
+      ? fetchCoachPaymentSummary({
+          stripeCustomerId: subscription.stripeCustomerId,
+          stripeSubscriptionId: subscription.stripeSubscriptionId,
+          subscriptionRenewsAt: subscription.subscriptionRenewsAt,
+        })
+      : Promise.resolve(null),
+    query<{ email: string | null; display_name: string }>(
+      `SELECT email, display_name FROM users WHERE id = $1 LIMIT 1`,
+      [coachId]
+    ).then((r) => r.rows[0] ?? null),
+  ]);
+
+  scheduleAutomatedBillingEmails({
+    coachId,
+    email: contactRow?.email ?? null,
+    displayName: contactRow?.display_name?.trim() || "Coach",
+    subscription,
+  });
+
+  const publicPayload = publicSubscriptionPayload(subscription);
+  const trialDays = publicPayload.trialDaysRemaining;
+  const showTrialBanner =
+    billingLive &&
+    subscription.status === "trialing" &&
+    accessAllowed &&
+    trialDays !== null &&
+    trialDays <= 14;
+
   return {
     subscription,
     billingLive,
     stripeConfigured,
+    plan,
+    payments,
     public: {
-      ...publicSubscriptionPayload(subscription),
+      ...publicPayload,
       accessAllowed,
       blockedReason: accessAllowed
         ? null
         : subscription.suspendedReason?.trim() ||
           "Subscription has expired. Renew now.",
+      showTrialBanner,
     },
   };
 }
@@ -260,7 +316,7 @@ export async function handleStripeWebhook(
           stripeStatus: subscription.status,
           stripeSubscriptionId: subscription.id,
           stripeCustomerId: customerId,
-          currentPeriodEnd: stripeSubscriptionPeriodEnd(subscription),
+          ...stripeSubscriptionSyncPayload(subscription),
         });
       }
       break;
@@ -280,7 +336,7 @@ export async function handleStripeWebhook(
         stripeStatus: subscription.status,
         stripeSubscriptionId: subscription.id,
         stripeCustomerId: customerId,
-        currentPeriodEnd: stripeSubscriptionPeriodEnd(subscription),
+        ...stripeSubscriptionSyncPayload(subscription),
       });
       break;
     }
@@ -300,7 +356,7 @@ export async function handleStripeWebhook(
       await applyStripeSubscriptionUpdate(coachId, {
         stripeStatus: subscription.status,
         stripeSubscriptionId: subscription.id,
-        currentPeriodEnd: stripeSubscriptionPeriodEnd(subscription),
+        ...stripeSubscriptionSyncPayload(subscription),
       });
       break;
     }

@@ -57,7 +57,7 @@ export default function CoachingScreen() {
           <SectionTitle>Access paused</SectionTitle>
           <MutedText error>
             {user?.coaching?.accessBlockedReason ??
-              "Your coach's account is inactive. The app is unavailable until it is restored."}
+              `${user?.coaching?.coachDisplayName?.trim() || "Your coach"}'s coaching account is inactive. Please contact ${user?.coaching?.coachDisplayName?.trim() || "your coach"} — their portal subscription needs to be renewed before you can use the app again.`}
           </MutedText>
         </Card>
       ) : null}

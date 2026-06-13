@@ -1,10 +1,16 @@
 export interface CoachSubscriptionAccess {
   status: string;
+  statusLabel?: string;
+  statusLine?: string;
   accessAllowed: boolean;
   blockedReason: string | null;
   billingLive: boolean;
   trialEndsAt?: string | null;
+  trialDaysRemaining?: number | null;
+  trialCountdownText?: string | null;
   subscriptionRenewsAt?: string | null;
+  cancelAtPeriodEnd?: boolean;
+  showTrialBanner?: boolean;
 }
 
 export interface CoachUserSubscriptionState {

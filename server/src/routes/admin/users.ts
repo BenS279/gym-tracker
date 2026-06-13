@@ -26,6 +26,7 @@ import {
   updateCoachSubscription,
   type CoachSubscriptionStatus,
 } from "../../services/coach-subscription.js";
+import { sendCoachBillingReminderEmail } from "../../services/billing-emails.js";
 import { generateUniqueCoachCode } from "../../lib/coach-code.js";
 import {
   usersHasCoachCode,
@@ -419,6 +420,46 @@ adminUsersRoutes.patch("/:id/subscription", async (c) => {
     });
 
     return c.json({ subscription });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+adminUsersRoutes.post("/:id/billing-reminder", async (c) => {
+  const adminId = getAdminId(c);
+  try {
+    const id = c.req.param("id");
+    const row = await getUserRow(id);
+    if (!row) {
+      return c.json({ error: "User not found." }, 404);
+    }
+    if (row.role !== "coach") {
+      return c.json({ error: "Billing reminders apply to coach accounts only." }, 400);
+    }
+    const email = row.email?.trim();
+    if (!email) {
+      return c.json({ error: "Coach has no email address on file." }, 400);
+    }
+
+    const body = await parseJsonBody(c);
+    const customIntro =
+      body.message != null ? String(body.message).trim() : undefined;
+
+    await sendCoachBillingReminderEmail({
+      coachId: id,
+      email,
+      displayName: row.display_name,
+      customIntro,
+    });
+
+    await recordAdminAudit(adminId, "coach.billing_reminder", {
+      targetType: "user",
+      targetId: id,
+      metadata: { email },
+    });
+
+    return c.json({ ok: true, message: "Billing reminder sent." });
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
