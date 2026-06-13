@@ -18,6 +18,9 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `020_check_in_form_template_defaults.sql` | Backfill empty daily/weekly shared form templates |
 | `023_coach_client_app_config.sql` | Per-coach member app branding and layout |
 | `024_coach_portals.sql` | Per-coach client portal subdomain (e.g. `slug.yourpt.app`) |
+| `025_users_email.sql` | Optional `email` on users (signup, forgot password) |
+| `026_password_reset_tokens.sql` | Token table for email password reset |
+| `027_coach_code.sql` | Per-coach invite code for client self-signup |
 
 ## Production upgrades (existing databases)
 

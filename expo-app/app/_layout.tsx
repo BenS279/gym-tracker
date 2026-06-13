@@ -30,6 +30,9 @@ function ThemedApp() {
         }}
       >
         <Stack.Screen name="login" />
+        <Stack.Screen name="signup" />
+        <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="recover-password" />
         <Stack.Screen name="reset-password" />
         <Stack.Screen name="legal" />
         <Stack.Screen name="(tabs)" />
@@ -62,15 +65,20 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     if (loading) return;
     const preview = isCoachPreviewActive();
     const onLogin = segments[0] === "login";
+    const onSignup = segments[0] === "signup";
+    const onForgotPassword = segments[0] === "forgot-password";
+    const onRecoverPassword = segments[0] === "recover-password";
     const onResetPassword = segments[0] === "reset-password";
     const onLegal = segments[0] === "legal";
     const onAdminDev = segments[0] === "admin-dev";
-    if (!user && !onLogin && !onAdminDev && !preview && !onLegal) {
+    const onPublicAuth =
+      onLogin || onSignup || onForgotPassword || onRecoverPassword || onLegal;
+    if (!user && !onPublicAuth && !onAdminDev && !preview) {
       router.replace("/login");
     } else if (user?.mustResetPassword && !onResetPassword) {
       router.replace("/reset-password");
-    } else if (user && onLogin) {
-      router.replace(user.mustResetPassword ? "/reset-password" : "/(tabs)");
+    } else if (user && !user.mustResetPassword && (onLogin || onSignup)) {
+      router.replace("/(tabs)");
     } else if (user && !user.mustResetPassword && onResetPassword) {
       router.replace("/(tabs)");
     }

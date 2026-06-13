@@ -30,7 +30,7 @@ Reference spec: `.do/app.yaml`
 
 ## Pre-deploy build commands
 
-
+> **Email (required before public launch):** Phase 2 adds password reset and signup emails. On the **live API**, set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` on a **verified domain** in Resend. Also set `APP_PUBLIC_URL` (e.g. `https://gym.sleeps.dev`) so reset links point to your site. Local dev uses `EMAIL_PROVIDER=console` (logs only). Test with `cd server && npm run email:test -- you@example.com` after configuring Resend.
 
 Run from **repo root** before each release (or rely on DO build commands in `app.yaml`):
 
@@ -109,6 +109,12 @@ API_PATH_PREFIX=/api
 DATABASE_URL=...
 
 JWT_SECRET=...
+
+# Transactional email — required in production for signup/forgot-password
+# EMAIL_PROVIDER=resend
+# RESEND_API_KEY=re_xxxxxxxx
+# EMAIL_FROM=YourPT.app <noreply@yourpt.app>
+# APP_PUBLIC_URL=https://gym.sleeps.dev
 
 NODE_ENV=production
 

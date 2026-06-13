@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
@@ -73,6 +73,13 @@ export function LoginPage() {
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
+
+        <p className="login-switch">
+          <Link to="/forgot-password">Forgot password?</Link>
+        </p>
+        <p className="login-switch">
+          New coach? <Link to="/signup">Create account</Link>
+        </p>
         <LegalFooterLinks />
       </div>
     </div>

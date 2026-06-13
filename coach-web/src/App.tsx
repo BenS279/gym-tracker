@@ -18,6 +18,9 @@ import { FormsPage } from "./pages/FormsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { TermsPage } from "./pages/TermsPage";
+import { SignupPage } from "./pages/SignupPage";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
+import { RecoverPasswordPage } from "./pages/RecoverPasswordPage";
 import { CookieConsentBanner } from "./components/legal/CookieConsentBanner";
 
 function ProtectedRoutes() {
@@ -59,6 +62,9 @@ export default function App() {
       <CookieConsentBanner />
       <Routes>
         <Route path="login" element={<LoginPage />} />
+        <Route path="signup" element={<SignupPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="recover-password" element={<RecoverPasswordPage />} />
         <Route path="legal/privacy" element={<PrivacyPage />} />
         <Route path="legal/terms" element={<TermsPage />} />
         <Route path="/*" element={<ProtectedRoutes />} />

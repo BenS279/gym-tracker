@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { Link } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useAuth } from "../src/theme/AuthContext";
 import { useClientApp } from "../src/theme/ClientAppContext";
@@ -122,6 +123,18 @@ export default function LoginScreen() {
           </Pressable>
         </View>
 
+        <MutedText style={styles.switch}>
+          <Link href="/forgot-password" style={{ color: colors.accent, fontWeight: "600" }}>
+            Forgot password?
+          </Link>
+        </MutedText>
+        <MutedText style={styles.switch}>
+          No account?{" "}
+          <Link href="/signup" style={{ color: colors.accent, fontWeight: "700" }}>
+            Sign up
+          </Link>
+        </MutedText>
+
         <LegalFooterLinks />
       </View>
     </KeyboardAvoidingView>
@@ -199,5 +212,9 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 16,
     fontWeight: "700",
+  },
+  switch: {
+    textAlign: "center",
+    fontSize: 14,
   },
 });

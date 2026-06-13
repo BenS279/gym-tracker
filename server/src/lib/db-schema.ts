@@ -163,6 +163,14 @@ export async function usersHasEmail(): Promise<boolean> {
   return columnExists("users", "email");
 }
 
+export async function usersHasCoachCode(): Promise<boolean> {
+  return columnExists("users", "coach_code");
+}
+
+export async function passwordResetTokensTableExists(): Promise<boolean> {
+  return tableExists("password_reset_tokens");
+}
+
 export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
 }

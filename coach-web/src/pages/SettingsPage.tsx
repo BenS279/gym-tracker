@@ -22,9 +22,13 @@ export function SettingsPage() {
             </div>
             <div className="field">
               <label htmlFor="coach-code">Your coach code</label>
-              <input id="coach-code" defaultValue="CARTER-JC42" readOnly />
+              <input
+                id="coach-code"
+                defaultValue={user?.coachCode ?? ""}
+                readOnly
+              />
               <p className="muted" style={{ fontSize: "0.75rem", marginTop: "0.35rem" }}>
-                Clients can enter this when self-signup is enabled (future).
+                Share this code so clients can link to you when they sign up.
               </p>
             </div>
             <button type="button" className="btn btn-secondary" style={{ justifySelf: "start" }}>

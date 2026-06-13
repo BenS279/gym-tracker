@@ -1136,6 +1136,39 @@ textarea {
   color: var(--login-danger);
 }
 
+.login-success {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: #059669;
+}
+
+.login-switch {
+  margin: 0.5rem 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--login-muted);
+}
+
+.login-switch a {
+  color: var(--login-accent);
+  font-weight: 600;
+}
+
+.login-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+  font-size: 0.8125rem;
+  color: var(--login-muted);
+  line-height: 1.4;
+}
+
+.login-terms a {
+  color: var(--login-accent);
+  font-weight: 600;
+}
+
 .login-submit {
   margin-top: 0.5rem;
   width: 100%;

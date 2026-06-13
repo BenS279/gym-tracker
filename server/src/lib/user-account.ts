@@ -32,6 +32,15 @@ export function validateEmail(email: string): void {
   }
 }
 
+export function validateUsername(username: string): void {
+  const normalized = normalizeUsername(username);
+  if (!normalized || !/^[a-z0-9_-]{2,64}$/.test(normalized)) {
+    throw new Error(
+      "Username must be 2–64 characters (letters, numbers, underscore, hyphen)."
+    );
+  }
+}
+
 export function canUserLogin(status: UserStatus, deletedAt: Date | string | null): boolean {
   if (deletedAt) return false;
   return status === "active";

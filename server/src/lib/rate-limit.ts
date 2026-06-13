@@ -24,6 +24,37 @@ function hit(key: string, max: number, now = Date.now()): boolean {
   return existing.count <= max;
 }
 
+export function checkSignupRateLimit(
+  ip: string | null
+): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  if (ip) {
+    const ipKey = `signup:ip:${ip}`;
+    if (!hit(ipKey, 5, now)) {
+      return { allowed: false, retryAfterSec: 900 };
+    }
+  }
+  return { allowed: true };
+}
+
+export function checkForgotPasswordRateLimit(
+  ip: string | null,
+  email: string
+): { allowed: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const emailKey = `forgot:email:${email.toLowerCase()}`;
+  if (!hit(emailKey, 3, now)) {
+    return { allowed: false, retryAfterSec: 900 };
+  }
+  if (ip) {
+    const ipKey = `forgot:ip:${ip}`;
+    if (!hit(ipKey, 10, now)) {
+      return { allowed: false, retryAfterSec: 900 };
+    }
+  }
+  return { allowed: true };
+}
+
 export function checkLoginRateLimit(
   ip: string | null,
   username: string

@@ -17,7 +17,7 @@ import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
 import { recordLoginEvent } from "../services/login-events.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 import { touchUserActive } from "../services/user-activity.js";
-import { checkLoginRateLimit } from "../lib/rate-limit.js";
+import { checkForgotPasswordRateLimit, checkLoginRateLimit, checkSignupRateLimit } from "../lib/rate-limit.js";
 import {
   clearAuthSession,
   issueAuthSession,
@@ -25,6 +25,13 @@ import {
 } from "../lib/auth-session.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
 import { assertPortalLoginAllowed } from "../lib/portal-login-guard.js";
+import { registerUser, type RegisterRole } from "../services/register-user.js";
+import {
+  requestPasswordReset,
+  resetPasswordWithToken,
+} from "../services/password-reset.js";
+import { usersHasCoachCode } from "../lib/db-schema.js";
+import { generateUniqueCoachCode } from "../lib/coach-code.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   return (
@@ -56,16 +63,60 @@ async function publicAuthUserWithCoaching(user: {
   display_name: string;
   role: UserRole;
   must_reset_password: boolean;
+  coach_code?: string | null;
 }) {
   const coaching = await fetchMemberCoachingStatus(user.id);
+  const base = publicAuthUser(user);
+  if (user.role === "coach" && user.coach_code) {
+    return {
+      ...base,
+      coachCode: user.coach_code,
+      coaching: {
+        isCoached: coaching.isCoached,
+        coachManagesPlans: coaching.coachManagesPlans,
+        coachDisplayName: coaching.coachDisplayName,
+      },
+    };
+  }
   return {
-    ...publicAuthUser(user),
+    ...base,
     coaching: {
       isCoached: coaching.isCoached,
       coachManagesPlans: coaching.coachManagesPlans,
       coachDisplayName: coaching.coachDisplayName,
     },
   };
+}
+
+async function loadAuthUserRow(userId: string) {
+  const resetCol = (await usersHasMustResetPassword())
+    ? "must_reset_password"
+    : "FALSE AS must_reset_password";
+  const coachCodeCol = (await usersHasCoachCode())
+    ? "coach_code"
+    : "NULL::varchar AS coach_code";
+  const res = await query<{
+    id: string;
+    username: string;
+    display_name: string;
+    role: UserRole;
+    must_reset_password: boolean;
+    coach_code: string | null;
+  }>(
+    `SELECT id, username, display_name, role, ${resetCol}, ${coachCodeCol}
+     FROM users WHERE id = $1 LIMIT 1`,
+    [userId]
+  );
+  const row = res.rows[0] ?? null;
+  if (row?.role === "coach" && !row.coach_code && (await usersHasCoachCode())) {
+    const code = await generateUniqueCoachCode(row.display_name);
+    await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
+      row.id,
+      code,
+    ]);
+    row.coach_code = code;
+  }
+  return row;
 }
 
 export const authRoutes = new Hono();
@@ -229,6 +280,103 @@ authRoutes.post("/change-password", authMiddleware, async (c) => {
   }
 });
 
+authRoutes.post("/register", async (c) => {
+  try {
+    const body = await parseJsonBody(c);
+    const role = String(body.role ?? "user") as RegisterRole;
+    const rate = checkSignupRateLimit(clientIp(c));
+    if (!rate.allowed) {
+      return c.json({ error: "Too many sign-up attempts. Try again later." }, 429);
+    }
+
+    const registered = await registerUser({
+      role: role === "coach" ? "coach" : "user",
+      username: String(body.username ?? ""),
+      email: String(body.email ?? ""),
+      password: String(body.password ?? ""),
+      displayName: String(body.displayName ?? "").trim() || undefined,
+      coachCode: String(body.coachCode ?? "").trim() || undefined,
+      acceptTerms: body.acceptTerms === true,
+    });
+
+    const user = await loadAuthUserRow(registered.userId);
+    if (!user) {
+      return c.json({ error: "Account created but could not sign in. Try logging in." }, 500);
+    }
+
+    if (await usersHasLastLoginAt()) {
+      await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+    }
+    await touchUserActive(user.id);
+
+    const includeRefreshInBody = body.client === "native" || body.client === "mobile";
+    const session = await issueAuthSession(
+      c,
+      {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+      },
+      { includeRefreshInBody }
+    );
+
+    return c.json(
+      {
+        token: session.token,
+        expiresIn: session.expiresIn,
+        refreshToken: session.refreshToken,
+        user: await publicAuthUserWithCoaching(user),
+        coachCode: registered.coachCode,
+      },
+      201
+    );
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/forgot-password", async (c) => {
+  try {
+    const body = await parseJsonBody(c);
+    const email = String(body.email ?? "").trim();
+    if (!email) {
+      jsonError(400, "Email is required.");
+    }
+
+    const rate = checkForgotPasswordRateLimit(clientIp(c), email);
+    if (!rate.allowed) {
+      return c.json({ error: "Too many requests. Try again later." }, 429);
+    }
+
+    const result = await requestPasswordReset(email);
+    return c.json(result);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/reset-password", async (c) => {
+  try {
+    const body = await parseJsonBody(c);
+    const token = String(body.token ?? "").trim();
+    const newPassword = String(body.newPassword ?? "");
+    if (!token || !newPassword) {
+      jsonError(400, "Token and new password are required.");
+    }
+
+    await resetPasswordWithToken(token, newPassword);
+    return c.json({ ok: true });
+  } catch (err) {
+    if (err instanceof Error && err.message.includes("invalid or has expired")) {
+      return c.json({ error: err.message }, 400);
+    }
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
 authRoutes.post("/users", (c) =>
   c.json(
     { error: "This endpoint has been removed. Use the admin panel to create users." },
@@ -244,20 +392,7 @@ authRoutes.post("/ping", authMiddleware, async (c) => {
 authRoutes.get("/me", authMiddleware, async (c) => {
   const userId = getAuthUserId(c);
   try {
-    const resetCol = (await usersHasMustResetPassword())
-      ? "must_reset_password"
-      : "FALSE AS must_reset_password";
-    const res = await query<{
-      id: string;
-      username: string;
-      display_name: string;
-      role: UserRole;
-      must_reset_password: boolean;
-    }>(
-      `SELECT id, username, display_name, role, ${resetCol} FROM users WHERE id = $1 LIMIT 1`,
-      [userId]
-    );
-    const user = res.rows[0];
+    const user = await loadAuthUserRow(userId);
     if (!user) {
       return c.json({ error: "User not found." }, 404);
     }

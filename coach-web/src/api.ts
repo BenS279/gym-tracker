@@ -68,7 +68,7 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 
 export async function authLogin(username: string, password: string): Promise<{
   token: string;
-  user: { id: string; username: string; displayName: string; role: string };
+  user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
 }> {
   const res = await authFetch("/login", {
     method: "POST",
@@ -87,7 +87,7 @@ export async function authLogin(username: string, password: string): Promise<{
 }
 
 export async function authMe(): Promise<{
-  user: { id: string; username: string; displayName: string; role: string };
+  user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
 }> {
   let token = getAccessToken() ?? (await restoreSession());
   if (!token) throw new Error("Not signed in.");
@@ -102,12 +102,65 @@ export async function authMe(): Promise<{
     });
   }
   const data = await parseJsonResponse<{
-    user: { id: string; username: string; displayName: string; role: string };
+    user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
   }>(res);
   if (data.user.role !== "coach" && data.user.role !== "admin") {
     throw new Error("Coach or admin account required.");
   }
   return data;
+}
+
+export async function authRegister(input: {
+  username: string;
+  email: string;
+  password: string;
+  displayName?: string;
+  acceptTerms: boolean;
+}): Promise<{
+  token: string;
+  user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
+  coachCode?: string | null;
+}> {
+  const res = await authFetch("/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      role: "coach",
+      username: input.username,
+      email: input.email,
+      password: input.password,
+      displayName: input.displayName,
+      acceptTerms: input.acceptTerms,
+    }),
+  });
+  const data = await parseJsonResponse<{
+    token: string;
+    user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
+    coachCode?: string | null;
+  }>(res);
+  if (data.user.role !== "coach") {
+    throw new Error("Coach account required.");
+  }
+  setAccessToken(data.token);
+  return data;
+}
+
+export async function authForgotPassword(email: string): Promise<{ message: string }> {
+  const res = await authFetch("/forgot-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  return parseJsonResponse<{ message: string }>(res);
+}
+
+export async function authResetPassword(token: string, newPassword: string): Promise<void> {
+  const res = await authFetch("/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  await parseJsonResponse<{ ok: boolean }>(res);
 }
 
 export async function apiFetch<T>(
