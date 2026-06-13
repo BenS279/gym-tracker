@@ -154,33 +154,24 @@ export default function ProfileScreen() {
       ) : null}
 
       <ProfilePlaceholderRow
-
         icon="person-circle-outline"
-
         title="Personal details"
-
         description="Name, photo, height, and bio."
-
+        href="/profile/personal-details"
       />
 
       <ProfilePlaceholderRow
-
         icon="mail-outline"
-
         title="Email & password"
-
         description="Sign in, reset password, and account security."
-
+        href="/profile/account-security"
       />
 
       <ProfilePlaceholderRow
-
         icon="notifications-outline"
-
         title="Notifications"
-
         description="Reminders for check-ins, workouts, and weekly reviews."
-
+        comingSoon
       />
 
       <ProfilePlaceholderRow

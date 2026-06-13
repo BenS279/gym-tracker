@@ -9,6 +9,7 @@ export interface CoachUser {
   displayName: string;
   role: "coach" | "admin";
   coachCode?: string | null;
+  email?: string | null;
 }
 
 interface AuthContextValue {
@@ -27,6 +28,7 @@ function toCoachUser(u: {
   displayName: string;
   role: string;
   coachCode?: string | null;
+  email?: string | null;
 }): CoachUser {
   return {
     id: u.id,
@@ -34,6 +36,7 @@ function toCoachUser(u: {
     displayName: u.displayName,
     role: u.role as "coach" | "admin",
     coachCode: u.coachCode ?? null,
+    email: u.email ?? null,
   };
 }
 

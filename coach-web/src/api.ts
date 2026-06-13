@@ -87,7 +87,14 @@ export async function authLogin(username: string, password: string): Promise<{
 }
 
 export async function authMe(): Promise<{
-  user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
+  user: {
+    id: string;
+    username: string;
+    displayName: string;
+    role: string;
+    coachCode?: string | null;
+    email?: string | null;
+  };
 }> {
   let token = getAccessToken() ?? (await restoreSession());
   if (!token) throw new Error("Not signed in.");
@@ -102,12 +109,59 @@ export async function authMe(): Promise<{
     });
   }
   const data = await parseJsonResponse<{
-    user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
+    user: {
+      id: string;
+      username: string;
+      displayName: string;
+      role: string;
+      coachCode?: string | null;
+      email?: string | null;
+    };
   }>(res);
   if (data.user.role !== "coach" && data.user.role !== "admin") {
     throw new Error("Coach or admin account required.");
   }
   return data;
+}
+
+type AuthProfileUser = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+  coachCode?: string | null;
+  email?: string | null;
+};
+
+export async function authUpdateProfile(input: {
+  displayName?: string;
+  email?: string;
+}): Promise<{ user: AuthProfileUser }> {
+  let token = getAccessToken() ?? (await restoreSession());
+  if (!token) throw new Error("Not signed in.");
+  let res = await authFetch("/me", {
+    method: "PATCH",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (res.status === 401) {
+    token = await refreshAccessToken();
+    if (!token) throw new Error("Not signed in.");
+    res = await authFetch("/me", {
+      method: "PATCH",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(input),
+    });
+  }
+  return parseJsonResponse<{ user: AuthProfileUser }>(res);
 }
 
 export async function authRegister(input: {

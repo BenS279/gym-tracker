@@ -50,7 +50,7 @@ function ThemedApp() {
         <Stack.Screen name="workout-programs" />
         <Stack.Screen name="workout-program-editor" />
         <Stack.Screen name="rest-day-meals" />
-        <Stack.Screen name="profile/units" />
+        <Stack.Screen name="profile" />
       </Stack>
     </>
   );

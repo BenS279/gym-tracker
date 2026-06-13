@@ -10,6 +10,8 @@ import {
   userAuthStateAllowsLogin,
 } from "../lib/user-auth-state.js";
 import {
+  usersHasCoachCode,
+  usersHasEmail,
   usersHasLastLoginAt,
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
@@ -30,7 +32,7 @@ import {
   requestPasswordReset,
   resetPasswordWithToken,
 } from "../services/password-reset.js";
-import { usersHasCoachCode } from "../lib/db-schema.js";
+import { updateUserProfile } from "../services/user-profile.js";
 import { generateUniqueCoachCode } from "../lib/coach-code.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
@@ -47,11 +49,13 @@ function publicAuthUser(user: {
   display_name: string;
   role: UserRole;
   must_reset_password: boolean;
+  email?: string | null;
 }) {
   return {
     id: user.id,
     username: user.username,
     displayName: user.display_name,
+    email: user.email ?? null,
     role: user.role,
     mustResetPassword: user.must_reset_password,
   };
@@ -95,6 +99,9 @@ async function loadAuthUserRow(userId: string) {
   const coachCodeCol = (await usersHasCoachCode())
     ? "coach_code"
     : "NULL::varchar AS coach_code";
+  const emailCol = (await usersHasEmail())
+    ? "email"
+    : "NULL::varchar AS email";
   const res = await query<{
     id: string;
     username: string;
@@ -102,8 +109,9 @@ async function loadAuthUserRow(userId: string) {
     role: UserRole;
     must_reset_password: boolean;
     coach_code: string | null;
+    email: string | null;
   }>(
-    `SELECT id, username, display_name, role, ${resetCol}, ${coachCodeCol}
+    `SELECT id, username, display_name, role, ${resetCol}, ${coachCodeCol}, ${emailCol}
      FROM users WHERE id = $1 LIMIT 1`,
     [userId]
   );
@@ -401,6 +409,34 @@ authRoutes.get("/me", authMiddleware, async (c) => {
     });
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.patch("/me", authMiddleware, async (c) => {
+  const userId = getAuthUserId(c);
+  try {
+    const body = await parseJsonBody(c);
+    const hasDisplayName = body.displayName !== undefined;
+    const hasEmail = body.email !== undefined;
+    if (!hasDisplayName && !hasEmail) {
+      jsonError(400, "Provide displayName and/or email to update.");
+    }
+
+    await updateUserProfile(userId, {
+      displayName: hasDisplayName ? String(body.displayName) : undefined,
+      email: hasEmail ? String(body.email) : undefined,
+    });
+
+    const user = await loadAuthUserRow(userId);
+    if (!user) {
+      return c.json({ error: "User not found." }, 404);
+    }
+    return c.json({
+      user: await publicAuthUserWithCoaching(user),
+    });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
   }
 });
 

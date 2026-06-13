@@ -1,8 +1,39 @@
+import { FormEvent, useEffect, useState } from "react";
 import { PlaceholderBanner } from "../components/PlaceholderBanner";
+import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
 
 export function SettingsPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const [displayName, setDisplayName] = useState(user?.displayName ?? "");
+  const [email, setEmail] = useState(user?.email ?? "");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setDisplayName(user?.displayName ?? "");
+    setEmail(user?.email ?? "");
+  }, [user?.displayName, user?.email]);
+
+  async function onSave(e: FormEvent) {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+    setBusy(true);
+    try {
+      await authUpdateProfile({
+        displayName: displayName.trim(),
+        email: email.trim(),
+      });
+      await refreshUser();
+      setMessage("Profile saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save profile.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -11,30 +42,42 @@ export function SettingsPage() {
       <div className="settings-section">
         <h3>Coach profile</h3>
         <div className="panel">
-          <div className="panel-body settings-grid">
+          <form className="panel-body settings-grid" onSubmit={onSave}>
             <div className="field">
               <label htmlFor="display-name">Display name</label>
-              <input id="display-name" defaultValue={user?.displayName ?? "James Carter"} />
+              <input
+                id="display-name"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
             <div className="field">
               <label htmlFor="username">Username</label>
-              <input id="username" defaultValue={user?.username ?? "james"} />
+              <input id="username" value={user?.username ?? ""} readOnly />
             </div>
             <div className="field">
               <label htmlFor="coach-code">Your coach code</label>
-              <input
-                id="coach-code"
-                defaultValue={user?.coachCode ?? ""}
-                readOnly
-              />
+              <input id="coach-code" value={user?.coachCode ?? ""} readOnly />
               <p className="muted" style={{ fontSize: "0.75rem", marginTop: "0.35rem" }}>
                 Share this code so clients can link to you when they sign up.
               </p>
             </div>
-            <button type="button" className="btn btn-secondary" style={{ justifySelf: "start" }}>
-              Save profile
+            {message ? <p className="login-success">{message}</p> : null}
+            {error ? <p className="login-error">{error}</p> : null}
+            <button type="submit" className="btn btn-secondary" style={{ justifySelf: "start" }} disabled={busy}>
+              {busy ? "Saving…" : "Save profile"}
             </button>
-          </div>
+          </form>
         </div>
       </div>
 
@@ -43,43 +86,32 @@ export function SettingsPage() {
         <div className="panel">
           <div className="panel-body settings-grid">
             <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked />
+              <input type="checkbox" defaultChecked disabled />
               New daily check-in submitted
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked />
+              <input type="checkbox" defaultChecked disabled />
               New weekly check-in with photos
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked />
+              <input type="checkbox" defaultChecked disabled />
               New client message
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" />
-              Payment received (placeholder)
-            </label>
             <p className="muted" style={{ fontSize: "0.8125rem", margin: 0 }}>
-              In-app notifications only — no email or push in this phase.
+              Notification preferences coming in a future update.
             </p>
           </div>
         </div>
       </div>
 
       <div className="settings-section">
-        <h3>Client app customisation (future)</h3>
+        <h3>Client app</h3>
         <div className="panel">
           <div className="panel-body">
             <p className="muted" style={{ marginTop: 0 }}>
-              Clients retain full control of their app: homepage layout, hidden tabs, labels, check-in
-              fields, theme, colours, and logo. Coach-suggested defaults will be optional overrides in a
-              later release.
+              Customise your clients&apos; app from the Client app page — branding, modules, theme,
+              and portal URL.
             </p>
-            <ul style={{ color: "var(--text-secondary)", paddingLeft: "1.25rem" }}>
-              <li>Homepage module layout</li>
-              <li>Hide / rename navigation items</li>
-              <li>Theme and accent colour</li>
-              <li>Custom logo (white-label)</li>
-            </ul>
           </div>
         </div>
       </div>
