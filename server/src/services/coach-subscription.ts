@@ -1,5 +1,5 @@
 import { query } from "../db.js";
-import { coachSubscriptionsTableExists, coachSubscriptionsHasStripeColumns } from "../lib/db-schema.js";
+import { coachSubscriptionsTableExists, coachSubscriptionsHasStripeColumns, coachSubscriptionsHasRenewsAtColumn } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import { isGlobalCoachBillingEnabled } from "../lib/stripe-config.js";
 import { defaultTrialEndsAt, getBillingSettingsSync } from "./app-settings.js";
@@ -17,6 +17,7 @@ export interface CoachSubscriptionRow {
   coachId: string;
   status: CoachSubscriptionStatus;
   trialEndsAt: string | null;
+  subscriptionRenewsAt: string | null;
   billingEnabled: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
@@ -39,9 +40,11 @@ type SubscriptionDbRow = {
   suspended_reason: string | null;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
+  subscription_renews_at?: Date | null;
 };
 
 let stripeColumnsCached: boolean | null = null;
+let renewsAtColumnCached: boolean | null = null;
 
 async function hasStripeColumns(): Promise<boolean> {
   if (stripeColumnsCached !== null) return stripeColumnsCached;
@@ -50,11 +53,20 @@ async function hasStripeColumns(): Promise<boolean> {
   return ok;
 }
 
-function subscriptionSelectColumns(includeStripe: boolean): string {
+async function hasRenewsAtColumn(): Promise<boolean> {
+  if (renewsAtColumnCached !== null) return renewsAtColumnCached;
+  const ok = await coachSubscriptionsHasRenewsAtColumn();
+  renewsAtColumnCached = ok;
+  return ok;
+}
+
+async function subscriptionSelectColumns(includeStripe: boolean): Promise<string> {
   const base =
     "coach_id, status, trial_ends_at, billing_enabled, suspended_at, suspended_reason";
-  if (!includeStripe) return base;
-  return `${base}, stripe_customer_id, stripe_subscription_id`;
+  const includeRenews = await hasRenewsAtColumn();
+  const renews = includeRenews ? ", subscription_renews_at" : "";
+  if (!includeStripe) return `${base}${renews}`;
+  return `${base}${renews}, stripe_customer_id, stripe_subscription_id`;
 }
 
 function mapRow(row: SubscriptionDbRow): CoachSubscriptionRow {
@@ -62,6 +74,7 @@ function mapRow(row: SubscriptionDbRow): CoachSubscriptionRow {
     coachId: row.coach_id,
     status: row.status as CoachSubscriptionStatus,
     trialEndsAt: row.trial_ends_at?.toISOString() ?? null,
+    subscriptionRenewsAt: row.subscription_renews_at?.toISOString() ?? null,
     billingEnabled: row.billing_enabled,
     suspendedAt: row.suspended_at?.toISOString() ?? null,
     suspendedReason: row.suspended_reason,
@@ -90,11 +103,12 @@ export async function ensureCoachSubscription(coachId: string): Promise<CoachSub
   const status: CoachSubscriptionStatus = globalBilling ? "trialing" : "complimentary";
   const trialEnds = globalBilling ? defaultTrialEndsAtDate() : null;
 
+  const selectCols = await subscriptionSelectColumns(false);
   const res = await query<SubscriptionDbRow>(
     `INSERT INTO coach_subscriptions (coach_id, status, trial_ends_at, billing_enabled)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (coach_id) DO UPDATE SET coach_id = EXCLUDED.coach_id
-     RETURNING ${subscriptionSelectColumns(false)}`,
+     RETURNING ${selectCols}`,
     [coachId, status, trialEnds, globalBilling]
   );
   const row = res.rows[0];
@@ -110,8 +124,9 @@ export async function getCoachSubscription(
   if (!(await coachSubscriptionsTableExists())) return null;
 
   const includeStripe = await hasStripeColumns();
+  const selectCols = await subscriptionSelectColumns(includeStripe);
   const res = await query<SubscriptionDbRow>(
-    `SELECT ${subscriptionSelectColumns(includeStripe)}
+    `SELECT ${selectCols}
      FROM coach_subscriptions
      WHERE coach_id = $1
      LIMIT 1`,
@@ -138,7 +153,7 @@ export async function refreshCoachSubscriptionState(
 
   return updateCoachSubscription(coachId, {
     status: "past_due",
-    suspendedReason: "Your free trial has ended. Subscribe to restore access.",
+    suspendedReason: "Subscription has expired. Renew now.",
   });
 }
 
@@ -148,7 +163,7 @@ export async function assertCoachPortalBillingAccess(coachId: string): Promise<v
     jsonError(
       403,
       sub.suspendedReason?.trim() ||
-        "This coach account is inactive. Renew your subscription to restore access.",
+        "Subscription has expired. Renew now.",
       { code: "COACH_BILLING_INACTIVE" }
     );
   }
@@ -194,6 +209,7 @@ export async function updateCoachSubscription(
     suspendedReason?: string | null;
     billingEnabled?: boolean;
     trialEndsAt?: string | null;
+    subscriptionRenewsAt?: string | null;
     clearStripeIds?: boolean;
   }
 ): Promise<CoachSubscriptionRow> {
@@ -212,6 +228,7 @@ export async function updateCoachSubscription(
     : null;
 
   const includeStripe = await hasStripeColumns();
+  const includeRenews = await hasRenewsAtColumn();
   const setClauses = [
     "status = $2",
     "suspended_at = $3",
@@ -226,22 +243,36 @@ export async function updateCoachSubscription(
     paramIndex += 1;
   }
 
-  if (input.trialEndsAt !== undefined) {
+  let trialEndsAt = input.trialEndsAt;
+  if (input.status === "active" && trialEndsAt === undefined) {
+    trialEndsAt = null;
+  }
+  if (trialEndsAt !== undefined) {
     setClauses.push(`trial_ends_at = $${paramIndex}`);
-    params.push(input.trialEndsAt ? new Date(input.trialEndsAt) : null);
+    params.push(trialEndsAt ? new Date(trialEndsAt) : null);
+    paramIndex += 1;
+  }
+
+  if (includeRenews && input.subscriptionRenewsAt !== undefined) {
+    setClauses.push(`subscription_renews_at = $${paramIndex}`);
+    params.push(input.subscriptionRenewsAt ? new Date(input.subscriptionRenewsAt) : null);
     paramIndex += 1;
   }
 
   if (input.clearStripeIds && includeStripe) {
     setClauses.push("stripe_customer_id = NULL", "stripe_subscription_id = NULL");
+    if (includeRenews) {
+      setClauses.push("subscription_renews_at = NULL");
+    }
   }
 
+  const selectCols = await subscriptionSelectColumns(includeStripe);
   const res = await query<SubscriptionDbRow>(
     `UPDATE coach_subscriptions
      SET ${setClauses.join(", ")},
          updated_at = NOW()
      WHERE coach_id = $1
-     RETURNING ${subscriptionSelectColumns(includeStripe)}`,
+     RETURNING ${selectCols}`,
     params
   );
   const row = res.rows[0];
@@ -263,13 +294,14 @@ export async function setCoachStripeIds(
   }
   await ensureCoachSubscription(coachId);
 
+  const selectCols = await subscriptionSelectColumns(true);
   const res = await query<SubscriptionDbRow>(
     `UPDATE coach_subscriptions
      SET stripe_customer_id = COALESCE($2, stripe_customer_id),
          stripe_subscription_id = COALESCE($3, stripe_subscription_id),
          updated_at = NOW()
      WHERE coach_id = $1
-     RETURNING ${subscriptionSelectColumns(true)}`,
+     RETURNING ${selectCols}`,
     [coachId, input.stripeCustomerId ?? null, input.stripeSubscriptionId ?? null]
   );
   const row = res.rows[0];
@@ -308,6 +340,7 @@ export async function applyStripeSubscriptionUpdate(
     stripeStatus: string;
     stripeSubscriptionId?: string | null;
     stripeCustomerId?: string | null;
+    currentPeriodEnd?: number | null;
   }
 ): Promise<CoachSubscriptionRow> {
   const status = mapStripeSubscriptionStatus(input.stripeStatus);
@@ -325,17 +358,34 @@ export async function applyStripeSubscriptionUpdate(
     });
   }
 
+  const subscriptionRenewsAt =
+    input.currentPeriodEnd != null && input.currentPeriodEnd > 0
+      ? new Date(input.currentPeriodEnd * 1000).toISOString()
+      : null;
+
+  const clearTrial =
+    status === "active" ||
+    status === "past_due" ||
+    status === "cancelled" ||
+    Boolean(subscriptionRenewsAt);
+
   return updateCoachSubscription(coachId, {
     status,
     suspendedReason: reason,
     billingEnabled: true,
+    ...(clearTrial ? { trialEndsAt: null } : {}),
+    ...(subscriptionRenewsAt ? { subscriptionRenewsAt } : {}),
   });
 }
 
 export function publicSubscriptionPayload(sub: CoachSubscriptionRow) {
   return {
     status: sub.status,
-    trialEndsAt: sub.trialEndsAt,
+    trialEndsAt: sub.status === "trialing" ? sub.trialEndsAt : null,
+    subscriptionRenewsAt:
+      sub.status === "active" || sub.status === "past_due" || sub.status === "cancelled"
+        ? sub.subscriptionRenewsAt
+        : null,
     billingEnabled: sub.billingEnabled,
     hasStripeCustomer: Boolean(sub.stripeCustomerId),
     hasStripeSubscription: Boolean(sub.stripeSubscriptionId),

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { fetchSiteConfig } from "../api";
 import { useAuth } from "../auth";
+import { isCoachBillingLocked } from "../lib/billingAccess";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
 
@@ -20,7 +21,7 @@ export function LoginPage() {
   }, []);
 
   if (!loading && user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={isCoachBillingLocked(user) ? "/settings" : "/"} replace />;
   }
 
   async function onSubmit(e: FormEvent) {

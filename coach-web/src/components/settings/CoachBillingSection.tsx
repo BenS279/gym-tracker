@@ -5,6 +5,7 @@ import {
   createCoachCheckout,
   fetchCoachBilling,
 } from "../../api";
+import { useAuth } from "../../auth";
 
 interface BillingState {
   billingLive: boolean;
@@ -12,6 +13,7 @@ interface BillingState {
   subscription: {
     status: string;
     trialEndsAt: string | null;
+    subscriptionRenewsAt: string | null;
     billingEnabled: boolean;
     hasStripeCustomer: boolean;
     hasStripeSubscription: boolean;
@@ -30,6 +32,7 @@ function formatDate(iso: string | null): string {
 }
 
 export function CoachBillingSection() {
+  const { refreshUser } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [data, setData] = useState<BillingState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -62,13 +65,14 @@ export function CoachBillingSection() {
       setMessage("Subscription updated. It may take a moment to reflect here.");
       searchParams.delete("billing");
       setSearchParams(searchParams, { replace: true });
+      void refreshUser();
       void load();
     } else if (billingNotice === "cancelled") {
       setMessage("Checkout cancelled.");
       searchParams.delete("billing");
       setSearchParams(searchParams, { replace: true });
     }
-  }, [billingNotice, load, searchParams, setSearchParams]);
+  }, [billingNotice, load, refreshUser, searchParams, setSearchParams]);
 
   async function startCheckout() {
     setBusy(true);
@@ -106,22 +110,28 @@ export function CoachBillingSection() {
 
   const sub = data.subscription;
   const blocked = !sub.accessAllowed;
+  const renewLabel = blocked ? "Renew now" : sub.hasStripeSubscription ? "Update subscription" : "Subscribe";
 
   return (
     <div className="settings-grid">
       {blocked ? (
         <div className="insight-banner" style={{ gridColumn: "1 / -1" }}>
-          <span>{sub.blockedReason ?? "Your coach account is inactive."}</span>
+          <span>
+            <strong>{sub.blockedReason ?? "Subscription has expired. Renew now."}</strong>
+          </span>
         </div>
       ) : null}
 
       <p style={{ gridColumn: "1 / -1", margin: 0 }}>
         Status: <strong>{sub.status}</strong>
-        {sub.trialEndsAt ? (
-          <>
-            {" "}
-            · Trial ends {formatDate(sub.trialEndsAt)}
-          </>
+        {sub.status === "trialing" && sub.trialEndsAt ? (
+          <> · Trial ends {formatDate(sub.trialEndsAt)}</>
+        ) : null}
+        {(sub.status === "active" ||
+          sub.status === "past_due" ||
+          sub.status === "cancelled") &&
+        sub.subscriptionRenewsAt ? (
+          <> · Subscription renews on {formatDate(sub.subscriptionRenewsAt)}</>
         ) : null}
       </p>
 
@@ -151,7 +161,7 @@ export function CoachBillingSection() {
       <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", gridColumn: "1 / -1" }}>
         {data.billingLive && (blocked || sub.status === "trialing" || sub.status === "past_due") ? (
           <button type="button" className="btn" disabled={busy} onClick={() => void startCheckout()}>
-            {busy ? "Redirecting…" : sub.hasStripeSubscription ? "Update subscription" : "Subscribe"}
+            {busy ? "Redirecting…" : renewLabel}
           </button>
         ) : null}
         {data.billingLive && sub.hasStripeCustomer ? (

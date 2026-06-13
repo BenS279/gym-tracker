@@ -85,7 +85,10 @@ export const authMiddleware = createMiddleware(async (c, next) => {
 
     touchUserActiveFireAndForget(state.id);
     await next();
-  } catch {
+  } catch (err) {
+    if (err instanceof HTTPException) {
+      throw err;
+    }
     return c.json({ error: "Unauthorized." }, 401);
   }
 });

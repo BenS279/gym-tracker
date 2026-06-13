@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import { BillingRouteGuard } from "./components/BillingRouteGuard";
 import { Layout } from "./Layout";
 import { LoginPage } from "./pages/LoginPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -37,20 +38,22 @@ function ProtectedRoutes() {
   }
   return (
     <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="clients" element={<ClientsPage />} />
-        <Route path="clients/:id" element={<ClientDetailPage />} />
-        <Route path="clients/:id/workout-plan" element={<ClientWorkoutPlanPage />} />
-        <Route path="clients/:id/programs/new" element={<RedirectClientWorkoutPlanNew />} />
-        <Route path="clients/:id/programs/:programId/edit" element={<RedirectClientWorkoutPlanEdit />} />
-        <Route path="check-ins" element={<CheckInsPage />} />
-        <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
-        <Route path="messaging" element={<MessagingPage />} />
-        <Route path="forms" element={<FormsPage />} />
-        <Route path="app" element={<ClientAppPage />} />
-        <Route path="app/forms" element={<Navigate to="/forms" replace />} />
-        <Route path="settings" element={<SettingsPage />} />
+      <Route element={<BillingRouteGuard />}>
+        <Route element={<Layout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="clients" element={<ClientsPage />} />
+          <Route path="clients/:id" element={<ClientDetailPage />} />
+          <Route path="clients/:id/workout-plan" element={<ClientWorkoutPlanPage />} />
+          <Route path="clients/:id/programs/new" element={<RedirectClientWorkoutPlanNew />} />
+          <Route path="clients/:id/programs/:programId/edit" element={<RedirectClientWorkoutPlanEdit />} />
+          <Route path="check-ins" element={<CheckInsPage />} />
+          <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
+          <Route path="messaging" element={<MessagingPage />} />
+          <Route path="forms" element={<FormsPage />} />
+          <Route path="app" element={<ClientAppPage />} />
+          <Route path="app/forms" element={<Navigate to="/forms" replace />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
       </Route>
     </Routes>
   );

@@ -112,7 +112,7 @@ async function publicAuthUserWithCoaching(user: {
             blockedReason: subscriptionAllowsPortalAccess(subscription.status)
               ? null
               : subscription.suspendedReason?.trim() ||
-                "This coach account is inactive. Renew your subscription to restore access.",
+                "Subscription has expired. Renew now.",
           }
         : null,
     };

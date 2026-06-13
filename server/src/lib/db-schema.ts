@@ -191,6 +191,10 @@ export async function coachSubscriptionsHasStripeColumns(): Promise<boolean> {
   return customer && subscription;
 }
 
+export async function coachSubscriptionsHasRenewsAtColumn(): Promise<boolean> {
+  return columnExists("coach_subscriptions", "subscription_renews_at");
+}
+
 export async function passwordResetTokensTableExists(): Promise<boolean> {
   return tableExists("password_reset_tokens");
 }

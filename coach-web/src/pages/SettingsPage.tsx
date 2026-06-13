@@ -2,9 +2,11 @@ import { FormEvent, useEffect, useState } from "react";
 import { CoachBillingSection } from "../components/settings/CoachBillingSection";
 import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
+import { isCoachBillingLocked } from "../lib/billingAccess";
 
 export function SettingsPage() {
   const { user, refreshUser } = useAuth();
+  const billingLocked = isCoachBillingLocked(user);
   const [displayName, setDisplayName] = useState(user?.displayName ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
   const [message, setMessage] = useState("");
@@ -37,6 +39,7 @@ export function SettingsPage() {
 
   return (
     <>
+      {!billingLocked ? (
       <div className="settings-section">
         <h3>Coach profile</h3>
         <div className="panel">
@@ -78,9 +81,39 @@ export function SettingsPage() {
           </form>
         </div>
       </div>
+      ) : (
+        <div className="settings-section">
+          <h3>Account email</h3>
+          <div className="panel">
+            <div className="panel-body">
+              <p className="muted" style={{ marginTop: 0 }}>
+                An email is required on your account before you can renew. Current:{" "}
+                <strong>{user?.email?.trim() || "not set"}</strong>
+              </p>
+              <form className="settings-grid" onSubmit={onSave}>
+                <div className="field">
+                  <label htmlFor="email-renew">Email</label>
+                  <input
+                    id="email-renew"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
+                {error ? <p className="login-error">{error}</p> : null}
+                {message ? <p className="login-success">{message}</p> : null}
+                <button type="submit" className="btn btn-secondary" style={{ justifySelf: "start" }} disabled={busy}>
+                  {busy ? "Saving…" : "Save email"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="settings-section">
-        <h3>Billing</h3>
+        <h3>{billingLocked ? "Renew subscription" : "Billing"}</h3>
         <div className="panel">
           <div className="panel-body">
             <CoachBillingSection />
@@ -88,6 +121,8 @@ export function SettingsPage() {
         </div>
       </div>
 
+      {!billingLocked ? (
+      <>
       <div className="settings-section">
         <h3>Notifications</h3>
         <div className="panel">
@@ -135,6 +170,8 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+      </>
+      ) : null}
     </>
   );
 }

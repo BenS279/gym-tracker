@@ -1,6 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { authLogin, authMe, getToken, setToken } from "./api";
 import { consumeAdminHandoff } from "./lib/adminHandoff";
+import {
+  COACH_BILLING_INACTIVE_EVENT,
+  type CoachSubscriptionAccess,
+} from "./lib/billingAccess";
 import { logoutSession, restoreSession } from "./lib/authSession";
 
 export interface CoachUser {
@@ -10,6 +14,7 @@ export interface CoachUser {
   role: "coach" | "admin";
   coachCode?: string | null;
   email?: string | null;
+  subscription?: CoachSubscriptionAccess | null;
 }
 
 interface AuthContextValue {
@@ -29,6 +34,7 @@ function toCoachUser(u: {
   role: string;
   coachCode?: string | null;
   email?: string | null;
+  subscription?: CoachSubscriptionAccess | null;
 }): CoachUser {
   return {
     id: u.id,
@@ -37,6 +43,7 @@ function toCoachUser(u: {
     role: u.role as "coach" | "admin",
     coachCode: u.coachCode ?? null,
     email: u.email ?? null,
+    subscription: u.subscription ?? null,
   };
 }
 
@@ -59,6 +66,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(null);
       setUser(null);
     }
+  }, []);
+
+  useEffect(() => {
+    const onBillingInactive = (event: Event) => {
+      const reason = (event as CustomEvent<{ reason?: string }>).detail?.reason?.trim();
+      setUser((prev) => {
+        if (!prev || prev.role !== "coach") return prev;
+        return {
+          ...prev,
+          subscription: {
+            status: prev.subscription?.status ?? "past_due",
+            accessAllowed: false,
+            blockedReason: reason || "Subscription has expired. Renew now.",
+            billingLive: prev.subscription?.billingLive ?? true,
+            trialEndsAt: null,
+            subscriptionRenewsAt: prev.subscription?.subscriptionRenewsAt ?? null,
+          },
+        };
+      });
+    };
+    window.addEventListener(COACH_BILLING_INACTIVE_EVENT, onBillingInactive);
+    return () => window.removeEventListener(COACH_BILLING_INACTIVE_EVENT, onBillingInactive);
   }, []);
 
   useEffect(() => {

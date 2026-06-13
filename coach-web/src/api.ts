@@ -18,9 +18,32 @@ import {
   restoreSession,
   setAccessToken,
 } from "./lib/authSession";
+import { notifyCoachBillingInactive, type CoachSubscriptionAccess } from "./lib/billingAccess";
 
 const COACH_API_BASE = import.meta.env.VITE_COACH_API_BASE ?? "/api/coach";
 const AUTH_API_BASE = "/api/auth";
+
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export type AuthUserPayload = {
+  id: string;
+  username: string;
+  displayName: string;
+  role: string;
+  coachCode?: string | null;
+  email?: string | null;
+  subscription?: CoachSubscriptionAccess | null;
+};
 
 export function getToken(): string | null {
   return getAccessToken();
@@ -57,18 +80,25 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(
+    const code =
+      typeof data === "object" && data && "code" in data
+        ? String((data as { code: string }).code)
+        : undefined;
+    const message =
       typeof data === "object" && data && "error" in data
         ? String((data as { error: string }).error)
-        : `Request failed (${res.status})`
-    );
+        : `Request failed (${res.status})`;
+    if (code === "COACH_BILLING_INACTIVE") {
+      notifyCoachBillingInactive(message);
+    }
+    throw new ApiError(message, res.status, code);
   }
   return data as T;
 }
 
 export async function authLogin(username: string, password: string): Promise<{
   token: string;
-  user: { id: string; username: string; displayName: string; role: string; coachCode?: string | null };
+  user: AuthUserPayload;
 }> {
   const res = await authFetch("/login", {
     method: "POST",
@@ -77,7 +107,7 @@ export async function authLogin(username: string, password: string): Promise<{
   });
   const data = await parseJsonResponse<{
     token: string;
-    user: { id: string; username: string; displayName: string; role: string };
+    user: AuthUserPayload;
   }>(res);
   if (data.user.role !== "coach" && data.user.role !== "admin") {
     throw new Error("Coach or admin account required.");
@@ -86,16 +116,7 @@ export async function authLogin(username: string, password: string): Promise<{
   return data;
 }
 
-export async function authMe(): Promise<{
-  user: {
-    id: string;
-    username: string;
-    displayName: string;
-    role: string;
-    coachCode?: string | null;
-    email?: string | null;
-  };
-}> {
+export async function authMe(): Promise<{ user: AuthUserPayload }> {
   let token = getAccessToken() ?? (await restoreSession());
   if (!token) throw new Error("Not signed in.");
   let res = await authFetch("/me", {
@@ -108,30 +129,14 @@ export async function authMe(): Promise<{
       headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
     });
   }
-  const data = await parseJsonResponse<{
-    user: {
-      id: string;
-      username: string;
-      displayName: string;
-      role: string;
-      coachCode?: string | null;
-      email?: string | null;
-    };
-  }>(res);
+  const data = await parseJsonResponse<{ user: AuthUserPayload }>(res);
   if (data.user.role !== "coach" && data.user.role !== "admin") {
     throw new Error("Coach or admin account required.");
   }
   return data;
 }
 
-type AuthProfileUser = {
-  id: string;
-  username: string;
-  displayName: string;
-  role: string;
-  coachCode?: string | null;
-  email?: string | null;
-};
+type AuthProfileUser = AuthUserPayload;
 
 export async function authUpdateProfile(input: {
   displayName?: string;
@@ -293,6 +298,7 @@ export function fetchCoachBilling(): Promise<{
   subscription: {
     status: string;
     trialEndsAt: string | null;
+    subscriptionRenewsAt: string | null;
     billingEnabled: boolean;
     hasStripeCustomer: boolean;
     hasStripeSubscription: boolean;

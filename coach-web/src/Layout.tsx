@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./auth";
 import { isImpersonationSession } from "./lib/adminHandoff";
+import { coachBillingBlockedMessage, isCoachBillingLocked } from "./lib/billingAccess";
 import { fetchDashboard } from "./api";
 import { AddClientModal } from "./components/AddClientModal";
 import { Avatar } from "./components/Avatar";
@@ -58,21 +59,27 @@ function coachFirstName(displayName: string | undefined, username: string | unde
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const billingLocked = isCoachBillingLocked(user);
   const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
   const [addClientOpen, setAddClientOpen] = useState(false);
 
   const refreshBadge = useCallback(() => {
+    if (billingLocked) {
+      setWeeklyCheckInsBadge(null);
+      return;
+    }
     fetchDashboard()
       .then((data) => {
         const n = data.stats.weeklyCheckInsRecent;
         setWeeklyCheckInsBadge(n > 0 ? n : null);
       })
       .catch(() => setWeeklyCheckInsBadge(null));
-  }, []);
+  }, [billingLocked]);
 
   useEffect(() => {
+    if (billingLocked) return;
     refreshBadge();
-  }, [pathname, refreshBadge]);
+  }, [pathname, refreshBadge, billingLocked]);
 
   useEffect(() => {
     const onRefresh = () => refreshBadge();
@@ -80,21 +87,26 @@ export function Layout() {
     return () => window.removeEventListener("coach-dashboard-refresh", onRefresh);
   }, [refreshBadge]);
 
-  const navItems = useMemo(
-    () =>
-      NAV_BASE.map((item) => {
-        if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
-          return { ...item, badge: weeklyCheckInsBadge, badgeVariant: "accent" as const };
-        }
-        return item;
-      }),
-    [weeklyCheckInsBadge]
-  );
+  const navItems = useMemo(() => {
+    if (billingLocked) {
+      return [{ to: "/settings", label: "Billing", icon: IconSettings, end: true }];
+    }
+    return NAV_BASE.map((item) => {
+      if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
+        return { ...item, badge: weeklyCheckInsBadge, badgeVariant: "accent" as const };
+      }
+      return item;
+    });
+  }, [billingLocked, weeklyCheckInsBadge]);
 
   const adminSupportSession = isImpersonationSession();
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
-  const pageMeta =
-    pageKey === "/"
+  const pageMeta = billingLocked
+    ? {
+        title: "Renew subscription",
+        subtitle: coachBillingBlockedMessage(user),
+      }
+    : pageKey === "/"
       ? {
           title: "Coach Dashboard",
           subtitle: `Welcome back, ${coachFirstName(user?.displayName, user?.username)}! Here's what's happening with your clients today.`,
@@ -155,22 +167,38 @@ export function Layout() {
             <p>{pageMeta.subtitle}</p>
           </div>
           <div className="topbar-search">
+            {billingLocked ? null : (
             <label style={{ position: "relative", display: "block" }}>
               <span style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }}>
                 <IconSearch />
               </span>
               <input type="search" placeholder="Search clients…" aria-label="Search clients" />
             </label>
+            )}
           </div>
           <div className="topbar-actions">
+            {billingLocked ? null : (
             <button type="button" className="btn" onClick={() => setAddClientOpen(true)}>
               <IconPlus /> Add Client
             </button>
+            )}
             <NavLink to="/settings" className="icon-btn" aria-label="Settings">
               <IconSettings />
             </NavLink>
           </div>
         </header>
+
+        {billingLocked ? (
+          <div
+            className="insight-banner"
+            style={{ margin: "0 1.5rem", marginTop: "0.75rem", borderColor: "var(--danger, #c62828)" }}
+          >
+            <p style={{ margin: 0 }}>
+              <strong>{coachBillingBlockedMessage(user)}</strong> Your coach portal and client access
+              are paused until billing is restored.
+            </p>
+          </div>
+        ) : null}
 
         {adminSupportSession ? (
           <div className="insight-banner" style={{ margin: "0 1.5rem", marginTop: "0.75rem" }}>
@@ -188,7 +216,7 @@ export function Layout() {
       </div>
 
       <AddClientModal
-        open={addClientOpen}
+        open={!billingLocked && addClientOpen}
         onClose={() => setAddClientOpen(false)}
         onCreated={() => {
           window.dispatchEvent(new CustomEvent("coach-clients-refresh"));

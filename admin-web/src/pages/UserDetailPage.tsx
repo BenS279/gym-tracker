@@ -17,6 +17,7 @@ interface CoachSubscription {
   coachId: string;
   status: CoachSubscriptionStatus;
   trialEndsAt: string | null;
+  subscriptionRenewsAt?: string | null;
   billingEnabled: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
@@ -184,7 +185,10 @@ export function UserDetailPage() {
               ? subReason.trim() || undefined
               : undefined,
           billingEnabled: subBillingEnabled,
-          trialEndsAt: subTrialEndsAt ? `${subTrialEndsAt}T12:00:00.000Z` : null,
+          trialEndsAt:
+            subStatus === "trialing" && subTrialEndsAt
+              ? `${subTrialEndsAt}T12:00:00.000Z`
+              : null,
         },
       });
       await load();
@@ -234,7 +238,10 @@ export function UserDetailPage() {
         body: {
           status: subStatus,
           billingEnabled: subBillingEnabled,
-          trialEndsAt: subTrialEndsAt ? `${subTrialEndsAt}T12:00:00.000Z` : null,
+          trialEndsAt:
+            subStatus === "trialing" && subTrialEndsAt
+              ? `${subTrialEndsAt}T12:00:00.000Z`
+              : null,
           clearStripeIds: true,
         },
       });
@@ -415,9 +422,22 @@ export function UserDetailPage() {
               ? " · trial enforcement on"
               : " · trial enforcement off"}
           </p>
-          {data.subscription.trialEndsAt ? (
+          {data.subscription.status === "trialing" && data.subscription.trialEndsAt ? (
             <p className="muted">
               Trial ends {new Date(data.subscription.trialEndsAt).toLocaleString()}
+            </p>
+          ) : null}
+          {data.subscription.subscriptionRenewsAt &&
+          (data.subscription.status === "active" ||
+            data.subscription.status === "past_due" ||
+            data.subscription.status === "cancelled") ? (
+            <p className="muted">
+              Subscription renews on{" "}
+              {new Date(data.subscription.subscriptionRenewsAt).toLocaleDateString(undefined, {
+                year: "numeric",
+                month: "short",
+                day: "numeric",
+              })}
             </p>
           ) : null}
           {data.subscription.suspendedAt ? (
@@ -439,7 +459,13 @@ export function UserDetailPage() {
             <label>Status</label>
             <select
               value={subStatus}
-              onChange={(e) => setSubStatus(e.target.value as CoachSubscriptionStatus)}
+              onChange={(e) => {
+                const next = e.target.value as CoachSubscriptionStatus;
+                setSubStatus(next);
+                if (next === "active" || next === "complimentary") {
+                  setSubTrialEndsAt("");
+                }
+              }}
             >
               <option value="complimentary">complimentary (free access)</option>
               <option value="trialing">trialing</option>
@@ -449,14 +475,16 @@ export function UserDetailPage() {
               <option value="cancelled">cancelled (blocked)</option>
             </select>
           </div>
-          <div className="field">
-            <label>Trial end date (optional)</label>
-            <input
-              type="date"
-              value={subTrialEndsAt}
-              onChange={(e) => setSubTrialEndsAt(e.target.value)}
-            />
-          </div>
+          {subStatus === "trialing" ? (
+            <div className="field">
+              <label>Trial end date (optional)</label>
+              <input
+                type="date"
+                value={subTrialEndsAt}
+                onChange={(e) => setSubTrialEndsAt(e.target.value)}
+              />
+            </div>
+          ) : null}
           {subStatus === "suspended" || subStatus === "past_due" ? (
             <div className="field">
               <label>Block reason (optional)</label>

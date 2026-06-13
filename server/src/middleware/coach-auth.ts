@@ -1,5 +1,6 @@
 import { createMiddleware } from "hono/factory";
 import type { Context } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { verifyAuthToken } from "../lib/jwt.js";
 import type { UserRole } from "../lib/user-account.js";
 import {
@@ -52,7 +53,10 @@ export const coachPortalAuthMiddleware = createMiddleware(async (c, next) => {
     }
     touchUserActiveFireAndForget(state.id);
     await next();
-  } catch {
+  } catch (err) {
+    if (err instanceof HTTPException) {
+      throw err;
+    }
     return c.json({ error: "Unauthorized." }, 401);
   }
 });
