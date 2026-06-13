@@ -6,57 +6,91 @@ import {
   shouldShowIosAddToHome,
 } from "./detect";
 
-export function IosAddToHomePrompt() {
-  const [visible, setVisible] = useState(false);
+function InstallIcon() {
+  return (
+    <svg
+      className="ios-a2hs-fab-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 3v10" />
+      <path d="M8 9l4 4 4-4" />
+      <path d="M5 21h14" />
+    </svg>
+  );
+}
 
-  const syncVisibility = useCallback(() => {
+export function IosAddToHomePrompt() {
+  const [eligible, setEligible] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  const syncEligibility = useCallback(() => {
     if (isStandalonePwa()) {
       markIosAddToHomeHandled();
-      setVisible(false);
+      setEligible(false);
+      setExpanded(false);
       return;
     }
-    setVisible(shouldShowIosAddToHome());
+    setEligible(shouldShowIosAddToHome());
   }, []);
 
   useEffect(() => {
-    syncVisibility();
+    syncEligibility();
 
-    document.addEventListener("visibilitychange", syncVisibility);
-    window.addEventListener("pageshow", syncVisibility);
-    window.addEventListener("focus", syncVisibility);
+    document.addEventListener("visibilitychange", syncEligibility);
+    window.addEventListener("pageshow", syncEligibility);
+    window.addEventListener("focus", syncEligibility);
 
     return () => {
-      document.removeEventListener("visibilitychange", syncVisibility);
-      window.removeEventListener("pageshow", syncVisibility);
-      window.removeEventListener("focus", syncVisibility);
+      document.removeEventListener("visibilitychange", syncEligibility);
+      window.removeEventListener("pageshow", syncEligibility);
+      window.removeEventListener("focus", syncEligibility);
     };
-  }, [syncVisibility]);
+  }, [syncEligibility]);
 
-  function dismiss() {
+  function hideForever() {
     markIosAddToHomeHandled();
-    setVisible(false);
+    setEligible(false);
+    setExpanded(false);
   }
 
-  if (!visible) return null;
+  if (!eligible) return null;
+
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        className="ios-a2hs-fab"
+        aria-label={IOS_ADD_TO_HOME_COPY.fabLabel}
+        onClick={() => setExpanded(true)}
+      >
+        <InstallIcon />
+        <span className="ios-a2hs-fab-text">{IOS_ADD_TO_HOME_COPY.fabLabel}</span>
+      </button>
+    );
+  }
 
   return (
-    <div className="ios-a2hs-root" role="complementary" aria-label={IOS_ADD_TO_HOME_COPY.title}>
-      {/* Top card — keeps Safari toolbar fully tappable below */}
-      <div className="ios-a2hs-card">
-        <div className="ios-a2hs-card-header">
-          <div>
-            <h2 className="ios-a2hs-title">{IOS_ADD_TO_HOME_COPY.title}</h2>
-            <p className="ios-a2hs-subtitle">{IOS_ADD_TO_HOME_COPY.subtitle}</p>
-          </div>
+    <div className="ios-a2hs-root" role="dialog" aria-label={IOS_ADD_TO_HOME_COPY.title}>
+      <div className="ios-a2hs-panel">
+        <div className="ios-a2hs-panel-header">
+          <h2 className="ios-a2hs-title">{IOS_ADD_TO_HOME_COPY.title}</h2>
           <button
             type="button"
             className="ios-a2hs-close"
-            aria-label="Dismiss guide"
-            onClick={dismiss}
+            aria-label={IOS_ADD_TO_HOME_COPY.closeLabel}
+            onClick={() => setExpanded(false)}
           >
             ×
           </button>
         </div>
+
+        <p className="ios-a2hs-subtitle">{IOS_ADD_TO_HOME_COPY.subtitle}</p>
 
         <ol className="ios-a2hs-steps">
           {IOS_ADD_TO_HOME_STEPS.map((step, index) => (
@@ -71,32 +105,28 @@ export function IosAddToHomePrompt() {
         </ol>
 
         <p className="ios-a2hs-footer">{IOS_ADD_TO_HOME_COPY.footer}</p>
+
+        <button type="button" className="ios-a2hs-hide" onClick={hideForever}>
+          {IOS_ADD_TO_HOME_COPY.hideLabel}
+        </button>
       </div>
 
-      {/* Bottom beacon — pointer-events none so Safari menu stays usable */}
-      <div className="ios-a2hs-beacon" aria-hidden>
-        <svg className="ios-a2hs-arrow" viewBox="0 0 64 120" fill="none">
+      <div className="ios-a2hs-arrow-wrap" aria-hidden>
+        <svg className="ios-a2hs-arrow" viewBox="0 0 32 80" fill="none">
           <path
-            className="ios-a2hs-arrow-path"
-            d="M32 4 C32 52, 32 72, 32 96"
+            d="M16 4 L16 62"
             stroke="currentColor"
-            strokeWidth="3"
+            strokeWidth="2.5"
             strokeLinecap="round"
           />
           <path
-            className="ios-a2hs-arrow-head"
-            d="M20 88 L32 104 L44 88"
+            d="M8 54 L16 68 L24 54"
             stroke="currentColor"
-            strokeWidth="3"
+            strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         </svg>
-        <div className="ios-a2hs-target">
-          <span className="ios-a2hs-target-ring" />
-          <span className="ios-a2hs-target-dot">⋯</span>
-          <span className="ios-a2hs-target-label">{IOS_ADD_TO_HOME_COPY.beaconHint}</span>
-        </div>
       </div>
     </div>
   );
