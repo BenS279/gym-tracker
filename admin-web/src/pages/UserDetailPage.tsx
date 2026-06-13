@@ -20,6 +20,8 @@ interface CoachSubscription {
   billingEnabled: boolean;
   suspendedAt: string | null;
   suspendedReason: string | null;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
 }
 
 interface UserDetail {
@@ -59,6 +61,7 @@ export function UserDetailPage() {
   const [subStatus, setSubStatus] = useState<CoachSubscriptionStatus>("complimentary");
   const [subReason, setSubReason] = useState("");
   const [subBillingEnabled, setSubBillingEnabled] = useState(false);
+  const [subTrialEndsAt, setSubTrialEndsAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [openingCoach, setOpeningCoach] = useState(false);
 
@@ -73,6 +76,11 @@ export function UserDetailPage() {
         setSubStatus(res.subscription.status);
         setSubReason(res.subscription.suspendedReason ?? "");
         setSubBillingEnabled(res.subscription.billingEnabled);
+        setSubTrialEndsAt(
+          res.subscription.trialEndsAt
+            ? res.subscription.trialEndsAt.slice(0, 10)
+            : ""
+        );
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load user.");
@@ -176,6 +184,7 @@ export function UserDetailPage() {
               ? subReason.trim() || undefined
               : undefined,
           billingEnabled: subBillingEnabled,
+          trialEndsAt: subTrialEndsAt ? `${subTrialEndsAt}T12:00:00.000Z` : null,
         },
       });
       await load();
@@ -216,15 +225,38 @@ export function UserDetailPage() {
     }
   }
 
+  async function clearStripeLink() {
+    if (!id || !confirm("Clear Stripe customer/subscription IDs for this coach?")) return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/subscription`, {
+        method: "PATCH",
+        body: {
+          status: subStatus,
+          billingEnabled: subBillingEnabled,
+          trialEndsAt: subTrialEndsAt ? `${subTrialEndsAt}T12:00:00.000Z` : null,
+          clearStripeIds: true,
+        },
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not clear Stripe linkage.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!data) return <p className="muted">{error || "Loading…"}</p>;
 
   const u = data.user;
   const isDeleted = Boolean(u.deletedAt);
   const isBlocked = u.status === "blocked";
+  const subscriptionTrialIso = data.subscription?.trialEndsAt?.slice(0, 10) ?? "";
   const subscriptionDirty =
     Boolean(data.subscription) &&
     (subStatus !== data.subscription!.status ||
       subBillingEnabled !== data.subscription!.billingEnabled ||
+      subTrialEndsAt !== subscriptionTrialIso ||
       ((subStatus === "suspended" || subStatus === "past_due") &&
         subReason !== (data.subscription!.suspendedReason ?? "")));
 
@@ -362,8 +394,9 @@ export function UserDetailPage() {
         <div className="card">
           <h2>Coach subscription</h2>
           <p className="muted">
-            Controls coach portal access and linked clients. Billing is not live yet — use{" "}
-            <strong>complimentary</strong> for free access.
+            Per-coach billing override. Platform defaults are in{" "}
+            <Link to="/billing">Billing</Link>. Use <strong>complimentary</strong> for free pilot
+            access.
           </p>
           <p>
             Current status:{" "}
@@ -378,14 +411,28 @@ export function UserDetailPage() {
             >
               {data.subscription.status}
             </span>
-            {data.subscription.billingEnabled ? " · billing enabled" : " · billing off"}
+            {data.subscription.billingEnabled
+              ? " · trial enforcement on"
+              : " · trial enforcement off"}
           </p>
+          {data.subscription.trialEndsAt ? (
+            <p className="muted">
+              Trial ends {new Date(data.subscription.trialEndsAt).toLocaleString()}
+            </p>
+          ) : null}
           {data.subscription.suspendedAt ? (
             <p className="muted">
               Suspended {new Date(data.subscription.suspendedAt).toLocaleString()}
               {data.subscription.suspendedReason
                 ? ` — ${data.subscription.suspendedReason}`
                 : ""}
+            </p>
+          ) : null}
+          {(data.subscription.stripeCustomerId || data.subscription.stripeSubscriptionId) ? (
+            <p className="muted" style={{ fontSize: "0.8125rem" }}>
+              Stripe customer: {data.subscription.stripeCustomerId ?? "—"}
+              <br />
+              Stripe subscription: {data.subscription.stripeSubscriptionId ?? "—"}
             </p>
           ) : null}
           <div className="field">
@@ -396,11 +443,19 @@ export function UserDetailPage() {
             >
               <option value="complimentary">complimentary (free access)</option>
               <option value="trialing">trialing</option>
-              <option value="active">active</option>
+              <option value="active">active (paid)</option>
               <option value="past_due">past_due (blocked)</option>
               <option value="suspended">suspended (blocked)</option>
               <option value="cancelled">cancelled (blocked)</option>
             </select>
+          </div>
+          <div className="field">
+            <label>Trial end date (optional)</label>
+            <input
+              type="date"
+              value={subTrialEndsAt}
+              onChange={(e) => setSubTrialEndsAt(e.target.value)}
+            />
           </div>
           {subStatus === "suspended" || subStatus === "past_due" ? (
             <div className="field">
@@ -414,16 +469,28 @@ export function UserDetailPage() {
               checked={subBillingEnabled}
               onChange={(e) => setSubBillingEnabled(e.target.checked)}
             />{" "}
-            Trial enforcement enabled for this coach
+            Enforce billing for this coach (trial expiry blocks portal when global billing is on)
           </label>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            disabled={busy || !subscriptionDirty}
-            onClick={saveSubscription}
-          >
-            Save subscription
-          </button>
+          <div className="actions" style={{ marginTop: "0.75rem" }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              disabled={busy || !subscriptionDirty}
+              onClick={saveSubscription}
+            >
+              Save subscription
+            </button>
+            {data.subscription.stripeCustomerId || data.subscription.stripeSubscriptionId ? (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={busy}
+                onClick={clearStripeLink}
+              >
+                Clear Stripe linkage
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 

@@ -16,6 +16,7 @@ import { usersHasLastLoginAt } from "../../lib/db-schema.js";
 import { recordLoginEvent } from "../../services/login-events.js";
 import { touchUserActive } from "../../services/user-activity.js";
 import { adminActivityRoutes } from "./activity.js";
+import { adminBillingRoutes } from "./billing.js";
 import { adminExerciseSubmissionsRoutes } from "./exercise-submissions.js";
 import { adminExercisesRoutes } from "./exercises.js";
 import { adminIngredientSubmissionsRoutes } from "./ingredient-submissions.js";
@@ -157,4 +158,5 @@ protectedAdmin.route("/ingredient-submissions", adminIngredientSubmissionsRoutes
 protectedAdmin.route("/exercises", adminExercisesRoutes);
 protectedAdmin.route("/exercise-submissions", adminExerciseSubmissionsRoutes);
 protectedAdmin.route("/activity", adminActivityRoutes);
+protectedAdmin.route("/billing", adminBillingRoutes);
 adminRoutes.route("/", protectedAdmin);

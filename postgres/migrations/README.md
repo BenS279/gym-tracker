@@ -24,6 +24,7 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `028_coach_subscriptions.sql` | Coach billing/subscription state (portal access gate) |
 | `029_stripe_billing.sql` | Stripe customer/subscription IDs on coach subscriptions |
 | `030_phase6_avatar_messages_notifications.sql` | Profile photos, coach–client messages, notification feed |
+| `031_app_settings.sql` | Admin-managed billing toggles (`app_settings`) |
 
 ## Production upgrades (existing databases)
 

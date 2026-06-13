@@ -2,6 +2,7 @@ import { query } from "../db.js";
 import { coachSubscriptionsTableExists, coachSubscriptionsHasStripeColumns } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import { isGlobalCoachBillingEnabled } from "../lib/stripe-config.js";
+import { defaultTrialEndsAt, getBillingSettingsSync } from "./app-settings.js";
 import { fetchMemberCoachingStatus } from "./coaching-access.js";
 
 export type CoachSubscriptionStatus =
@@ -73,10 +74,8 @@ export function subscriptionAllowsPortalAccess(status: CoachSubscriptionStatus):
   return ACCESS_ALLOWED.includes(status);
 }
 
-function defaultTrialEndsAt(): Date {
-  const trialEnds = new Date();
-  trialEnds.setUTCDate(trialEnds.getUTCDate() + 30);
-  return trialEnds;
+function defaultTrialEndsAtDate(): Date {
+  return defaultTrialEndsAt(getBillingSettingsSync().defaultTrialDays);
 }
 
 export async function ensureCoachSubscription(coachId: string): Promise<CoachSubscriptionRow> {
@@ -89,7 +88,7 @@ export async function ensureCoachSubscription(coachId: string): Promise<CoachSub
 
   const globalBilling = isGlobalCoachBillingEnabled();
   const status: CoachSubscriptionStatus = globalBilling ? "trialing" : "complimentary";
-  const trialEnds = globalBilling ? defaultTrialEndsAt() : null;
+  const trialEnds = globalBilling ? defaultTrialEndsAtDate() : null;
 
   const res = await query<SubscriptionDbRow>(
     `INSERT INTO coach_subscriptions (coach_id, status, trial_ends_at, billing_enabled)
@@ -194,6 +193,8 @@ export async function updateCoachSubscription(
     status: CoachSubscriptionStatus;
     suspendedReason?: string | null;
     billingEnabled?: boolean;
+    trialEndsAt?: string | null;
+    clearStripeIds?: boolean;
   }
 ): Promise<CoachSubscriptionRow> {
   await ensureCoachSubscription(coachId);
@@ -211,18 +212,33 @@ export async function updateCoachSubscription(
     : null;
 
   const includeStripe = await hasStripeColumns();
-  const billingClause =
-    input.billingEnabled !== undefined ? ", billing_enabled = $5" : "";
+  const setClauses = [
+    "status = $2",
+    "suspended_at = $3",
+    "suspended_reason = $4",
+  ];
   const params: unknown[] = [coachId, input.status, suspendedAt, reason];
+  let paramIndex = 5;
+
   if (input.billingEnabled !== undefined) {
+    setClauses.push(`billing_enabled = $${paramIndex}`);
     params.push(input.billingEnabled);
+    paramIndex += 1;
+  }
+
+  if (input.trialEndsAt !== undefined) {
+    setClauses.push(`trial_ends_at = $${paramIndex}`);
+    params.push(input.trialEndsAt ? new Date(input.trialEndsAt) : null);
+    paramIndex += 1;
+  }
+
+  if (input.clearStripeIds && includeStripe) {
+    setClauses.push("stripe_customer_id = NULL", "stripe_subscription_id = NULL");
   }
 
   const res = await query<SubscriptionDbRow>(
     `UPDATE coach_subscriptions
-     SET status = $2,
-         suspended_at = $3,
-         suspended_reason = $4${billingClause},
+     SET ${setClauses.join(", ")},
          updated_at = NOW()
      WHERE coach_id = $1
      RETURNING ${subscriptionSelectColumns(includeStripe)}`,

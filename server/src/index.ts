@@ -43,6 +43,7 @@ import {
   healthSecretAuthorized,
   publicHealthCheck,
 } from "./lib/health.js";
+import { refreshBillingSettingsCache } from "./lib/stripe-config.js";
 
 /** Set to `/api` on DigitalOcean so the static site can use `/` on the same domain. */
 const API_PREFIX = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
@@ -167,5 +168,9 @@ if (process.env.NODE_ENV === "production" && !jwtSecretConfigured()) {
 }
 
 console.log(`YourPT.app API listening on http://localhost:${port}${listenPath}`);
+
+void refreshBillingSettingsCache().catch((err) => {
+  console.warn("Billing settings cache not loaded:", err instanceof Error ? err.message : err);
+});
 
 serve({ fetch: root.fetch, port });

@@ -398,6 +398,13 @@ adminUsersRoutes.patch("/:id/subscription", async (c) => {
           : body.billingEnabled === false
             ? false
             : undefined,
+      trialEndsAt:
+        body.trialEndsAt !== undefined
+          ? body.trialEndsAt === null || body.trialEndsAt === ""
+            ? null
+            : String(body.trialEndsAt)
+          : undefined,
+      clearStripeIds: body.clearStripeIds === true,
     });
 
     await recordAdminAudit(adminId, "coach.subscription", {
@@ -406,6 +413,8 @@ adminUsersRoutes.patch("/:id/subscription", async (c) => {
       metadata: {
         status,
         billingEnabled: body.billingEnabled ?? undefined,
+        trialEndsAt: body.trialEndsAt ?? undefined,
+        clearStripeIds: body.clearStripeIds === true ? true : undefined,
       },
     });
 

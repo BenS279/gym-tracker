@@ -1,9 +1,5 @@
--- Force password reset for migration-seeded demo accounts if they still exist
+-- One-time dev hygiene (022): originally forced password reset on seeded dev/ben accounts.
+-- Re-running db:migrate must NOT toggle must_reset_password — that broke admin login
+-- after every migrate when username is still `dev`.
 BEGIN;
-
-UPDATE users
-SET must_reset_password = TRUE, updated_at = NOW()
-WHERE username IN ('dev', 'ben')
-  AND must_reset_password = FALSE;
-
 COMMIT;

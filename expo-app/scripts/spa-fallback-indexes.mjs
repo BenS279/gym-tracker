@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const expoApp = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Path segments under /admin/ and /coach/ (no leading slash, no dynamic params). */
-const ADMIN_ROUTE_DIRS = ["login", "legal/privacy", "legal/terms", "users", "food", "exercises", "system"];
+const ADMIN_ROUTE_DIRS = ["login", "billing", "legal/privacy", "legal/terms", "users", "food", "exercises", "system"];
 const COACH_ROUTE_DIRS = [
   "login",
   "signup",
