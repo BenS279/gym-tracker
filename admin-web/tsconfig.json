@@ -14,5 +14,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src", "../shared/legal/content.ts", "../shared/ios-add-to-home/**/*"]
+  "include": ["src", "../shared/legal/content.ts", "../shared/ios-add-to-home/detect.ts", "../shared/ios-add-to-home/content.ts"]
 }
