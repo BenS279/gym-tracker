@@ -43,6 +43,7 @@ import {
   subscriptionAllowsPortalAccess,
 } from "../services/coach-subscription.js";
 import { isBillingOperational } from "../lib/stripe-config.js";
+import { sanitizeAvatarSrc } from "../lib/photo-validation.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   return (
@@ -66,7 +67,7 @@ function publicAuthUser(user: {
     username: user.username,
     displayName: user.display_name,
     email: user.email ?? null,
-    avatarDataUrl: user.avatar_data_url ?? null,
+    avatarDataUrl: sanitizeAvatarSrc(user.avatar_data_url),
     role: user.role,
     mustResetPassword: user.must_reset_password,
   };

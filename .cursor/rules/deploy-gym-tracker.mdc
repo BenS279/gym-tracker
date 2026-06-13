@@ -1,5 +1,5 @@
 ---
-description: Production deployment for gym.sleeps.dev — two DO components, bundled admin, build commands, migrations
+description: Production deployment for yourpt.app — two DO components, bundled admin, build commands, migrations
 globs:
   - DEPLOY.md
   - .do/**
@@ -9,7 +9,9 @@ globs:
 alwaysApply: false
 ---
 
-# gym.sleeps.dev deployment
+# yourpt.app deployment (production)
+
+Dev site uses `.do/app.dev.yaml` on branch `dev` — see `DEPLOY-DEV.md`. Do not change dev URLs when editing production config.
 
 ## Architecture (Option A — bundled admin)
 
@@ -33,13 +35,15 @@ cd expo-app && npm ci && cd ..
 npm run export:web:prod
 ```
 
-Or: `npm run admin:bundle` then `cd expo-app && EXPO_PUBLIC_API_BASE_URL=https://gym.sleeps.dev/api npm run export:web`
+Or: `npm run admin:bundle` then `cd expo-app && EXPO_PUBLIC_API_BASE_URL=https://yourpt.app/api npm run export:web`
 
 Admin production build must use `VITE_ADMIN_API_BASE=/api/admin` (`npm run build:prod` / `admin:bundle`).
 
 ## API environment (production)
 
 - `API_PATH_PREFIX=/api`
+- `APP_PUBLIC_URL=https://yourpt.app`
+- `COACH_PORTAL_ROOT_DOMAIN=yourpt.app`
 - `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`
 - Do **not** set `ADMIN_SERVE_STATIC`
 

@@ -1,7 +1,8 @@
 import { query } from "../db.js";
 import { usersHasAvatarDataUrl, usersHasEmail } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
-import { validatePhotoDataUrl } from "../lib/photo-validation.js";
+import { validateDisplayName } from "../lib/input-security.js";
+import { validateAvatarDataUrl } from "../lib/photo-validation.js";
 import {
   normalizeEmail,
   validateEmail,
@@ -13,22 +14,11 @@ export interface UpdateUserProfileInput {
   avatarDataUrl?: string | null;
 }
 
-function validateDisplayName(displayName: string): string {
-  const trimmed = displayName.trim();
-  if (!trimmed) {
-    jsonError(400, "Display name is required.");
-  }
-  if (trimmed.length > 120) {
-    jsonError(400, "Display name must be at most 120 characters.");
-  }
-  return trimmed;
-}
-
 function parseAvatar(value: unknown): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null || value === "") return null;
   try {
-    return validatePhotoDataUrl(value);
+    return validateAvatarDataUrl(value);
   } catch (e) {
     jsonError(400, e instanceof Error ? e.message : "Invalid profile photo.");
   }
@@ -42,7 +32,12 @@ export async function updateUserProfile(
   const params: unknown[] = [userId];
 
   if (input.displayName !== undefined) {
-    const displayName = validateDisplayName(String(input.displayName));
+    let displayName: string;
+    try {
+      displayName = validateDisplayName(String(input.displayName));
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid display name.");
+    }
     params.push(displayName);
     updates.push(`display_name = $${params.length}`);
   }

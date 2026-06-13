@@ -2,6 +2,7 @@ import { HTTPException } from "hono/http-exception";
 import type { Context } from "hono";
 
 import { MAX_REQUEST_BODY_BYTES } from "../middleware/security.js";
+import { assertSafeJsonPayload } from "./input-security.js";
 
 export async function parseJsonBody(c: Context): Promise<Record<string, unknown>> {
   try {
@@ -16,6 +17,7 @@ export async function parseJsonBody(c: Context): Promise<Record<string, unknown>
     if (!decoded || typeof decoded !== "object" || Array.isArray(decoded)) {
       throw new HTTPException(400, { message: "Invalid JSON body." });
     }
+    assertSafeJsonPayload(decoded);
     return decoded as Record<string, unknown>;
   } catch (err) {
     if (err instanceof HTTPException) {

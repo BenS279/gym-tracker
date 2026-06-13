@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/lib/catalog-ingredient.test.ts src/lib/serving-at-save.test.ts src/lib/food-search-relevance.test.ts src/lib/food-search-ranking.test.ts src/lib/food-search-sql.test.ts src/lib/item-serving.test.ts",
+    "test": "tsx --test src/lib/catalog-ingredient.test.ts src/lib/serving-at-save.test.ts src/lib/food-search-relevance.test.ts src/lib/food-search-ranking.test.ts src/lib/food-search-sql.test.ts src/lib/item-serving.test.ts src/lib/input-security.test.ts",
     "db:setup": "tsx scripts/setup-database.ts",
     "db:migrate": "tsx scripts/apply-migrations.ts",
     "db:seed-dev": "tsx scripts/seed-dev-users.ts",

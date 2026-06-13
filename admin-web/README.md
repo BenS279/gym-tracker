@@ -11,7 +11,7 @@ Admin is **not** a separate DigitalOcean static component. It is built and copie
    ```powershell
    npm run admin:bundle
    cd expo-app
-   $env:EXPO_PUBLIC_API_BASE_URL="https://gym.sleeps.dev/api"
+   $env:EXPO_PUBLIC_API_BASE_URL="https://yourpt.app/api"
    npm run export:web
    ```
 

@@ -1,4 +1,4 @@
-# Deploying gym.sleeps.dev
+# Deploying yourpt.app (production)
 
 
 
@@ -10,9 +10,9 @@ Two **DigitalOcean App Platform** components on one domain (admin and coach SPAs
 
 |-----------|--------|-----|
 
-| **API** (Web Service) | `server/` | `https://gym.sleeps.dev/api/*` |
+| **API** (Web Service) | `server/` | `https://yourpt.app/api/*` |
 
-| **Member app** (Static Site) | `expo-app/` export (includes `public/admin/`, `public/coach/`) | `https://gym.sleeps.dev/`, `/admin/`, `/coach/` |
+| **Member app** (Static Site) | `expo-app/` export (includes `public/admin/`, `public/coach/`) | `https://yourpt.app/`, `/admin/`, `/coach/` |
 
 
 
@@ -20,7 +20,9 @@ The API serves **JSON only** in production. It does **not** host the admin SPA u
 
 
 
-Reference spec: `.do/app.yaml`
+Reference spec: `.do/app.yaml` (branch **`main`** → production app **`gym-app`**)
+
+> **Dev site is separate:** branch **`dev`** deploys via `.do/app.dev.yaml` to **`gym-app-dev`** at `dev.sleeps.dev`. Production URL changes here do not affect dev.
 
 
 
@@ -30,9 +32,9 @@ Reference spec: `.do/app.yaml`
 
 ## Pre-deploy build commands
 
-> **Email (required before public launch):** Phase 2 adds password reset and signup emails. On the **live API**, set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` on a **verified domain** in Resend. Also set `APP_PUBLIC_URL` (e.g. `https://gym.sleeps.dev`) so reset links point to your site. Local dev uses `EMAIL_PROVIDER=console` (logs only). Test with `cd server && npm run email:test -- you@example.com` after configuring Resend.
+> **Email (required before public launch):** Phase 2 adds password reset and signup emails. On the **live API**, set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` on a **verified domain** in Resend. Also set `APP_PUBLIC_URL` (e.g. `https://yourpt.app`) so reset links point to your site. Local dev uses `EMAIL_PROVIDER=console` (logs only). Test with `cd server && npm run email:test -- you@example.com` after configuring Resend.
 
-> **Stripe (when you turn on coach billing):** Set `COACH_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` on the API. Register webhook endpoint `https://gym.sleeps.dev/api/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`. Until then, coaches stay on **complimentary** (free) access.
+> **Stripe (when you turn on coach billing):** Set `COACH_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` on the API. Register webhook endpoint `https://yourpt.app/api/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`. Until then, coaches stay on **complimentary** (free) access.
 
 > **Phase 6 (migration `030`):** Run `cd server && npm run db:migrate` for profile photos, in-app messaging, and notification feed tables.
 
@@ -78,7 +80,7 @@ npm run admin:bundle          # admin-web build:prod → expo-app/public/admin/
 
 cd expo-app
 
-$env:EXPO_PUBLIC_API_BASE_URL="https://gym.sleeps.dev/api"
+$env:EXPO_PUBLIC_API_BASE_URL="https://yourpt.app/api"
 
 npm run export:web
 
@@ -118,7 +120,7 @@ JWT_SECRET=...
 # EMAIL_PROVIDER=resend
 # RESEND_API_KEY=re_xxxxxxxx
 # EMAIL_FROM=YourPT.app <noreply@yourpt.app>
-# APP_PUBLIC_URL=https://gym.sleeps.dev
+# APP_PUBLIC_URL=https://yourpt.app
 
 NODE_ENV=production
 
@@ -168,11 +170,11 @@ Apply all pending migrations: `npm run db:migrate` (see `postgres/migrations/REA
 
 
 
-Admin JSON API: **`https://gym.sleeps.dev/api/admin/*`**
+Admin JSON API: **`https://yourpt.app/api/admin/*`**
 
 
 
-Health: **`https://gym.sleeps.dev/api/health`**
+Health: **`https://yourpt.app/api/health`**
 
 
 
@@ -216,11 +218,11 @@ Verify after deploy:
 
 
 
-- `https://gym.sleeps.dev/admin/` → admin login page
+- `https://yourpt.app/admin/` → admin login page
 
-- `https://gym.sleeps.dev/admin/assets/*.js` → 200
+- `https://yourpt.app/admin/assets/*.js` → 200
 
-- `https://gym.sleeps.dev/api/admin/login` → JSON (POST)
+- `https://yourpt.app/api/admin/login` → JSON (POST)
 
 
 
@@ -233,12 +235,12 @@ Verify after deploy:
 `expo-app/.env.example`:
 
 ```env
-EXPO_PUBLIC_API_BASE_URL=https://gym.sleeps.dev/api
+EXPO_PUBLIC_API_BASE_URL=https://yourpt.app/api
 # Local dev only — Vite admin on LAN:
 # EXPO_PUBLIC_ADMIN_URL=http://192.168.0.22:5174/admin/
 ```
 
-**DigitalOcean static-site build:** set only `EXPO_PUBLIC_API_BASE_URL`. Do **not** set `EXPO_PUBLIC_ADMIN_URL` — production web uses same-origin `/admin/` automatically. Setting it to `https://gym.sleeps.dev/admin/` caused redirect loops when the member app was served at `/admin/` (deploy without bundled admin).
+**DigitalOcean static-site build:** set only `EXPO_PUBLIC_API_BASE_URL`. Do **not** set `EXPO_PUBLIC_ADMIN_URL` — production web uses same-origin `/admin/` automatically. Setting it to `https://yourpt.app/admin/` caused redirect loops when the member app was served at `/admin/` (deploy without bundled admin).
 
 On web, `adminPanelUrl()` defaults to same-origin `/admin/` when `EXPO_PUBLIC_ADMIN_URL` is unset.
 
@@ -306,7 +308,7 @@ If production still has a **separate** admin static site component (`gym-tracker
 
 1. Deploy this branch so the member static build bundles admin.
 
-2. Confirm `https://gym.sleeps.dev/admin/` works from the member static component.
+2. Confirm `https://yourpt.app/admin/` works from the member static component.
 
 3. Remove the third static site component from the DO app spec (see `.do/app.yaml`).
 
@@ -332,15 +334,15 @@ Manual checks:
 
 
 
-1. `GET https://gym.sleeps.dev/api/health` → `{ ok: true, checks: { schema: { users_role: true, ... } } }`
+1. `GET https://yourpt.app/api/health` → `{ ok: true, checks: { schema: { users_role: true, ... } } }`
 
    If `checks.migrate` is present, run `npm run db:migrate` against production `DATABASE_URL`.
 
 2. Member app loads and can log in
 
-3. `https://gym.sleeps.dev/admin/` → page title **Gym Tracker Admin** (not Expo member app; view source must **not** contain `__EXPO_ROUTER_HYDRATE__`)
+3. `https://yourpt.app/admin/` → page title **YourPT.app Admin** (not Expo member app; view source must **not** contain `__EXPO_ROUTER_HYDRATE__`)
 
-4. `https://gym.sleeps.dev/admin/index.html` must differ from `/` (admin SPA ~500 bytes, not ~17 KB Expo HTML)
+4. `https://yourpt.app/admin/index.html` must differ from `/` (admin SPA ~500 bytes, not ~17 KB Expo HTML)
 
 5. Admin login succeeds against `/api/admin/login`
 

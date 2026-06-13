@@ -6,6 +6,7 @@ import {
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import { validateDisplayName } from "../lib/input-security.js";
 import { hashPassword } from "../lib/password.js";
 import {
   findCoachIdByCode,
@@ -53,7 +54,12 @@ export async function registerUser(input: RegisterUserInput): Promise<RegisterUs
 
   const username = normalizeUsername(input.username);
   const email = normalizeEmail(input.email);
-  const displayName = (input.displayName ?? username).trim() || username;
+  let displayName: string;
+  try {
+    displayName = validateDisplayName((input.displayName ?? username).trim() || username);
+  } catch (e) {
+    jsonError(400, e instanceof Error ? e.message : "Invalid display name.");
+  }
   const coachCodeInput = String(input.coachCode ?? "").trim();
 
   try {

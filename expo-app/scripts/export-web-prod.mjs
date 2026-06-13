@@ -12,7 +12,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const expoApp = path.resolve(__dirname, "..");
 
 const apiBase =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://gym.sleeps.dev/api";
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? "https://yourpt.app/api";
 
 execSync("node scripts/copy-admin.mjs", { cwd: expoApp, stdio: "inherit" });
 execSync("node scripts/copy-coach.mjs", { cwd: expoApp, stdio: "inherit" });

@@ -1,4 +1,8 @@
-# DigitalOcean App Platform — gym.sleeps.dev
+# DigitalOcean App Platform — yourpt.app (production, branch main)
+# Dev uses .do/app.dev.yaml on branch dev (dev.sleeps.dev).
+#
+# Domains (yourpt.app, www, *.yourpt.app): configure in DO UI — do not paste a domains:
+# block here unless you intend to replace UI-managed domains.
 
 # Two components: API (web service) + member static (expo export includes admin at /admin/).
 
@@ -27,13 +31,19 @@ services:
       - key: DATABASE_URL
         scope: RUN_TIME
         value: ${gym-db.DATABASE_URL}
-      # JWT_SECRET: configure in DO UI only (Encrypt). Omit from spec so paste does not wipe it.
+      # JWT_SECRET, EMAIL_PROVIDER, RESEND_API_KEY: configure in DO UI only (Encrypt).
       - key: NODE_ENV
         scope: RUN_TIME
         value: production
       - key: API_PATH_PREFIX
         scope: RUN_TIME
         value: /api
+      - key: APP_PUBLIC_URL
+        scope: RUN_TIME
+        value: https://yourpt.app
+      - key: COACH_PORTAL_ROOT_DOMAIN
+        scope: RUN_TIME
+        value: yourpt.app
     routes:
       - path: /api
         preserve_path_prefix: true
@@ -56,10 +66,16 @@ static_sites:
     envs:
       - key: EXPO_PUBLIC_API_BASE_URL
         scope: BUILD_TIME
-        value: https://gym.sleeps.dev/api
-      # Do NOT set EXPO_PUBLIC_ADMIN_URL here — same-origin /admin/ is automatic on web,
-      # and setting it to https://gym.sleeps.dev/admin/ causes redirect loops when the
-      # member app is incorrectly served at /admin/ (pre-bundle deploy).
+        value: https://yourpt.app/api
+      - key: EXPO_PUBLIC_PORTAL_ROOT_DOMAIN
+        scope: BUILD_TIME
+        value: yourpt.app
+      - key: EXPO_PUBLIC_PORTAL_APEX_URL
+        scope: BUILD_TIME
+        value: https://yourpt.app
+      # Do NOT set EXPO_PUBLIC_ADMIN_URL here — same-origin /admin/ is automatic on web.
+      # Setting it to https://yourpt.app/admin/ causes redirect loops when the member app
+      # is incorrectly served at /admin/ (pre-bundle deploy).
     routes:
       - path: /
     catchall_document: index.html

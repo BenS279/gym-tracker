@@ -1,6 +1,8 @@
 import { query } from "../db.js";
 import { coachClientsTableExists, coachMessagesTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import { validateMessageBody } from "../lib/input-security.js";
+import { sanitizeAvatarSrc } from "../lib/photo-validation.js";
 import {
   assertCoachCanAccessClient,
   fetchMemberCoachingStatus,
@@ -118,7 +120,7 @@ export async function listCoachConversations(
     clientId: row.client_id,
     clientName: row.display_name?.trim() || row.username,
     clientUsername: row.username,
-    avatarDataUrl: row.avatar_data_url,
+    avatarDataUrl: sanitizeAvatarSrc(row.avatar_data_url),
     preview: row.preview,
     lastMessageAt: row.last_message_at?.toISOString() ?? null,
     unreadCount: Number(row.unread_count) || 0,
@@ -235,13 +237,13 @@ export async function sendCoachThreadMessage(input: {
     jsonError(503, "Messaging is not set up yet. Run database migrations.");
   }
 
-  const body = input.body.trim();
-  if (!body) {
-    jsonError(400, "Message cannot be empty.");
-  }
-  if (body.length > 4000) {
-    jsonError(400, "Message must be at most 4000 characters.");
-  }
+  const body = (() => {
+    try {
+      return validateMessageBody(input.body);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid message.");
+    }
+  })();
 
   const coaching = await fetchMemberCoachingStatus(input.clientId);
   if (!coaching.isCoached || coaching.coachId !== input.coachId) {

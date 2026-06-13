@@ -1,6 +1,10 @@
 import { query } from "../db.js";
 import { userNotificationsTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import {
+  validateNotificationBody,
+  validateNotificationTitle,
+} from "../lib/input-security.js";
 
 export interface UserNotificationRow {
   id: number;
@@ -44,14 +48,23 @@ export async function createUserNotification(input: {
 }): Promise<void> {
   if (!(await userNotificationsTableExists())) return;
 
+  let title: string;
+  let body: string | null;
+  try {
+    title = validateNotificationTitle(input.title);
+    body = validateNotificationBody(input.body);
+  } catch (e) {
+    jsonError(400, e instanceof Error ? e.message : "Invalid notification content.");
+  }
+
   await query(
     `INSERT INTO user_notifications (user_id, type, title, body, link_path)
      VALUES ($1, $2, $3, $4, $5)`,
     [
       input.userId,
       input.type,
-      input.title.trim(),
-      input.body?.trim() || null,
+      title,
+      body,
       input.linkPath?.trim() || null,
     ]
   );

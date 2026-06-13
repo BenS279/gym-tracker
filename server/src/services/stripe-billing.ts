@@ -2,6 +2,7 @@ import Stripe from "stripe";
 import { query } from "../db.js";
 import { jsonError } from "../lib/http.js";
 import { getAppPublicUrl } from "../lib/app-url.js";
+import { validateRelativeAppPath } from "../lib/input-security.js";
 import {
   getStripeConfig,
   isBillingOperational,
@@ -31,7 +32,12 @@ function getStripe(): Stripe {
 
 function coachBillingReturnUrl(returnPath?: string): string {
   const base = getAppPublicUrl();
-  const path = (returnPath ?? "/coach/settings").replace(/^\//, "");
+  let path: string;
+  try {
+    path = validateRelativeAppPath(returnPath, "/coach/settings").replace(/^\//, "");
+  } catch (e) {
+    jsonError(400, e instanceof Error ? e.message : "Invalid return path.");
+  }
   if (base.includes("localhost")) {
     const port = path.startsWith("coach/") ? "5175" : "8081";
     return `${base.replace(/:\d+$/, `:${port}`)}/${path}${path.includes("?") ? "&" : "?"}billing=return`;

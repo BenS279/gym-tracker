@@ -1,4 +1,6 @@
 import { jsonError } from "./http.js";
+import { assertSafePlainText } from "./input-security.js";
+import { validatePhotoDataUrl } from "./photo-validation.js";
 import { normalizeHex } from "./theme-utils.js";
 
 export type ClientAppLayout = "standard" | "compact" | "minimal";
@@ -235,18 +237,24 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
   };
 }
 
+function safeConfigText(raw: unknown, fallback: string, maxLength: number): string {
+  try {
+    return assertSafePlainText(String(raw ?? fallback), {
+      maxLength,
+      allowEmpty: false,
+      fieldName: "Text",
+    });
+  } catch {
+    return fallback;
+  }
+}
+
 function validateLogo(value: unknown): string | null {
-  if (value == null || value === "") return null;
-  if (typeof value !== "string") {
-    jsonError(400, "Logo must be a PNG or JPEG image.");
+  try {
+    return validatePhotoDataUrl(value, LOGO_MAX_CHARS);
+  } catch (e) {
+    jsonError(400, e instanceof Error ? e.message : "Logo must be a valid image under the size limit.");
   }
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const allowed = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
-  if (!allowed.test(trimmed) || trimmed.length > LOGO_MAX_CHARS) {
-    jsonError(400, "Logo must be a PNG or JPEG under 200 KB.");
-  }
-  return trimmed;
 }
 
 function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModule {
@@ -258,8 +266,8 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
   return {
     key,
     enabled: row.enabled === false ? false : row.enabled === true ? true : base.enabled,
-    label: String(row.label ?? base.label).trim().slice(0, 80) || base.label,
-    subtitle: String(row.subtitle ?? base.subtitle).trim().slice(0, 160) || base.subtitle,
+    label: safeConfigText(row.label, base.label, 80),
+    subtitle: safeConfigText(row.subtitle, base.subtitle, 160),
     icon: String(row.icon ?? base.icon).trim().slice(0, 48) || base.icon,
     iconColor: String(row.iconColor ?? base.iconColor).trim().slice(0, 16) || base.iconColor,
     sectionId: String(row.sectionId ?? base.sectionId).trim().slice(0, 32) || base.sectionId,
@@ -358,8 +366,7 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
   return {
     version: 1,
     branding: {
-      appName: String(brandingRaw.appName ?? defaults.branding.appName).trim().slice(0, 60) ||
-        defaults.branding.appName,
+      appName: safeConfigText(brandingRaw.appName, defaults.branding.appName, 60),
       logoDataUrl: validateLogo(brandingRaw.logoDataUrl),
     },
     theme: {
@@ -372,10 +379,8 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
     modules,
     navigation: { tabs: tabs.length ? tabs : defaults.navigation.tabs },
     login: {
-      title: String(loginRaw.title ?? defaults.login.title).trim().slice(0, 60) ||
-        defaults.login.title,
-      subtitle: String(loginRaw.subtitle ?? defaults.login.subtitle).trim().slice(0, 120) ||
-        defaults.login.subtitle,
+      title: safeConfigText(loginRaw.title, defaults.login.title, 60),
+      subtitle: safeConfigText(loginRaw.subtitle, defaults.login.subtitle, 120),
     },
   };
 }

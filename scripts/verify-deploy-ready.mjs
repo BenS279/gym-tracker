@@ -2,7 +2,7 @@
 
 /**
 
- * Pre-deploy sanity checks for gym.sleeps.dev.
+ * Pre-deploy sanity checks for yourpt.app (production).
 
  * Usage: node scripts/verify-deploy-ready.mjs [--strict]
 
@@ -575,6 +575,26 @@ if (fileExists(".do/app.yaml")) {
   } else {
 
     ok(".do/app.yaml does not set EXPO_PUBLIC_ADMIN_URL on static build");
+
+  }
+
+  if (appYaml.includes("gym.sleeps.dev")) {
+
+    fail(".do/app.yaml still references gym.sleeps.dev — use yourpt.app for production");
+
+  } else {
+
+    ok(".do/app.yaml uses production domain (not gym.sleeps.dev)");
+
+  }
+
+  if (appYaml.includes("EXPO_PUBLIC_API_BASE_URL") && appYaml.includes("https://yourpt.app/api")) {
+
+    ok(".do/app.yaml EXPO_PUBLIC_API_BASE_URL points at yourpt.app");
+
+  } else if (appYaml.includes("EXPO_PUBLIC_API_BASE_URL")) {
+
+    warn(".do/app.yaml EXPO_PUBLIC_API_BASE_URL may not point at https://yourpt.app/api");
 
   }
 
