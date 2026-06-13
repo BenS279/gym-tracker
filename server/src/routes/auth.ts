@@ -36,10 +36,12 @@ import { updateUserProfile } from "../services/user-profile.js";
 import { generateUniqueCoachCode } from "../lib/coach-code.js";
 import { linkMemberToCoachByCode } from "../services/member-coach-link.js";
 import {
-  ensureCoachSubscription,
-  getCoachSubscription,
   getMemberBillingAccess,
+  publicSubscriptionPayload,
+  refreshCoachSubscriptionState,
+  subscriptionAllowsPortalAccess,
 } from "../services/coach-subscription.js";
+import { isBillingOperational } from "../lib/stripe-config.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   return (
@@ -81,7 +83,7 @@ async function publicAuthUserWithCoaching(user: {
   const billing =
     user.role === "user" ? await getMemberBillingAccess(user.id) : { accessAllowed: true, reason: null, coachId: null };
   const subscription =
-    user.role === "coach" ? (await getCoachSubscription(user.id)) ?? (await ensureCoachSubscription(user.id)) : null;
+    user.role === "coach" ? await refreshCoachSubscriptionState(user.id) : null;
 
   const coachingPayload = {
     isCoached: coaching.isCoached,
@@ -99,9 +101,13 @@ async function publicAuthUserWithCoaching(user: {
       coaching: coachingPayload,
       subscription: subscription
         ? {
-            status: subscription.status,
-            trialEndsAt: subscription.trialEndsAt,
-            billingEnabled: subscription.billingEnabled,
+            ...publicSubscriptionPayload(subscription),
+            billingLive: isBillingOperational(),
+            accessAllowed: subscriptionAllowsPortalAccess(subscription.status),
+            blockedReason: subscriptionAllowsPortalAccess(subscription.status)
+              ? null
+              : subscription.suspendedReason?.trim() ||
+                "This coach account is inactive. Renew your subscription to restore access.",
           }
         : null,
     };

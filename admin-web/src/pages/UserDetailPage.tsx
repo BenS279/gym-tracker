@@ -56,6 +56,7 @@ export function UserDetailPage() {
   const [role, setRole] = useState<UserRole>("user");
   const [subStatus, setSubStatus] = useState<CoachSubscriptionStatus>("complimentary");
   const [subReason, setSubReason] = useState("");
+  const [subBillingEnabled, setSubBillingEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openingCoach, setOpeningCoach] = useState(false);
 
@@ -69,6 +70,7 @@ export function UserDetailPage() {
       if (res.subscription) {
         setSubStatus(res.subscription.status);
         setSubReason(res.subscription.suspendedReason ?? "");
+        setSubBillingEnabled(res.subscription.billingEnabled);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load user.");
@@ -167,7 +169,11 @@ export function UserDetailPage() {
         method: "PATCH",
         body: {
           status: subStatus,
-          reason: subStatus === "suspended" ? subReason.trim() || undefined : undefined,
+          reason:
+            subStatus === "suspended" || subStatus === "past_due"
+              ? subReason.trim() || undefined
+              : undefined,
+          billingEnabled: subBillingEnabled,
         },
       });
       await load();
@@ -213,6 +219,12 @@ export function UserDetailPage() {
   const u = data.user;
   const isDeleted = Boolean(u.deletedAt);
   const isBlocked = u.status === "blocked";
+  const subscriptionDirty =
+    Boolean(data.subscription) &&
+    (subStatus !== data.subscription!.status ||
+      subBillingEnabled !== data.subscription!.billingEnabled ||
+      ((subStatus === "suspended" || subStatus === "past_due") &&
+        subReason !== (data.subscription!.suspendedReason ?? "")));
 
   return (
     <>
@@ -382,16 +394,24 @@ export function UserDetailPage() {
               <option value="cancelled">cancelled (blocked)</option>
             </select>
           </div>
-          {subStatus === "suspended" ? (
+          {subStatus === "suspended" || subStatus === "past_due" ? (
             <div className="field">
-              <label>Suspension reason (optional)</label>
+              <label>Block reason (optional)</label>
               <input value={subReason} onChange={(e) => setSubReason(e.target.value)} />
             </div>
           ) : null}
+          <label className="muted">
+            <input
+              type="checkbox"
+              checked={subBillingEnabled}
+              onChange={(e) => setSubBillingEnabled(e.target.checked)}
+            />{" "}
+            Trial enforcement enabled for this coach
+          </label>
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={busy || subStatus === data.subscription.status}
+            disabled={busy || !subscriptionDirty}
             onClick={saveSubscription}
           >
             Save subscription

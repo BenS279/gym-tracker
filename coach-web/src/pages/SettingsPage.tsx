@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { PlaceholderBanner } from "../components/PlaceholderBanner";
+import { CoachBillingSection } from "../components/settings/CoachBillingSection";
 import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
 
@@ -78,6 +79,15 @@ export function SettingsPage() {
               {busy ? "Saving…" : "Save profile"}
             </button>
           </form>
+        </div>
+      </div>
+
+      <div className="settings-section">
+        <h3>Billing</h3>
+        <div className="panel">
+          <div className="panel-body">
+            <CoachBillingSection />
+          </div>
         </div>
       </div>
 

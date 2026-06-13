@@ -280,6 +280,36 @@ export function fetchClient(clientId: string): Promise<{ client: CoachClient }> 
   return apiFetch(`/clients/${encodeURIComponent(clientId)}`);
 }
 
+export function fetchCoachBilling(): Promise<{
+  billingLive: boolean;
+  stripeConfigured: boolean;
+  subscription: {
+    status: string;
+    trialEndsAt: string | null;
+    billingEnabled: boolean;
+    hasStripeCustomer: boolean;
+    hasStripeSubscription: boolean;
+    accessAllowed: boolean;
+    blockedReason: string | null;
+  };
+}> {
+  return apiFetch("/billing");
+}
+
+export function createCoachCheckout(returnPath?: string): Promise<{ url: string }> {
+  return apiFetch("/billing/checkout", {
+    method: "POST",
+    body: returnPath ? { returnPath } : {},
+  });
+}
+
+export function createCoachBillingPortal(returnPath?: string): Promise<{ url: string }> {
+  return apiFetch("/billing/portal", {
+    method: "POST",
+    body: returnPath ? { returnPath } : {},
+  });
+}
+
 export function createClient(body: {
   username: string;
   displayName?: string;

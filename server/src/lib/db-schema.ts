@@ -171,6 +171,14 @@ export async function coachSubscriptionsTableExists(): Promise<boolean> {
   return tableExists("coach_subscriptions");
 }
 
+export async function coachSubscriptionsHasStripeColumns(): Promise<boolean> {
+  const [customer, subscription] = await Promise.all([
+    columnExists("coach_subscriptions", "stripe_customer_id"),
+    columnExists("coach_subscriptions", "stripe_subscription_id"),
+  ]);
+  return customer && subscription;
+}
+
 export async function passwordResetTokensTableExists(): Promise<boolean> {
   return tableExists("password_reset_tokens");
 }

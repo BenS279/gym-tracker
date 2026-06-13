@@ -45,7 +45,9 @@ export const coachPortalAuthMiddleware = createMiddleware(async (c, next) => {
     }
     c.set("coachUserId", state.id);
     c.set("coachRole", state.role);
-    if (state.role === "coach") {
+    const path = c.req.path;
+    const billingExempt = /\/billing(\/|$)/.test(path);
+    if (state.role === "coach" && !billingExempt) {
       await assertCoachPortalBillingAccess(state.id);
     }
     touchUserActiveFireAndForget(state.id);

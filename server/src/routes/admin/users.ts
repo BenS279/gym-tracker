@@ -349,12 +349,21 @@ adminUsersRoutes.patch("/:id/subscription", async (c) => {
       status,
       suspendedReason:
         body.reason != null ? String(body.reason).trim() : undefined,
+      billingEnabled:
+        body.billingEnabled === true
+          ? true
+          : body.billingEnabled === false
+            ? false
+            : undefined,
     });
 
     await recordAdminAudit(adminId, "coach.subscription", {
       targetType: "user",
       targetId: id,
-      metadata: { status },
+      metadata: {
+        status,
+        billingEnabled: body.billingEnabled ?? undefined,
+      },
     });
 
     return c.json({ subscription });

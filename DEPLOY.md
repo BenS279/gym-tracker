@@ -32,6 +32,8 @@ Reference spec: `.do/app.yaml`
 
 > **Email (required before public launch):** Phase 2 adds password reset and signup emails. On the **live API**, set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY`, and `EMAIL_FROM` on a **verified domain** in Resend. Also set `APP_PUBLIC_URL` (e.g. `https://gym.sleeps.dev`) so reset links point to your site. Local dev uses `EMAIL_PROVIDER=console` (logs only). Test with `cd server && npm run email:test -- you@example.com` after configuring Resend.
 
+> **Stripe (when you turn on coach billing):** Set `COACH_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` on the API. Register webhook endpoint `https://gym.sleeps.dev/api/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`. Until then, coaches stay on **complimentary** (free) access.
+
 Run from **repo root** before each release (or rely on DO build commands in `app.yaml`):
 
 

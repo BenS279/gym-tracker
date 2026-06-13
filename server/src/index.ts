@@ -27,6 +27,7 @@ import { publicPortalRoutes } from "./routes/public-portal.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
+import { stripeWebhookRoutes } from "./routes/webhooks/stripe.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
 import { mountCoachStatic } from "./lib/coach-static.js";
 import { jwtSecretConfigured } from "./lib/jwt-secret.js";
@@ -84,6 +85,7 @@ api.get("/", (c) =>
 );
 
 api.route("/auth", authRoutes);
+api.route("/webhooks/stripe", stripeWebhookRoutes);
 api.route("/public/portal", publicPortalRoutes);
 
 const phpRoutes: Array<[string, Hono]> = [

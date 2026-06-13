@@ -22,6 +22,7 @@ These SQL files were used to upgrade databases during development. **Fresh insta
 | `026_password_reset_tokens.sql` | Token table for email password reset |
 | `027_coach_code.sql` | Per-coach invite code for client self-signup |
 | `028_coach_subscriptions.sql` | Coach billing/subscription state (portal access gate) |
+| `029_stripe_billing.sql` | Stripe customer/subscription IDs on coach subscriptions |
 
 ## Production upgrades (existing databases)
 
