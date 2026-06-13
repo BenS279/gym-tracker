@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { router, useFocusEffect } from "expo-router";
 
@@ -188,8 +188,8 @@ export default function ProfileScreen() {
       <ProfilePlaceholderRow
         icon="notifications-outline"
         title="Notifications"
-        description="Reminders for check-ins, workouts, and weekly reviews."
-        comingSoon
+        description="Reminders for check-ins, workouts, and coach messages."
+        href="/notifications"
       />
 
       <ProfilePlaceholderRow
@@ -320,11 +320,13 @@ export default function ProfileScreen() {
 
             <View style={styles.heroTop}>
 
-              <View style={[styles.avatar, { backgroundColor: `${colors.accent}22` }]}>
-
-                <Ionicons name="person" size={34} color={colors.accent} />
-
-              </View>
+              {user?.avatarDataUrl ? (
+                <Image source={{ uri: user.avatarDataUrl }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: `${colors.accent}22` }]}>
+                  <Ionicons name="person" size={34} color={colors.accent} />
+                </View>
+              )}
 
               <View style={styles.heroCopy}>
 
@@ -507,17 +509,12 @@ const styles = StyleSheet.create({
   },
 
   avatar: {
-
     width: 72,
-
     height: 72,
-
     borderRadius: 36,
-
+    overflow: "hidden",
     alignItems: "center",
-
     justifyContent: "center",
-
   },
 
   heroCopy: {

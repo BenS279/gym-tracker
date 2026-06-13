@@ -12,6 +12,7 @@ import {
 import {
   usersHasCoachCode,
   usersHasEmail,
+  usersHasAvatarDataUrl,
   usersHasLastLoginAt,
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
@@ -58,12 +59,14 @@ function publicAuthUser(user: {
   role: UserRole;
   must_reset_password: boolean;
   email?: string | null;
+  avatar_data_url?: string | null;
 }) {
   return {
     id: user.id,
     username: user.username,
     displayName: user.display_name,
     email: user.email ?? null,
+    avatarDataUrl: user.avatar_data_url ?? null,
     role: user.role,
     mustResetPassword: user.must_reset_password,
   };
@@ -129,6 +132,9 @@ async function loadAuthUserRow(userId: string) {
   const emailCol = (await usersHasEmail())
     ? "email"
     : "NULL::varchar AS email";
+  const avatarCol = (await usersHasAvatarDataUrl())
+    ? "avatar_data_url"
+    : "NULL::text AS avatar_data_url";
   const res = await query<{
     id: string;
     username: string;
@@ -137,8 +143,9 @@ async function loadAuthUserRow(userId: string) {
     must_reset_password: boolean;
     coach_code: string | null;
     email: string | null;
+    avatar_data_url: string | null;
   }>(
-    `SELECT id, username, display_name, role, ${resetCol}, ${coachCodeCol}, ${emailCol}
+    `SELECT id, username, display_name, role, ${resetCol}, ${coachCodeCol}, ${emailCol}, ${avatarCol}
      FROM users WHERE id = $1 LIMIT 1`,
     [userId]
   );
@@ -445,13 +452,15 @@ authRoutes.patch("/me", authMiddleware, async (c) => {
     const body = await parseJsonBody(c);
     const hasDisplayName = body.displayName !== undefined;
     const hasEmail = body.email !== undefined;
-    if (!hasDisplayName && !hasEmail) {
-      jsonError(400, "Provide displayName and/or email to update.");
+    const hasAvatar = body.avatarDataUrl !== undefined;
+    if (!hasDisplayName && !hasEmail && !hasAvatar) {
+      jsonError(400, "Provide displayName, email, and/or avatarDataUrl to update.");
     }
 
     await updateUserProfile(userId, {
       displayName: hasDisplayName ? String(body.displayName) : undefined,
       email: hasEmail ? String(body.email) : undefined,
+      avatarDataUrl: hasAvatar ? (body.avatarDataUrl as string | null) : undefined,
     });
 
     const user = await loadAuthUserRow(userId);

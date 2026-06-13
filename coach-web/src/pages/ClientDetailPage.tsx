@@ -99,7 +99,7 @@ export function ClientDetailPage() {
           </div>
         </div>
         <div style={{ display: "flex", gap: "0.5rem" }}>
-          <Link to="/messaging" className="btn btn-secondary">
+          <Link to={`/messaging?client=${encodeURIComponent(client.id)}`} className="btn btn-secondary">
             Message
           </Link>
           <Link to="/check-ins" className="btn">

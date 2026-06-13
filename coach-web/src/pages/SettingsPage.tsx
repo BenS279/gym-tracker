@@ -108,7 +108,8 @@ export function SettingsPage() {
               New client message
             </label>
             <p className="muted" style={{ fontSize: "0.8125rem", margin: 0 }}>
-              Notification preferences coming in a future update.
+              In-app notification feed is live. Push notifications and email alerts are planned for a
+              future update.
             </p>
           </div>
         </div>

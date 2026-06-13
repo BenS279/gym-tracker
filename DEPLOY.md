@@ -34,6 +34,8 @@ Reference spec: `.do/app.yaml`
 
 > **Stripe (when you turn on coach billing):** Set `COACH_BILLING_ENABLED=true`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_PRICE_ID` on the API. Register webhook endpoint `https://gym.sleeps.dev/api/webhooks/stripe` for `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`, and `invoice.payment_failed`. Until then, coaches stay on **complimentary** (free) access.
 
+> **Phase 6 (migration `030`):** Run `cd server && npm run db:migrate` for profile photos, in-app messaging, and notification feed tables.
+
 Run from **repo root** before each release (or rely on DO build commands in `app.yaml`):
 
 

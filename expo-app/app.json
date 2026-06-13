@@ -15,9 +15,15 @@
     },
     "ios": {
       "supportsTablet": false,
-      "userInterfaceStyle": "dark"
+      "userInterfaceStyle": "dark",
+      "bundleIdentifier": "app.yourpt.member",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Choose a profile photo for your account.",
+        "NSCameraUsageDescription": "Take a profile photo for your account."
+      }
     },
     "android": {
+      "package": "app.yourpt.member",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0b0f19"

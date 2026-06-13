@@ -24,6 +24,8 @@ import { authRoutes } from "./routes/auth.js";
 import { clearDataRoutes } from "./routes/clear-data.js";
 import { clientAppConfigRoutes } from "./routes/client-app-config.js";
 import { publicPortalRoutes } from "./routes/public-portal.js";
+import { messagesRoutes } from "./routes/messages.js";
+import { notificationsRoutes } from "./routes/notifications.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
@@ -107,6 +109,8 @@ const phpRoutes: Array<[string, Hono]> = [
   ["/workout-sessions.php", workoutSessionsRoutes],
   ["/clear-data.php", clearDataRoutes],
   ["/client-app-config.php", clientAppConfigRoutes],
+  ["/messages.php", messagesRoutes],
+  ["/notifications.php", notificationsRoutes],
 ];
 
 function mountProtectedRoute(basePath: string, routes: Hono): void {

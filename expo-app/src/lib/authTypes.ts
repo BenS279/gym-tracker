@@ -13,6 +13,7 @@ export interface AuthUser {
   username: string;
   displayName: string;
   email?: string | null;
+  avatarDataUrl?: string | null;
   role?: UserRole;
   mustResetPassword?: boolean;
   coaching?: MemberCoachingInfo;

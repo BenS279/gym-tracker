@@ -1,67 +1,181 @@
-import { useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Avatar } from "../components/Avatar";
-import { PlaceholderBanner } from "../components/PlaceholderBanner";
-import { CONVERSATIONS } from "../mock/data";
+import { avatarHueFromId } from "../lib/avatarHue";
+import {
+  fetchClientMessages,
+  fetchMessageConversations,
+  sendClientMessage,
+  type CoachConversation,
+  type CoachMessage,
+} from "../api";
 
 export function MessagingPage() {
-  const [activeId, setActiveId] = useState(CONVERSATIONS[0]?.id ?? "");
-  const active = CONVERSATIONS.find((c) => c.id === activeId);
+  const [searchParams] = useSearchParams();
+  const clientFromQuery = searchParams.get("client") ?? "";
+  const [conversations, setConversations] = useState<CoachConversation[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [messages, setMessages] = useState<CoachMessage[]>([]);
+  const [activeName, setActiveName] = useState("");
+  const [draft, setDraft] = useState("");
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+
+  const loadConversations = useCallback(async () => {
+    setLoadingList(true);
+    setError("");
+    try {
+      const data = await fetchMessageConversations();
+      setConversations(data.conversations);
+      if (!activeId && data.conversations.length > 0) {
+        const preferred = clientFromQuery
+          ? data.conversations.find((c) => c.clientId === clientFromQuery)?.clientId
+          : data.conversations[0]?.clientId;
+        if (preferred) setActiveId(preferred);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load conversations.");
+    } finally {
+      setLoadingList(false);
+    }
+  }, [activeId, clientFromQuery]);
+
+  const loadThread = useCallback(async (clientId: string) => {
+    if (!clientId) {
+      setMessages([]);
+      setActiveName("");
+      return;
+    }
+    setLoadingThread(true);
+    setError("");
+    try {
+      const data = await fetchClientMessages(clientId);
+      setMessages(data.messages);
+      setActiveName(data.clientName);
+      await loadConversations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load messages.");
+      setMessages([]);
+    } finally {
+      setLoadingThread(false);
+    }
+  }, [loadConversations]);
+
+  useEffect(() => {
+    void loadConversations();
+  }, [loadConversations]);
+
+  useEffect(() => {
+    if (clientFromQuery) setActiveId(clientFromQuery);
+  }, [clientFromQuery]);
+
+  useEffect(() => {
+    void loadThread(activeId);
+  }, [activeId, loadThread]);
+
+  async function onSend(e: FormEvent) {
+    e.preventDefault();
+    if (!activeId || !draft.trim()) return;
+    setSending(true);
+    setError("");
+    try {
+      const { message } = await sendClientMessage(activeId, draft.trim());
+      setMessages((prev) => [...prev, message]);
+      setDraft("");
+      await loadConversations();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send message.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const active = conversations.find((c) => c.clientId === activeId);
 
   return (
     <>
-      <PlaceholderBanner>
-        <span>In-app messaging only (no email/push) for this phase.</span>
-      </PlaceholderBanner>
+      {error ? <p className="error">{error}</p> : null}
 
       <div className="panel two-col" style={{ padding: 0, minHeight: 520 }}>
         <div style={{ borderRight: "1px solid var(--border)" }}>
           <div className="panel-header">
             <h2>Conversations</h2>
           </div>
-          {CONVERSATIONS.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={`message-list-item${c.id === activeId ? " active" : ""}${c.unread ? " unread" : ""}`}
-              style={{ width: "100%", border: "none", cursor: "pointer" }}
-              onClick={() => setActiveId(c.id)}
-            >
-              <Avatar name={c.clientName} hue={c.avatarHue} size="sm" />
-              <div className="message-preview">
-                <strong>{c.clientName}</strong>
-                <p>{c.preview}</p>
-              </div>
-              <span className="muted" style={{ fontSize: "0.75rem", flexShrink: 0 }}>
-                {c.time}
-              </span>
-            </button>
-          ))}
+          {loadingList ? (
+            <p className="muted" style={{ padding: "1rem" }}>
+              Loading…
+            </p>
+          ) : conversations.length === 0 ? (
+            <p className="muted" style={{ padding: "1rem" }}>
+              No active clients yet. Add clients to start messaging.
+            </p>
+          ) : (
+            conversations.map((c) => (
+              <button
+                key={c.clientId}
+                type="button"
+                className={`message-list-item${c.clientId === activeId ? " active" : ""}${c.unreadCount > 0 ? " unread" : ""}`}
+                style={{ width: "100%", border: "none", cursor: "pointer" }}
+                onClick={() => setActiveId(c.clientId)}
+              >
+                <Avatar
+                  name={c.clientName}
+                  hue={avatarHueFromId(c.clientId)}
+                  photoUrl={c.avatarDataUrl}
+                  size="sm"
+                />
+                <div className="message-preview">
+                  <strong>{c.clientName}</strong>
+                  <p>{c.preview ?? "No messages yet"}</p>
+                </div>
+                <span className="muted" style={{ fontSize: "0.75rem", flexShrink: 0 }}>
+                  {c.timeLabel}
+                </span>
+              </button>
+            ))
+          )}
         </div>
 
         <div className="chat-pane">
           {active ? (
             <>
               <div className="chat-header">
-                <Avatar name={active.clientName} hue={active.avatarHue} size="sm" />
-                <strong>{active.clientName}</strong>
+                <Avatar
+                  name={active.clientName}
+                  hue={avatarHueFromId(active.clientId)}
+                  photoUrl={active.avatarDataUrl}
+                  size="sm"
+                />
+                <strong>{activeName || active.clientName}</strong>
               </div>
               <div className="chat-messages">
-                <div className="chat-bubble them">
-                  {active.preview}
-                </div>
-                <div className="chat-bubble me">
-                  Thanks for sending that over — I&apos;ll review your check-in today.
-                </div>
-                <div className="chat-bubble them">
-                  Sounds good. Should I deload lower body this week?
-                </div>
+                {loadingThread ? (
+                  <p className="muted">Loading messages…</p>
+                ) : messages.length === 0 ? (
+                  <p className="muted">Start the conversation with {active.clientName}.</p>
+                ) : (
+                  messages.map((m) => (
+                    <div key={m.id} className={`chat-bubble ${m.isMine ? "me" : "them"}`}>
+                      {m.body}
+                    </div>
+                  ))
+                )}
               </div>
-              <div className="chat-input-row">
-                <input type="text" placeholder="Type a message…" aria-label="Message" />
-                <button type="button" className="btn">
-                  Send
+              <form className="chat-input-row" onSubmit={onSend}>
+                <input
+                  type="text"
+                  placeholder="Type a message…"
+                  aria-label="Message"
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  disabled={sending}
+                />
+                <button type="submit" className="btn" disabled={sending || !draft.trim()}>
+                  {sending ? "Sending…" : "Send"}
                 </button>
-              </div>
+              </form>
             </>
           ) : (
             <div className="empty-state">Select a conversation</div>

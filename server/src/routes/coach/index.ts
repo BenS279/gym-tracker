@@ -7,11 +7,13 @@ import { coachWeeklyCheckInsRoutes } from "./weekly-check-ins.js";
 import { coachClientAppRoutes } from "./client-app.js";
 import { coachPortalRoutes } from "./portal.js";
 import { coachBillingRoutes } from "./billing.js";
+import { coachMessagesRoutes } from "./messages.js";
 
 export const coachRoutes = new Hono();
 
 coachRoutes.route("/dashboard", coachDashboardRoutes);
 coachRoutes.route("/billing", coachBillingRoutes);
+coachRoutes.route("/messages", coachMessagesRoutes);
 coachRoutes.route("/check-ins", coachCheckInsRoutes);
 coachRoutes.route("/weekly-check-ins", coachWeeklyCheckInsRoutes);
 coachRoutes.route("/forms", coachFormsRoutes);

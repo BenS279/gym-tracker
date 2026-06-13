@@ -1,6 +1,7 @@
 import { query } from "../db.js";
-import { usersHasEmail } from "../lib/db-schema.js";
+import { usersHasAvatarDataUrl, usersHasEmail } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import { validatePhotoDataUrl } from "../lib/photo-validation.js";
 import {
   normalizeEmail,
   validateEmail,
@@ -9,6 +10,7 @@ import {
 export interface UpdateUserProfileInput {
   displayName?: string;
   email?: string;
+  avatarDataUrl?: string | null;
 }
 
 function validateDisplayName(displayName: string): string {
@@ -22,17 +24,25 @@ function validateDisplayName(displayName: string): string {
   return trimmed;
 }
 
+function parseAvatar(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  try {
+    return validatePhotoDataUrl(value);
+  } catch (e) {
+    jsonError(400, e instanceof Error ? e.message : "Invalid profile photo.");
+  }
+}
+
 export async function updateUserProfile(
   userId: string,
   input: UpdateUserProfileInput
-): Promise<{ displayName: string; email: string | null }> {
+): Promise<{ displayName: string; email: string | null; avatarDataUrl: string | null }> {
   const updates: string[] = [];
   const params: unknown[] = [userId];
-  let displayName: string | null = null;
-  let email: string | null = null;
 
   if (input.displayName !== undefined) {
-    displayName = validateDisplayName(String(input.displayName));
+    const displayName = validateDisplayName(String(input.displayName));
     params.push(displayName);
     updates.push(`display_name = $${params.length}`);
   }
@@ -54,9 +64,17 @@ export async function updateUserProfile(
     if (taken.rows[0]) {
       jsonError(409, "That email is already registered.");
     }
-    email = normalized;
-    params.push(email);
+    params.push(normalized);
     updates.push(`email = $${params.length}`);
+  }
+
+  if (input.avatarDataUrl !== undefined) {
+    if (!(await usersHasAvatarDataUrl())) {
+      jsonError(503, "Profile photos are not set up yet. Run database migrations.");
+    }
+    const avatar = parseAvatar(input.avatarDataUrl);
+    params.push(avatar);
+    updates.push(`avatar_data_url = $${params.length}`);
   }
 
   if (updates.length === 0) {
@@ -65,9 +83,18 @@ export async function updateUserProfile(
 
   updates.push("updated_at = NOW()");
 
-  const res = await query<{ display_name: string; email: string | null }>(
+  const hasAvatar = await usersHasAvatarDataUrl();
+  const returning = hasAvatar
+    ? "display_name, email, avatar_data_url"
+    : "display_name, email";
+
+  const res = await query<{
+    display_name: string;
+    email: string | null;
+    avatar_data_url?: string | null;
+  }>(
     `UPDATE users SET ${updates.join(", ")} WHERE id = $1
-     RETURNING display_name, email`,
+     RETURNING ${returning}`,
     params
   );
   const row = res.rows[0];
@@ -77,6 +104,7 @@ export async function updateUserProfile(
   return {
     displayName: row.display_name,
     email: row.email,
+    avatarDataUrl: hasAvatar ? (row.avatar_data_url ?? null) : null,
   };
 }
 

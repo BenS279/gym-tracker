@@ -310,6 +310,45 @@ export function createCoachBillingPortal(returnPath?: string): Promise<{ url: st
   });
 }
 
+export interface CoachConversation {
+  clientId: string;
+  clientName: string;
+  clientUsername: string;
+  avatarDataUrl: string | null;
+  preview: string | null;
+  lastMessageAt: string | null;
+  timeLabel: string;
+  unreadCount: number;
+}
+
+export interface CoachMessage {
+  id: number;
+  body: string;
+  createdAt: string;
+  isMine: boolean;
+}
+
+export function fetchMessageConversations(): Promise<{ conversations: CoachConversation[] }> {
+  return apiFetch("/messages/conversations");
+}
+
+export function fetchClientMessages(clientId: string): Promise<{
+  clientName: string;
+  messages: CoachMessage[];
+}> {
+  return apiFetch(`/messages/${encodeURIComponent(clientId)}`);
+}
+
+export function sendClientMessage(
+  clientId: string,
+  body: string
+): Promise<{ message: CoachMessage }> {
+  return apiFetch(`/messages/${encodeURIComponent(clientId)}`, {
+    method: "POST",
+    body: { body },
+  });
+}
+
 export function createClient(body: {
   username: string;
   displayName?: string;

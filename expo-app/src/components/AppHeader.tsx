@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useClientAppBranding } from "../theme/ClientAppContext";
@@ -75,7 +75,7 @@ export function AppHeader({
           {showNotifications && (
             <Pressable
               style={iconStyle}
-              onPress={() => Alert.alert("Notifications", "Notifications are coming soon.")}
+              onPress={() => router.push("/notifications")}
               accessibilityLabel="Notifications"
             >
               <Ionicons name="notifications-outline" size={22} color={colors.text} />

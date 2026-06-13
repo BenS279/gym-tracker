@@ -60,6 +60,7 @@ export const MODULE_ROUTES: Partial<
   coaching_roadmap: { href: "/coaching-roadmap", iconColor: "green" },
   cardio_steps: { href: "/cardio-steps", iconColor: "pink" },
   progress: { href: "/(tabs)/progress", iconColor: "blue" },
+  messaging: { href: "/messaging", iconColor: "violet" },
 };
 
 export function sortClientAppModules(modules: ClientAppModule[]): ClientAppModule[] {
