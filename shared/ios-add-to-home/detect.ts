@@ -9,7 +9,6 @@ export function isIosWebBrowser(): boolean {
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   if (!isIosDevice) return false;
 
-  // WebKit on iOS (Safari and in-app browsers); exclude desktop Safari.
   return /AppleWebKit/i.test(ua);
 }
 

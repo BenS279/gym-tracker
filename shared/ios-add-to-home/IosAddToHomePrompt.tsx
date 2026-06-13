@@ -1,114 +1,103 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { IOS_ADD_TO_HOME_COPY, IOS_ADD_TO_HOME_STEPS } from "./content";
 import {
-  IOS_ADD_TO_HOME_INTRO,
-  IOS_ADD_TO_HOME_STEPS,
-  type IosAddToHomeStepIcon,
-} from "./content";
-import { markIosAddToHomeHandled, shouldShowIosAddToHome } from "./detect";
-
-const TOOLBAR_ITEMS: { icon: IosAddToHomeStepIcon; label: string; glyph: string }[] = [
-  { icon: "dots", label: "⋯", glyph: "⋯" },
-  { icon: "share", label: "Share", glyph: "↑" },
-  { icon: "more", label: "More", glyph: "•••" },
-  { icon: "add", label: "Add", glyph: "+" },
-];
-
-function SafariToolbarMock({ activeIcon }: { activeIcon: IosAddToHomeStepIcon }) {
-  return (
-    <div className="ios-a2hs-toolbar" aria-hidden>
-      {TOOLBAR_ITEMS.map((item) => (
-        <div
-          key={item.icon}
-          className={
-            item.icon === activeIcon
-              ? "ios-a2hs-toolbar-item ios-a2hs-toolbar-item--active"
-              : "ios-a2hs-toolbar-item"
-          }
-        >
-          <span className="ios-a2hs-toolbar-icon">{item.glyph}</span>
-          <span className="ios-a2hs-toolbar-label">{item.label}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
+  isStandalonePwa,
+  markIosAddToHomeHandled,
+  shouldShowIosAddToHome,
+} from "./detect";
 
 export function IosAddToHomePrompt() {
   const [visible, setVisible] = useState(false);
-  const [showIntro, setShowIntro] = useState(true);
-  const [stepIndex, setStepIndex] = useState(0);
 
-  useEffect(() => {
+  const syncVisibility = useCallback(() => {
+    if (isStandalonePwa()) {
+      markIosAddToHomeHandled();
+      setVisible(false);
+      return;
+    }
     setVisible(shouldShowIosAddToHome());
   }, []);
 
-  function finish() {
+  useEffect(() => {
+    syncVisibility();
+
+    document.addEventListener("visibilitychange", syncVisibility);
+    window.addEventListener("pageshow", syncVisibility);
+    window.addEventListener("focus", syncVisibility);
+
+    return () => {
+      document.removeEventListener("visibilitychange", syncVisibility);
+      window.removeEventListener("pageshow", syncVisibility);
+      window.removeEventListener("focus", syncVisibility);
+    };
+  }, [syncVisibility]);
+
+  function dismiss() {
     markIosAddToHomeHandled();
     setVisible(false);
   }
 
   if (!visible) return null;
 
-  const step = IOS_ADD_TO_HOME_STEPS[stepIndex];
-
   return (
-    <div
-      className="ios-a2hs"
-      role="dialog"
-      aria-live="polite"
-      aria-label={showIntro ? IOS_ADD_TO_HOME_INTRO.title : step.instruction}
-    >
-      <div className="ios-a2hs-header">
-        <h2 className="ios-a2hs-title">
-          {showIntro ? IOS_ADD_TO_HOME_INTRO.title : "Add to Home Screen"}
-        </h2>
-        <button
-          type="button"
-          className="ios-a2hs-close"
-          aria-label="Dismiss"
-          onClick={finish}
-        >
-          ×
-        </button>
+    <div className="ios-a2hs-root" role="complementary" aria-label={IOS_ADD_TO_HOME_COPY.title}>
+      {/* Top card — keeps Safari toolbar fully tappable below */}
+      <div className="ios-a2hs-card">
+        <div className="ios-a2hs-card-header">
+          <div>
+            <h2 className="ios-a2hs-title">{IOS_ADD_TO_HOME_COPY.title}</h2>
+            <p className="ios-a2hs-subtitle">{IOS_ADD_TO_HOME_COPY.subtitle}</p>
+          </div>
+          <button
+            type="button"
+            className="ios-a2hs-close"
+            aria-label="Dismiss guide"
+            onClick={dismiss}
+          >
+            ×
+          </button>
+        </div>
+
+        <ol className="ios-a2hs-steps">
+          {IOS_ADD_TO_HOME_STEPS.map((step, index) => (
+            <li key={step.detail} className="ios-a2hs-step">
+              <span className="ios-a2hs-step-num">{index + 1}</span>
+              <span className="ios-a2hs-step-badge" aria-hidden>
+                {step.label}
+              </span>
+              <span className="ios-a2hs-step-text">{step.detail}</span>
+            </li>
+          ))}
+        </ol>
+
+        <p className="ios-a2hs-footer">{IOS_ADD_TO_HOME_COPY.footer}</p>
       </div>
 
-      {showIntro ? (
-        <>
-          <p className="ios-a2hs-body">{IOS_ADD_TO_HOME_INTRO.body}</p>
-          <div className="ios-a2hs-actions">
-            <button
-              type="button"
-              className="ios-a2hs-btn"
-              onClick={() => setShowIntro(false)}
-            >
-              {IOS_ADD_TO_HOME_INTRO.startLabel}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="ios-a2hs-counter">
-            Step {stepIndex + 1} of {IOS_ADD_TO_HOME_STEPS.length}
-          </p>
-          <p className="ios-a2hs-instruction">{step.instruction}</p>
-          <SafariToolbarMock activeIcon={step.icon} />
-          <div className="ios-a2hs-actions">
-            <button
-              type="button"
-              className="ios-a2hs-btn"
-              onClick={() => {
-                if (stepIndex >= IOS_ADD_TO_HOME_STEPS.length - 1) {
-                  finish();
-                } else {
-                  setStepIndex((i: number) => i + 1);
-                }
-              }}
-            >
-              {step.buttonLabel}
-            </button>
-          </div>
-        </>
-      )}
+      {/* Bottom beacon — pointer-events none so Safari menu stays usable */}
+      <div className="ios-a2hs-beacon" aria-hidden>
+        <svg className="ios-a2hs-arrow" viewBox="0 0 64 120" fill="none">
+          <path
+            className="ios-a2hs-arrow-path"
+            d="M32 4 C32 52, 32 72, 32 96"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <path
+            className="ios-a2hs-arrow-head"
+            d="M20 88 L32 104 L44 88"
+            stroke="currentColor"
+            strokeWidth="3"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <div className="ios-a2hs-target">
+          <span className="ios-a2hs-target-ring" />
+          <span className="ios-a2hs-target-dot">⋯</span>
+          <span className="ios-a2hs-target-label">{IOS_ADD_TO_HOME_COPY.beaconHint}</span>
+        </div>
+      </div>
     </div>
   );
 }
