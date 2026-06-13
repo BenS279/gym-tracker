@@ -77,6 +77,9 @@ services:
       - key: COACH_PORTAL_ROOT_DOMAIN
         scope: RUN_TIME
         value: dev.sleeps.dev
+      - key: COACH_SIGNUP_ENABLED
+        scope: RUN_TIME
+        value: "true"
     health_check:
       http_path: /api/health
       initial_delay_seconds: 30

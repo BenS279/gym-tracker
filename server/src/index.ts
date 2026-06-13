@@ -24,6 +24,7 @@ import { authRoutes } from "./routes/auth.js";
 import { clearDataRoutes } from "./routes/clear-data.js";
 import { clientAppConfigRoutes } from "./routes/client-app-config.js";
 import { publicPortalRoutes } from "./routes/public-portal.js";
+import { publicSiteConfigRoutes } from "./routes/public-site-config.js";
 import { messagesRoutes } from "./routes/messages.js";
 import { notificationsRoutes } from "./routes/notifications.js";
 import { authMiddleware } from "./middleware/auth.js";
@@ -89,6 +90,7 @@ api.get("/", (c) =>
 api.route("/auth", authRoutes);
 api.route("/webhooks/stripe", stripeWebhookRoutes);
 api.route("/public/portal", publicPortalRoutes);
+api.route("/public/site-config", publicSiteConfigRoutes);
 
 const phpRoutes: Array<[string, Hono]> = [
   ["/daily-log.php", dailyLogRoutes],

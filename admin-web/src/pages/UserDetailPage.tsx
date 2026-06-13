@@ -36,6 +36,8 @@ interface UserDetail {
     deletedAt: string | null;
     blockedAt: string | null;
     blockedReason: string | null;
+    email: string | null;
+    coachCode: string | null;
   };
   subscription: CoachSubscription | null;
   stats: {
@@ -277,6 +279,12 @@ export function UserDetailPage() {
           Last active{" "}
           {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleString() : "no recorded activity"}
         </p>
+        {u.email ? <p className="muted">Email: {u.email}</p> : null}
+        {u.role === "coach" && u.coachCode ? (
+          <p className="muted">
+            Coach code: <strong>{u.coachCode}</strong>
+          </p>
+        ) : null}
         {u.blockedReason ? <p className="muted">Block reason: {u.blockedReason}</p> : null}
       </div>
 

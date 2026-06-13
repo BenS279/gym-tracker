@@ -208,6 +208,13 @@ export async function authForgotPassword(email: string): Promise<{ message: stri
   return parseJsonResponse<{ message: string }>(res);
 }
 
+export async function fetchSiteConfig(): Promise<{ coachSignupEnabled: boolean }> {
+  const res = await fetch("/api/public/site-config", {
+    headers: { Accept: "application/json" },
+  });
+  return parseJsonResponse<{ coachSignupEnabled: boolean }>(res);
+}
+
 export async function authResetPassword(token: string, newPassword: string): Promise<void> {
   const res = await authFetch("/reset-password", {
     method: "POST",

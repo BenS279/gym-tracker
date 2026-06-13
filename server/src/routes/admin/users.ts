@@ -26,6 +26,15 @@ import {
   updateCoachSubscription,
   type CoachSubscriptionStatus,
 } from "../../services/coach-subscription.js";
+import { generateUniqueCoachCode } from "../../lib/coach-code.js";
+import {
+  usersHasCoachCode,
+  usersHasEmail,
+} from "../../lib/db-schema.js";
+import {
+  normalizeEmail,
+  validateEmail,
+} from "../../lib/user-account.js";
 
 interface UserListRow {
   id: string;
@@ -58,13 +67,28 @@ function publicUser(row: UserListRow) {
 }
 
 async function getUserRow(id: string) {
-  const res = await query<UserListRow & { blocked_reason: string | null }>(
+  const emailCol = (await usersHasEmail()) ? "email" : "NULL::varchar AS email";
+  const coachCodeCol = (await usersHasCoachCode())
+    ? "coach_code"
+    : "NULL::varchar AS coach_code";
+  const res = await query<
+    UserListRow & { blocked_reason: string | null; email: string | null; coach_code: string | null }
+  >(
     `SELECT id, username, display_name, role, status, created_at, last_login_at, last_active_at,
-            deleted_at, blocked_at, blocked_reason, must_reset_password
+            deleted_at, blocked_at, blocked_reason, must_reset_password, ${emailCol}, ${coachCodeCol}
      FROM users WHERE id = $1 LIMIT 1`,
     [id]
   );
-  return res.rows[0] ?? null;
+  const row = res.rows[0] ?? null;
+  if (row?.role === "coach" && !row.coach_code && (await usersHasCoachCode())) {
+    const code = await generateUniqueCoachCode(row.display_name);
+    await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
+      row.id,
+      code,
+    ]);
+    row.coach_code = code;
+  }
+  return row;
 }
 
 async function countAdmins(excludeId?: string): Promise<number> {
@@ -189,6 +213,23 @@ adminUsersRoutes.patch("/:id/role", async (c) => {
 
     await query(`UPDATE users SET role = $2, updated_at = NOW() WHERE id = $1`, [id, role]);
 
+    if (role === "coach") {
+      await ensureCoachSubscription(id);
+      if (await usersHasCoachCode()) {
+        const codeRow = await query<{ coach_code: string | null }>(
+          `SELECT coach_code FROM users WHERE id = $1 LIMIT 1`,
+          [id]
+        );
+        if (!codeRow.rows[0]?.coach_code) {
+          const code = await generateUniqueCoachCode(user.display_name);
+          await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
+            id,
+            code,
+          ]);
+        }
+      }
+    }
+
     await recordAdminAudit(adminId, "user.set_role", {
       targetType: "user",
       targetId: id,
@@ -303,6 +344,8 @@ adminUsersRoutes.get("/:id", async (c) => {
       user: {
         ...publicUser(row),
         blockedReason: row.blocked_reason,
+        email: row.email ?? null,
+        coachCode: row.coach_code ?? null,
       },
       stats: {
         dailyLogCount: Number(dailyRes.rows[0]?.c) || 0,
@@ -380,6 +423,16 @@ adminUsersRoutes.post("/", async (c) => {
     const username = normalizeUsername(String(body.username ?? ""));
     const password = String(body.password ?? "");
     const displayName = String(body.displayName ?? username).trim() || username;
+    const emailRaw = String(body.email ?? "").trim();
+    let email: string | null = null;
+    if (emailRaw) {
+      email = normalizeEmail(emailRaw);
+      try {
+        validateEmail(email);
+      } catch (e) {
+        jsonError(400, e instanceof Error ? e.message : "Invalid email.");
+      }
+    }
 
     if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
       jsonError(
@@ -404,19 +457,40 @@ adminUsersRoutes.post("/", async (c) => {
       return c.json({ error: "That username is already taken." }, 409);
     }
 
-    await query(
-      `INSERT INTO users (id, username, display_name, password_hash, role, status)
-       VALUES ($1, $2, $3, $4, 'user', 'active')`,
-      [id, username, displayName, passwordHash]
-    );
+    if (email && (await usersHasEmail())) {
+      const emailTaken = await query<{ id: string }>(
+        `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`,
+        [email]
+      );
+      if (emailTaken.rows[0]) {
+        return c.json({ error: "That email is already registered." }, 409);
+      }
+    }
+
+    if (await usersHasEmail()) {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, email, role, status)
+         VALUES ($1, $2, $3, $4, $5, 'user', 'active')`,
+        [id, username, displayName, passwordHash, email]
+      );
+    } else {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, role, status)
+         VALUES ($1, $2, $3, $4, 'user', 'active')`,
+        [id, username, displayName, passwordHash]
+      );
+    }
 
     await recordAdminAudit(adminId, "user.create", {
       targetType: "user",
       targetId: id,
-      metadata: { username },
+      metadata: { username, email: email ?? undefined },
     });
 
-    return c.json({ user: { id, username, displayName, role: "user", status: "active" } }, 201);
+    return c.json(
+      { user: { id, username, displayName, email, role: "user", status: "active" } },
+      201
+    );
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

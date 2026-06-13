@@ -44,6 +44,9 @@ services:
       - key: COACH_PORTAL_ROOT_DOMAIN
         scope: RUN_TIME
         value: yourpt.app
+      - key: COACH_SIGNUP_ENABLED
+        scope: RUN_TIME
+        value: "false"
     routes:
       - path: /api
         preserve_path_prefix: true

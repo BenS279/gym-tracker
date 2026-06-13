@@ -28,6 +28,7 @@ import {
 } from "../lib/auth-session.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
 import { assertPortalLoginAllowed } from "../lib/portal-login-guard.js";
+import { isCoachSignupEnabled } from "../lib/coach-signup-config.js";
 import { registerUser, type RegisterRole } from "../services/register-user.js";
 import {
   requestPasswordReset,
@@ -327,6 +328,12 @@ authRoutes.post("/register", async (c) => {
   try {
     const body = await parseJsonBody(c);
     const role = String(body.role ?? "user") as RegisterRole;
+    if (role === "coach" && !isCoachSignupEnabled()) {
+      jsonError(
+        403,
+        "Coach sign-up is closed during the pilot. Contact support@yourpt.app for access."
+      );
+    }
     const rate = checkSignupRateLimit(clientIp(c));
     if (!rate.allowed) {
       return c.json({ error: "Too many sign-up attempts. Try again later." }, 429);

@@ -31,6 +31,7 @@ export function UsersPage() {
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newDisplayName, setNewDisplayName] = useState("");
+  const [newEmail, setNewEmail] = useState("");
   const [openingCoachId, setOpeningCoachId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -71,12 +72,14 @@ export function UsersPage() {
           username: newUsername.trim(),
           password: newPassword,
           displayName: newDisplayName.trim() || newUsername.trim(),
+          email: newEmail.trim() || undefined,
         },
       });
       setShowCreate(false);
       setNewUsername("");
       setNewPassword("");
       setNewDisplayName("");
+      setNewEmail("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Create failed.");
@@ -104,6 +107,15 @@ export function UsersPage() {
           <div className="field">
             <label>Display name</label>
             <input value={newDisplayName} onChange={(e) => setNewDisplayName(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Email (for password reset)</label>
+            <input
+              type="email"
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              autoComplete="email"
+            />
           </div>
           <div className="field">
             <label>Password (min 6)</label>

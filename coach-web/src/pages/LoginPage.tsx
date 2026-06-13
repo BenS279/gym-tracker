@@ -1,5 +1,6 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { fetchSiteConfig } from "../api";
 import { useAuth } from "../auth";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
@@ -10,6 +11,13 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coachSignupEnabled, setCoachSignupEnabled] = useState(false);
+
+  useEffect(() => {
+    fetchSiteConfig()
+      .then((cfg) => setCoachSignupEnabled(cfg.coachSignupEnabled))
+      .catch(() => setCoachSignupEnabled(false));
+  }, []);
 
   if (!loading && user) {
     return <Navigate to="/" replace />;
@@ -77,9 +85,16 @@ export function LoginPage() {
         <p className="login-switch">
           <Link to="/forgot-password">Forgot password?</Link>
         </p>
-        <p className="login-switch">
-          New coach? <Link to="/signup">Create account</Link>
-        </p>
+        {coachSignupEnabled ? (
+          <p className="login-switch">
+            New coach? <Link to="/signup">Create account</Link>
+          </p>
+        ) : (
+          <p className="login-switch muted" style={{ fontSize: "0.875rem" }}>
+            Coach sign-up is by invitation during the pilot. Contact{" "}
+            <a href="mailto:support@yourpt.app">support@yourpt.app</a>.
+          </p>
+        )}
         <LegalFooterLinks />
       </div>
     </div>

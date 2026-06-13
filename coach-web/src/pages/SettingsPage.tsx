@@ -1,5 +1,4 @@
 import { FormEvent, useEffect, useState } from "react";
-import { PlaceholderBanner } from "../components/PlaceholderBanner";
 import { CoachBillingSection } from "../components/settings/CoachBillingSection";
 import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
@@ -38,8 +37,6 @@ export function SettingsPage() {
 
   return (
     <>
-      <PlaceholderBanner />
-
       <div className="settings-section">
         <h3>Coach profile</h3>
         <div className="panel">

@@ -1,6 +1,6 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { authRegister } from "../api";
+import { authRegister, fetchSiteConfig } from "../api";
 import { useAuth } from "../auth";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
@@ -16,9 +16,37 @@ export function SignupPage() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coachSignupEnabled, setCoachSignupEnabled] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    fetchSiteConfig()
+      .then((cfg) => setCoachSignupEnabled(cfg.coachSignupEnabled))
+      .catch(() => setCoachSignupEnabled(false));
+  }, []);
 
   if (!loading && user) {
     return <Navigate to="/" replace />;
+  }
+
+  if (coachSignupEnabled === false) {
+    return (
+      <div className="login-page">
+        <div className="login-inner">
+          <div className="login-logo-wrap" aria-hidden>
+            <IconDumbbell size={36} />
+          </div>
+          <h1 className="login-title">Coach sign-up closed</h1>
+          <p className="login-subtitle">
+            We&apos;re onboarding pilot coaches by invitation. Email{" "}
+            <a href="mailto:support@yourpt.app">support@yourpt.app</a> for access.
+          </p>
+          <p className="login-switch">
+            <Link to="/login">Back to sign in</Link>
+          </p>
+          <LegalFooterLinks />
+        </div>
+      </div>
+    );
   }
 
   async function onSubmit(e: FormEvent) {
@@ -52,7 +80,18 @@ export function SignupPage() {
 
   const canSubmit =
     Boolean(username.trim() && email.trim() && password && confirmPassword && acceptTerms) &&
-    !busy;
+    !busy &&
+    coachSignupEnabled !== false;
+
+  if (coachSignupEnabled === null) {
+    return (
+      <div className="login-page">
+        <div className="login-inner">
+          <p className="login-subtitle">Loading…</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="login-page">
