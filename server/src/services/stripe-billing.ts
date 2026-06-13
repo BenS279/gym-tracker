@@ -38,11 +38,13 @@ function coachBillingReturnUrl(returnPath?: string): string {
   } catch (e) {
     jsonError(400, e instanceof Error ? e.message : "Invalid return path.");
   }
+  const hasBillingQuery = /[?&]billing=/.test(path);
+  const billingSuffix = hasBillingQuery ? "" : `${path.includes("?") ? "&" : "?"}billing=return`;
   if (base.includes("localhost")) {
     const port = path.startsWith("coach/") ? "5175" : "8081";
-    return `${base.replace(/:\d+$/, `:${port}`)}/${path}${path.includes("?") ? "&" : "?"}billing=return`;
+    return `${base.replace(/:\d+$/, `:${port}`)}/${path}${billingSuffix}`;
   }
-  return `${base}/${path}${path.includes("?") ? "&" : "?"}billing=return`;
+  return `${base}/${path}${billingSuffix}`;
 }
 
 async function loadCoachContact(coachId: string): Promise<{
@@ -129,8 +131,8 @@ export async function createCoachCheckoutSession(
     mode: "subscription",
     customer: customerId,
     line_items: [{ price: config.priceId, quantity: 1 }],
-    success_url: coachBillingReturnUrl(returnPath ?? "coach/settings?billing=success"),
-    cancel_url: coachBillingReturnUrl(returnPath ?? "coach/settings?billing=cancelled"),
+    success_url: coachBillingReturnUrl(returnPath ?? "/coach/settings?billing=success"),
+    cancel_url: coachBillingReturnUrl(returnPath ?? "/coach/settings?billing=cancelled"),
     client_reference_id: coachId,
     metadata: { coachId },
     subscription_data: {
@@ -160,7 +162,7 @@ export async function createCoachBillingPortalSession(
   const stripe = getStripe();
   const session = await stripe.billingPortal.sessions.create({
     customer: sub.stripeCustomerId,
-    return_url: coachBillingReturnUrl(returnPath ?? "coach/settings"),
+    return_url: coachBillingReturnUrl(returnPath ?? "/coach/settings"),
   });
 
   return { url: session.url };
