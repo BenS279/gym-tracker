@@ -4,7 +4,7 @@ import {
   createCoachBillingPortal,
   createCoachCheckout,
   fetchCoachBilling,
-} from "../api";
+} from "../../api";
 
 interface BillingState {
   billingLive: boolean;
