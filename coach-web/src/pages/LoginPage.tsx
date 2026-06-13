@@ -5,6 +5,7 @@ import { useAuth } from "../auth";
 import { isCoachBillingLocked } from "../lib/billingAccess";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
+import { IosAddToHomePrompt } from "../../../shared/ios-add-to-home/IosAddToHomePrompt";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -98,6 +99,7 @@ export function LoginPage() {
         )}
         <LegalFooterLinks />
       </div>
+      <IosAddToHomePrompt />
     </div>
   );
 }

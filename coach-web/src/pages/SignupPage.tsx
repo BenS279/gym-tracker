@@ -4,6 +4,7 @@ import { authRegister, fetchSiteConfig } from "../api";
 import { useAuth } from "../auth";
 import { IconDumbbell } from "../components/icons";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
+import { IosAddToHomePrompt } from "../../../shared/ios-add-to-home/IosAddToHomePrompt";
 
 export function SignupPage() {
   const { user, loading, refreshUser } = useAuth();
@@ -45,6 +46,7 @@ export function SignupPage() {
           </p>
           <LegalFooterLinks />
         </div>
+        <IosAddToHomePrompt />
       </div>
     );
   }
@@ -89,6 +91,7 @@ export function SignupPage() {
         <div className="login-inner">
           <p className="login-subtitle">Loading…</p>
         </div>
+        <IosAddToHomePrompt />
       </div>
     );
   }
@@ -186,6 +189,7 @@ export function SignupPage() {
         </p>
         <LegalFooterLinks />
       </div>
+      <IosAddToHomePrompt />
     </div>
   );
 }

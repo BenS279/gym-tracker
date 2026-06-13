@@ -18,6 +18,7 @@ import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
 import { LegalFooterLinks } from "../src/components/legal/LegalDocumentScreen";
+import { IosAddToHomePrompt } from "../src/components/IosAddToHomePrompt";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -137,6 +138,7 @@ export default function LoginScreen() {
 
         <LegalFooterLinks />
       </View>
+      <IosAddToHomePrompt />
     </KeyboardAvoidingView>
   );
 }

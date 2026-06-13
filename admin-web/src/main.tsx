@@ -5,6 +5,7 @@ import App from "./App";
 import { redirectAdminFromCoachPortal } from "./lib/portalHost";
 import "./styles.css";
 import "../../shared/legal/legal.css";
+import "../../shared/ios-add-to-home/ios-add-to-home.css";
 
 redirectAdminFromCoachPortal();
 

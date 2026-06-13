@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
+import { IosAddToHomePrompt } from "../../../shared/ios-add-to-home/IosAddToHomePrompt";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -59,6 +60,7 @@ export function LoginPage() {
         </button>
         <LegalFooterLinks />
       </form>
+      <IosAddToHomePrompt />
     </div>
   );
 }
