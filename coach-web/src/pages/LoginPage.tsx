@@ -2,6 +2,7 @@ import { FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { IconDumbbell } from "../components/icons";
+import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -72,6 +73,7 @@ export function LoginPage() {
             {busy ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        <LegalFooterLinks />
       </div>
     </div>
   );

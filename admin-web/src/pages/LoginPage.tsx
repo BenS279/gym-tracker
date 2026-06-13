@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import { LegalFooterLinks } from "../components/legal/LegalDocumentPage";
 
 export function LoginPage() {
   const { user, loading, login } = useAuth();
@@ -56,6 +57,7 @@ export function LoginPage() {
         <button type="submit" className="btn" disabled={busy}>
           {busy ? "Signing in…" : "Sign in"}
         </button>
+        <LegalFooterLinks />
       </form>
     </div>
   );

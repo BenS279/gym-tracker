@@ -15,6 +15,23 @@ export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function validateEmail(email: string): void {
+  const normalized = normalizeEmail(email);
+  if (!normalized) {
+    throw new Error("Email is required.");
+  }
+  if (normalized.length > 254) {
+    throw new Error("Email must be at most 254 characters.");
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    throw new Error("Enter a valid email address.");
+  }
+}
+
 export function canUserLogin(status: UserStatus, deletedAt: Date | string | null): boolean {
   if (deletedAt) return false;
   return status === "active";

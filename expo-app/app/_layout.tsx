@@ -10,6 +10,7 @@ import { ClientAppProvider } from "../src/theme/ClientAppContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
 import { CoachPreviewBanner } from "../src/components/CoachPreviewBanner";
+import { CookieConsentBanner } from "../src/components/legal/CookieConsentBanner";
 import { initCoachPreviewSandbox, isCoachPreviewActive } from "../src/lib/coachPreview";
 import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
 import { coachPortalApexUrl, isCoachPortalHost } from "../src/lib/coachPortal";
@@ -20,6 +21,7 @@ function ThemedApp() {
   return (
     <>
       <CoachPreviewBanner />
+      <CookieConsentBanner />
       <StatusBar style={settings.mode === "light" ? "dark" : "light"} />
       <Stack
         screenOptions={{
@@ -29,6 +31,7 @@ function ThemedApp() {
       >
         <Stack.Screen name="login" />
         <Stack.Screen name="reset-password" />
+        <Stack.Screen name="legal" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="check-in" />
         <Stack.Screen name="weekly-check-in" />
@@ -60,8 +63,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     const preview = isCoachPreviewActive();
     const onLogin = segments[0] === "login";
     const onResetPassword = segments[0] === "reset-password";
+    const onLegal = segments[0] === "legal";
     const onAdminDev = segments[0] === "admin-dev";
-    if (!user && !onLogin && !onAdminDev && !preview) {
+    if (!user && !onLogin && !onAdminDev && !preview && !onLegal) {
       router.replace("/login");
     } else if (user?.mustResetPassword && !onResetPassword) {
       router.replace("/reset-password");

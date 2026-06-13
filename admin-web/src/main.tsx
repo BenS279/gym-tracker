@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { redirectAdminFromCoachPortal } from "./lib/portalHost";
 import "./styles.css";
+import "../../shared/legal/legal.css";
 
 redirectAdminFromCoachPortal();
 

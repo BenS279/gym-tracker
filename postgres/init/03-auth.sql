@@ -13,12 +13,17 @@ CREATE TABLE IF NOT EXISTS users (
   blocked_reason TEXT,
   last_login_at TIMESTAMPTZ,
   last_active_at TIMESTAMPTZ,
+  email VARCHAR(254),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   must_reset_password BOOLEAN NOT NULL DEFAULT FALSE,
   CONSTRAINT chk_users_role CHECK (role IN ('user', 'admin', 'coach')),
   CONSTRAINT chk_users_status CHECK (status IN ('active', 'blocked', 'deleted'))
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_lower
+  ON users (LOWER(email))
+  WHERE email IS NOT NULL;
 
 DROP TRIGGER IF EXISTS trg_users_updated_at ON users;
 CREATE TRIGGER trg_users_updated_at

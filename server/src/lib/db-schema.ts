@@ -73,6 +73,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     users_deleted_at,
     users_must_reset_password,
     users_last_login_at,
+    users_email,
     login_events,
     admin_audit_log,
     ingredient_submissions,
@@ -85,6 +86,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     columnExists("users", "deleted_at"),
     columnExists("users", "must_reset_password"),
     columnExists("users", "last_login_at"),
+    columnExists("users", "email"),
     tableExists("login_events"),
     tableExists("admin_audit_log"),
     tableExists("ingredient_submissions"),
@@ -98,6 +100,7 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     users_deleted_at,
     users_must_reset_password,
     users_last_login_at,
+    users_email,
     login_events,
     admin_audit_log,
     ingredient_submissions,
@@ -154,6 +157,10 @@ export async function usersHasLastLoginAt(): Promise<boolean> {
 
 export async function usersHasLastActiveAt(): Promise<boolean> {
   return columnExists("users", "last_active_at");
+}
+
+export async function usersHasEmail(): Promise<boolean> {
+  return columnExists("users", "email");
 }
 
 export async function loginEventsTableExists(): Promise<boolean> {

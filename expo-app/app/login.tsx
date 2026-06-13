@@ -16,6 +16,7 @@ import { useClientApp } from "../src/theme/ClientAppContext";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
+import { LegalFooterLinks } from "../src/components/legal/LegalDocumentScreen";
 
 export default function LoginScreen() {
   const colors = useColors();
@@ -120,6 +121,8 @@ export default function LoginScreen() {
             )}
           </Pressable>
         </View>
+
+        <LegalFooterLinks />
       </View>
     </KeyboardAvoidingView>
   );

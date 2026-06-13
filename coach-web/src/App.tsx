@@ -16,6 +16,9 @@ import { MessagingPage } from "./pages/MessagingPage";
 import { ClientAppPage } from "./pages/ClientAppPage";
 import { FormsPage } from "./pages/FormsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
+import { TermsPage } from "./pages/TermsPage";
+import { CookieConsentBanner } from "./components/legal/CookieConsentBanner";
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
@@ -53,8 +56,11 @@ function ProtectedRoutes() {
 export default function App() {
   return (
     <AuthProvider>
+      <CookieConsentBanner />
       <Routes>
         <Route path="login" element={<LoginPage />} />
+        <Route path="legal/privacy" element={<PrivacyPage />} />
+        <Route path="legal/terms" element={<TermsPage />} />
         <Route path="/*" element={<ProtectedRoutes />} />
       </Routes>
     </AuthProvider>

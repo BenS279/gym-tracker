@@ -1,0 +1,117 @@
+.legal-page {
+  min-height: 100dvh;
+  padding: 1.5rem 1rem 3rem;
+  color: var(--login-text, var(--text, #0b1020));
+  background-color: var(--login-bg, var(--bg, #f6f7fb));
+  background-image: radial-gradient(
+    1200px 700px at 30% 0%,
+    var(--login-gradient, #e7ecff) 0%,
+    var(--login-bg, var(--bg, #f6f7fb)) 55%
+  );
+}
+
+.legal-inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.legal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--login-muted, var(--muted, #4b556a));
+}
+
+.legal-back {
+  color: var(--login-accent, var(--accent, #8b5cf6));
+  font-weight: 600;
+}
+
+.legal-title {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+.legal-section {
+  margin-bottom: 1.5rem;
+}
+
+.legal-section h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.legal-section p {
+  margin: 0 0 0.75rem;
+  color: inherit;
+  opacity: 0.92;
+}
+
+.legal-footer-links {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--login-muted, var(--muted, #4b556a));
+}
+
+.legal-footer-links a {
+  color: var(--login-accent, var(--accent, #8b5cf6));
+}
+
+.cookie-banner {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--login-border, var(--border, rgba(11, 16, 32, 0.12)));
+  border-radius: 14px;
+  background: var(--login-panel, var(--surface, #ffffff));
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
+}
+
+.cookie-banner-text {
+  flex: 1 1 220px;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--login-text, var(--text, #0b1020));
+}
+
+.cookie-banner-text a {
+  color: var(--login-accent, var(--accent, #8b5cf6));
+  font-weight: 600;
+}
+
+.cookie-banner-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 0.55rem 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  color: #fff;
+  background: var(--login-accent, var(--accent, #8b5cf6));
+}
+
+.cookie-banner-btn:hover {
+  filter: brightness(0.95);
+}
+
+@media (min-width: 768px) {
+  .cookie-banner {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(720px, calc(100% - 2rem));
+  }
+}

@@ -5,6 +5,7 @@ import { getSchemaHealth, schemaMigrationHint } from "./db-schema.js";
 import { jwtSecretConfigured } from "./jwt-secret.js";
 import { adminStaticStatus } from "./admin-static.js";
 import { coachStaticStatus } from "./coach-static.js";
+import { emailProviderDescription, emailProviderReady } from "./email-config.js";
 
 const REQUIRED_TABLES = [
   "daily_log",
@@ -70,6 +71,10 @@ export async function detailedHealthCheck(): Promise<Record<string, unknown>> {
   const adminStatic = adminStaticStatus();
   const coachStatic = coachStaticStatus();
   checks.jwt_secret = jwtSecretConfigured();
+  checks.email = {
+    ready: emailProviderReady(),
+    provider: emailProviderDescription(),
+  };
 
   checks.portals = {
     admin: {
