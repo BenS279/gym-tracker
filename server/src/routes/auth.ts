@@ -34,6 +34,12 @@ import {
 } from "../services/password-reset.js";
 import { updateUserProfile } from "../services/user-profile.js";
 import { generateUniqueCoachCode } from "../lib/coach-code.js";
+import { linkMemberToCoachByCode } from "../services/member-coach-link.js";
+import {
+  ensureCoachSubscription,
+  getCoachSubscription,
+  getMemberBillingAccess,
+} from "../services/coach-subscription.js";
 
 function clientIp(c: { req: { header: (name: string) => string | undefined } }): string | null {
   return (
@@ -68,27 +74,42 @@ async function publicAuthUserWithCoaching(user: {
   role: UserRole;
   must_reset_password: boolean;
   coach_code?: string | null;
+  email?: string | null;
 }) {
   const coaching = await fetchMemberCoachingStatus(user.id);
   const base = publicAuthUser(user);
-  if (user.role === "coach" && user.coach_code) {
+  const billing =
+    user.role === "user" ? await getMemberBillingAccess(user.id) : { accessAllowed: true, reason: null, coachId: null };
+  const subscription =
+    user.role === "coach" ? (await getCoachSubscription(user.id)) ?? (await ensureCoachSubscription(user.id)) : null;
+
+  const coachingPayload = {
+    isCoached: coaching.isCoached,
+    coachManagesPlans: coaching.coachManagesPlans,
+    coachDisplayName: coaching.coachDisplayName,
+    ...(billing.accessAllowed
+      ? {}
+      : { accessBlocked: true, accessBlockedReason: billing.reason }),
+  };
+
+  if (user.role === "coach") {
     return {
       ...base,
       coachCode: user.coach_code,
-      coaching: {
-        isCoached: coaching.isCoached,
-        coachManagesPlans: coaching.coachManagesPlans,
-        coachDisplayName: coaching.coachDisplayName,
-      },
+      coaching: coachingPayload,
+      subscription: subscription
+        ? {
+            status: subscription.status,
+            trialEndsAt: subscription.trialEndsAt,
+            billingEnabled: subscription.billingEnabled,
+          }
+        : null,
     };
   }
+
   return {
     ...base,
-    coaching: {
-      isCoached: coaching.isCoached,
-      coachManagesPlans: coaching.coachManagesPlans,
-      coachDisplayName: coaching.coachDisplayName,
-    },
+    coaching: coachingPayload,
   };
 }
 
@@ -432,6 +453,28 @@ authRoutes.patch("/me", authMiddleware, async (c) => {
       return c.json({ error: "User not found." }, 404);
     }
     return c.json({
+      user: await publicAuthUserWithCoaching(user),
+    });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/connect-coach", authMiddleware, async (c) => {
+  const userId = getAuthUserId(c);
+  try {
+    const body = await parseJsonBody(c);
+    const coachCode = String(body.coachCode ?? "").trim();
+    const result = await linkMemberToCoachByCode(userId, coachCode);
+    const user = await loadAuthUserRow(userId);
+    if (!user) {
+      return c.json({ error: "User not found." }, 404);
+    }
+    return c.json({
+      ok: true,
+      coachId: result.coachId,
+      coachDisplayName: result.coachDisplayName,
       user: await publicAuthUserWithCoaching(user),
     });
   } catch (err) {

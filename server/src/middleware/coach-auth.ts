@@ -7,6 +7,7 @@ import {
   userAuthStateAllowsLogin,
 } from "../lib/user-auth-state.js";
 import { touchUserActiveFireAndForget } from "../services/user-activity.js";
+import { assertCoachPortalBillingAccess } from "../services/coach-subscription.js";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -44,6 +45,9 @@ export const coachPortalAuthMiddleware = createMiddleware(async (c, next) => {
     }
     c.set("coachUserId", state.id);
     c.set("coachRole", state.role);
+    if (state.role === "coach") {
+      await assertCoachPortalBillingAccess(state.id);
+    }
     touchUserActiveFireAndForget(state.id);
     await next();
   } catch {

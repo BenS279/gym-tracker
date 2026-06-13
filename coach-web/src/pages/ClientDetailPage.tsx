@@ -160,7 +160,12 @@ export function ClientDetailPage() {
       ) : (
       <div className="panel">
         <div className="panel-body">
-          {tab === "Overview" && <ClientOverviewPanel client={client} />}
+          {tab === "Overview" && (
+            <ClientOverviewPanel
+              client={client}
+              onClientUpdated={(updated) => setClient(updated)}
+            />
+          )}
           {tab === "App settings" && (
             <>
               <h3 style={{ margin: "0 0 0.75rem", fontSize: "0.95rem" }}>Plan editing</h3>

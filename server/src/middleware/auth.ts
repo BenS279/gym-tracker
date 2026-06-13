@@ -8,6 +8,9 @@ import {
   userAuthStateAllowsLogin,
 } from "../lib/user-auth-state.js";
 import { touchUserActiveFireAndForget } from "../services/user-activity.js";
+import {
+  assertMemberBillingAccess,
+} from "../services/coach-subscription.js";
 
 declare module "hono" {
   interface ContextVariableMap {
@@ -52,8 +55,10 @@ export const authMiddleware = createMiddleware(async (c, next) => {
     const allowedDuringPasswordReset =
       path === "/change-password" ||
       path === "/me" ||
+      path === "/connect-coach" ||
       path.endsWith("/auth/change-password") ||
-      path.endsWith("/auth/me");
+      path.endsWith("/auth/me") ||
+      path.endsWith("/auth/connect-coach");
     if (state.mustResetPassword && !allowedDuringPasswordReset) {
       return c.json(
         {
@@ -68,6 +73,16 @@ export const authMiddleware = createMiddleware(async (c, next) => {
     c.set("username", state.username);
     c.set("displayName", state.displayName);
     c.set("role", state.role);
+
+    const billingExempt =
+      path === "/me" ||
+      path === "/logout" ||
+      path.endsWith("/auth/me") ||
+      path.endsWith("/auth/logout");
+    if (state.role === "user" && !billingExempt) {
+      await assertMemberBillingAccess(state.id);
+    }
+
     touchUserActiveFireAndForget(state.id);
     await next();
   } catch {

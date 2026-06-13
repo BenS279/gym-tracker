@@ -106,6 +106,31 @@ coachClientsRoutes.get("/:clientId/plan-control", async (c) => {
   }
 });
 
+coachClientsRoutes.patch("/:clientId/link-status", async (c) => {
+  const coachId = getCoachUserId(c);
+  const clientId = c.req.param("clientId");
+  const isAdmin = getCoachRole(c) === "admin";
+
+  try {
+    const body = await parseJsonBody(c);
+    const status = String(body.status ?? "");
+    if (status !== "active" && status !== "paused" && status !== "archived") {
+      jsonError(400, "status must be active, paused, or archived.");
+    }
+    const { updateCoachClientLinkStatus } = await import("../../services/member-coach-link.js");
+    const result = await updateCoachClientLinkStatus(
+      coachId,
+      clientId,
+      isAdmin,
+      status
+    );
+    return c.json(result);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
 coachClientsRoutes.patch("/:clientId/plan-control", async (c) => {
   const coachId = getCoachUserId(c);
   const clientId = c.req.param("clientId");

@@ -5,6 +5,23 @@ import { canOpenCoachDashboard, openCoachDashboard } from "../lib/coachImpersona
 
 type UserRole = "user" | "coach" | "admin";
 
+type CoachSubscriptionStatus =
+  | "trialing"
+  | "active"
+  | "complimentary"
+  | "past_due"
+  | "suspended"
+  | "cancelled";
+
+interface CoachSubscription {
+  coachId: string;
+  status: CoachSubscriptionStatus;
+  trialEndsAt: string | null;
+  billingEnabled: boolean;
+  suspendedAt: string | null;
+  suspendedReason: string | null;
+}
+
 interface UserDetail {
   user: {
     id: string;
@@ -20,6 +37,7 @@ interface UserDetail {
     blockedAt: string | null;
     blockedReason: string | null;
   };
+  subscription: CoachSubscription | null;
   stats: {
     dailyLogCount: number;
     workoutSessionCount: number;
@@ -36,6 +54,8 @@ export function UserDetailPage() {
   const [newPassword, setNewPassword] = useState("");
   const [forceResetOnLogin, setForceResetOnLogin] = useState(false);
   const [role, setRole] = useState<UserRole>("user");
+  const [subStatus, setSubStatus] = useState<CoachSubscriptionStatus>("complimentary");
+  const [subReason, setSubReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [openingCoach, setOpeningCoach] = useState(false);
 
@@ -46,6 +66,10 @@ export function UserDetailPage() {
       const res = await apiFetch<UserDetail>(`/users/${id}`);
       setData(res);
       setRole(res.user.role);
+      if (res.subscription) {
+        setSubStatus(res.subscription.status);
+        setSubReason(res.subscription.suspendedReason ?? "");
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load user.");
     }
@@ -130,6 +154,25 @@ export function UserDetailPage() {
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Delete failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveSubscription() {
+    if (!id || !data || data.user.role !== "coach") return;
+    setBusy(true);
+    try {
+      await apiFetch(`/users/${id}/subscription`, {
+        method: "PATCH",
+        body: {
+          status: subStatus,
+          reason: subStatus === "suspended" ? subReason.trim() || undefined : undefined,
+        },
+      });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update subscription.");
     } finally {
       setBusy(false);
     }
@@ -292,6 +335,67 @@ export function UserDetailPage() {
               </button>
             )}
           </div>
+        </div>
+      ) : null}
+
+      {u.role === "coach" && data.subscription ? (
+        <div className="card">
+          <h2>Coach subscription</h2>
+          <p className="muted">
+            Controls coach portal access and linked clients. Billing is not live yet — use{" "}
+            <strong>complimentary</strong> for free access.
+          </p>
+          <p>
+            Current status:{" "}
+            <span
+              className={`badge ${
+                data.subscription.status === "suspended" ||
+                data.subscription.status === "cancelled" ||
+                data.subscription.status === "past_due"
+                  ? "badge-blocked"
+                  : "badge-active"
+              }`}
+            >
+              {data.subscription.status}
+            </span>
+            {data.subscription.billingEnabled ? " · billing enabled" : " · billing off"}
+          </p>
+          {data.subscription.suspendedAt ? (
+            <p className="muted">
+              Suspended {new Date(data.subscription.suspendedAt).toLocaleString()}
+              {data.subscription.suspendedReason
+                ? ` — ${data.subscription.suspendedReason}`
+                : ""}
+            </p>
+          ) : null}
+          <div className="field">
+            <label>Status</label>
+            <select
+              value={subStatus}
+              onChange={(e) => setSubStatus(e.target.value as CoachSubscriptionStatus)}
+            >
+              <option value="complimentary">complimentary (free access)</option>
+              <option value="trialing">trialing</option>
+              <option value="active">active</option>
+              <option value="past_due">past_due (blocked)</option>
+              <option value="suspended">suspended (blocked)</option>
+              <option value="cancelled">cancelled (blocked)</option>
+            </select>
+          </div>
+          {subStatus === "suspended" ? (
+            <div className="field">
+              <label>Suspension reason (optional)</label>
+              <input value={subReason} onChange={(e) => setSubReason(e.target.value)} />
+            </div>
+          ) : null}
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy || subStatus === data.subscription.status}
+            onClick={saveSubscription}
+          >
+            Save subscription
+          </button>
         </div>
       ) : null}
 

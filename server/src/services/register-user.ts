@@ -138,6 +138,11 @@ export async function registerUser(input: RegisterUserInput): Promise<RegisterUs
     );
   }
 
+  if (role === "coach") {
+    const { ensureCoachSubscription } = await import("./coach-subscription.js");
+    await ensureCoachSubscription(userId);
+  }
+
   return {
     userId,
     username,

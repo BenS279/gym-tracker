@@ -290,6 +290,16 @@ export function createClient(body: {
   return apiFetch("/clients", { method: "POST", body });
 }
 
+export function updateClientLinkStatus(
+  clientId: string,
+  status: CoachClient["linkStatus"]
+): Promise<{ clientId: string; status: CoachClient["linkStatus"] }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/link-status`, {
+    method: "PATCH",
+    body: { status },
+  });
+}
+
 function clientProgramsPath(clientId: string, query?: Record<string, string | number>) {
   const base = `/clients/${encodeURIComponent(clientId)}/workout-programs`;
   if (!query || Object.keys(query).length === 0) return base;

@@ -4,6 +4,8 @@ export interface MemberCoachingInfo {
   isCoached: boolean;
   coachManagesPlans: boolean;
   coachDisplayName: string | null;
+  accessBlocked?: boolean;
+  accessBlockedReason?: string | null;
 }
 
 export interface AuthUser {

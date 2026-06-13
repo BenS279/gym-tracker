@@ -153,6 +153,24 @@ export default function ProfileScreen() {
         </MutedText>
       ) : null}
 
+      {user?.coaching?.accessBlocked ? (
+        <MutedText error style={styles.cardIntro}>
+          {user.coaching.accessBlockedReason ??
+            "Your coach's account is inactive. App access is paused."}
+        </MutedText>
+      ) : null}
+
+      <ProfilePlaceholderRow
+        icon="people-outline"
+        title="Coaching"
+        description={
+          user?.coaching?.isCoached
+            ? `Linked to ${user.coaching.coachDisplayName?.trim() || "your coach"}.`
+            : "Connect to your coach with a code."
+        }
+        href="/profile/coaching"
+      />
+
       <ProfilePlaceholderRow
         icon="person-circle-outline"
         title="Personal details"

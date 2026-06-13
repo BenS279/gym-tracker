@@ -167,6 +167,10 @@ export async function usersHasCoachCode(): Promise<boolean> {
   return columnExists("users", "coach_code");
 }
 
+export async function coachSubscriptionsTableExists(): Promise<boolean> {
+  return tableExists("coach_subscriptions");
+}
+
 export async function passwordResetTokensTableExists(): Promise<boolean> {
   return tableExists("password_reset_tokens");
 }

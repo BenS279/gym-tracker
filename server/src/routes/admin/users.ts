@@ -20,6 +20,12 @@ import {
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { hardDeleteUserAccount } from "../../services/delete-user-account.js";
+import {
+  ensureCoachSubscription,
+  getCoachSubscription,
+  updateCoachSubscription,
+  type CoachSubscriptionStatus,
+} from "../../services/coach-subscription.js";
 
 interface UserListRow {
   id: string;
@@ -303,8 +309,57 @@ adminUsersRoutes.get("/:id", async (c) => {
         workoutSessionCount: Number(sessionRes.rows[0]?.c) || 0,
         hasRoadmap: Number(roadmapRes.rows[0]?.c) > 0,
       },
+      subscription:
+        row.role === "coach"
+          ? (await getCoachSubscription(id)) ?? (await ensureCoachSubscription(id))
+          : null,
     });
   } catch (err) {
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+adminUsersRoutes.patch("/:id/subscription", async (c) => {
+  const adminId = getAdminId(c);
+  try {
+    const id = c.req.param("id");
+    const row = await getUserRow(id);
+    if (!row) {
+      return c.json({ error: "User not found." }, 404);
+    }
+    if (row.role !== "coach") {
+      return c.json({ error: "Subscription applies to coach accounts only." }, 400);
+    }
+
+    const body = await parseJsonBody(c);
+    const status = String(body.status ?? "") as CoachSubscriptionStatus;
+    const allowed: CoachSubscriptionStatus[] = [
+      "trialing",
+      "active",
+      "complimentary",
+      "past_due",
+      "suspended",
+      "cancelled",
+    ];
+    if (!allowed.includes(status)) {
+      return c.json({ error: "Invalid subscription status." }, 400);
+    }
+
+    const subscription = await updateCoachSubscription(id, {
+      status,
+      suspendedReason:
+        body.reason != null ? String(body.reason).trim() : undefined,
+    });
+
+    await recordAdminAudit(adminId, "coach.subscription", {
+      targetType: "user",
+      targetId: id,
+      metadata: { status },
+    });
+
+    return c.json({ subscription });
+  } catch (err) {
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
