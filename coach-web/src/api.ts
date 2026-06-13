@@ -359,10 +359,11 @@ export function sendClientMessage(
 export function createClient(body: {
   username: string;
   displayName?: string;
+  email?: string;
   password?: string;
   mustResetPassword?: boolean;
   coachManagesPlans?: boolean;
-}): Promise<{ client: CoachClient }> {
+}): Promise<{ client: CoachClient; inviteSent?: boolean; inviteError?: string }> {
   return apiFetch("/clients", { method: "POST", body });
 }
 

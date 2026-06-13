@@ -3,17 +3,24 @@ import {
   coachClientsTableExists,
   userProfileSelectColumns,
   usersHasAdminProfileColumns,
+  usersHasEmail,
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
+import { emailProviderReady } from "../lib/email-config.js";
+import { getAppPublicUrl } from "../lib/app-url.js";
 import { jsonError } from "../lib/http.js";
 import { hashPassword } from "../lib/password.js";
 import {
+  normalizeEmail,
   normalizeUsername,
   slugUserId,
+  validateEmail,
   validatePassword,
   type UserRole,
 } from "../lib/user-account.js";
 import { assertCoachCanAccessClient } from "./coaching-access.js";
+import { generateInvitePassword, sendClientInviteEmail } from "./client-invite.js";
+import { getCoachPortal } from "./coach-portals.js";
 
 export type CoachClientLinkStatus = "active" | "paused" | "archived";
 
@@ -241,25 +248,71 @@ export async function getCoachClient(
   return { ...base, adherencePercent: adherence, activeProgramName: program };
 }
 
+export interface LinkOrCreateCoachClientResult {
+  client: CoachClientSummary;
+  inviteSent: boolean;
+  inviteError?: string;
+}
+
+async function resolveCoachInvitePortalUrl(coachId: string): Promise<string> {
+  const portal = await getCoachPortal(coachId);
+  if (portal?.status === "active" && portal.portalUrl) {
+    return portal.portalUrl;
+  }
+  return getAppPublicUrl();
+}
+
+async function fetchCoachDisplayName(coachId: string): Promise<string> {
+  const res = await query<{ display_name: string }>(
+    `SELECT display_name FROM users WHERE id = $1 LIMIT 1`,
+    [coachId]
+  );
+  return res.rows[0]?.display_name?.trim() ?? "Your coach";
+}
+
 export async function linkOrCreateCoachClient(
   coachId: string,
   isAdmin: boolean,
   body: Record<string, unknown>
-): Promise<CoachClientSummary> {
+): Promise<LinkOrCreateCoachClientResult> {
   if (!(await coachClientsTableExists())) {
     jsonError(503, "Coaching is not set up yet. Run database migrations.");
   }
 
   const username = normalizeUsername(String(body.username ?? ""));
   const displayNameInput = String(body.displayName ?? "").trim();
+  const emailInput = String(body.email ?? "").trim();
   const password = String(body.password ?? "");
   const coachManagesPlans = body.coachManagesPlans !== false;
   const mustResetPassword = body.mustResetPassword === true;
-  const creatingNew = Boolean(password);
+  const inviteByEmail = Boolean(emailInput && !password);
+  const creatingNew = Boolean(password) || inviteByEmail;
   const targetCoachId = coachId;
 
   if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
     jsonError(400, "Username must be 2–64 characters (letters, numbers, underscore, hyphen).");
+  }
+
+  if (inviteByEmail) {
+    if (!(await usersHasEmail())) {
+      jsonError(503, "Email is not set up yet. Run database migrations.");
+    }
+    if (!emailProviderReady()) {
+      jsonError(
+        503,
+        "Email is not configured on the server. Ask your administrator to set up Resend before inviting clients."
+      );
+    }
+    try {
+      validateEmail(emailInput);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid email.");
+    }
+  }
+
+  let normalizedEmail: string | null = null;
+  if (emailInput) {
+    normalizedEmail = normalizeEmail(emailInput);
   }
 
   const profileCols = await userProfileSelectColumns();
@@ -271,27 +324,55 @@ export async function linkOrCreateCoachClient(
   );
 
   let clientId: string;
+  let inviteSent = false;
+  let inviteError: string | undefined;
 
   if (creatingNew) {
     if (userRes.rows[0]) {
       jsonError(409, "That username is already taken.");
     }
-    try {
-      validatePassword(password);
-    } catch (e) {
-      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
+
+    if (normalizedEmail && (await usersHasEmail())) {
+      const emailTaken = await query<{ id: string }>(
+        `SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1`,
+        [normalizedEmail]
+      );
+      if (emailTaken.rows[0]) {
+        jsonError(409, "That email is already registered.");
+      }
     }
 
     clientId = userId;
     const displayName = displayNameInput || username;
-    const passwordHash = hashPassword(password);
-    const hasMustReset = await usersHasMustResetPassword();
+    const passwordToUse = inviteByEmail ? generateInvitePassword() : password;
+    try {
+      validatePassword(passwordToUse);
+    } catch (e) {
+      jsonError(400, e instanceof Error ? e.message : "Invalid password.");
+    }
 
-    if (hasMustReset) {
+    const passwordHash = hashPassword(passwordToUse);
+    const hasMustReset = await usersHasMustResetPassword();
+    const hasEmail = await usersHasEmail();
+    const resetOnLogin = inviteByEmail ? true : mustResetPassword;
+
+    if (hasEmail && hasMustReset) {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, email, role, status, must_reset_password)
+         VALUES ($1, $2, $3, $4, $5, 'user', 'active', $6)`,
+        [clientId, username, displayName, passwordHash, normalizedEmail, resetOnLogin]
+      );
+    } else if (hasEmail) {
+      await query(
+        `INSERT INTO users (id, username, display_name, password_hash, email, role, status)
+         VALUES ($1, $2, $3, $4, $5, 'user', 'active')`,
+        [clientId, username, displayName, passwordHash, normalizedEmail]
+      );
+    } else if (hasMustReset) {
       await query(
         `INSERT INTO users (id, username, display_name, password_hash, role, status, must_reset_password)
          VALUES ($1, $2, $3, $4, 'user', 'active', $5)`,
-        [clientId, username, displayName, passwordHash, mustResetPassword]
+        [clientId, username, displayName, passwordHash, resetOnLogin]
       );
     } else {
       await query(
@@ -306,9 +387,32 @@ export async function linkOrCreateCoachClient(
        VALUES ($1, $2, 'active', $3)`,
       [targetCoachId, clientId, coachManagesPlans]
     );
+
+    if (inviteByEmail && normalizedEmail) {
+      try {
+        const [coachDisplayName, portalBaseUrl] = await Promise.all([
+          fetchCoachDisplayName(targetCoachId),
+          resolveCoachInvitePortalUrl(targetCoachId),
+        ]);
+        await sendClientInviteEmail({
+          clientEmail: normalizedEmail,
+          clientDisplayName: displayName,
+          coachDisplayName,
+          portalBaseUrl,
+          userId: clientId,
+        });
+        inviteSent = true;
+      } catch (err) {
+        inviteError =
+          err instanceof Error ? err.message : "Could not send invitation email.";
+      }
+    }
   } else {
     if (!userRes.rows[0]) {
-      jsonError(404, "No account found with that username. Enter a password to create a new client.");
+      jsonError(
+        404,
+        "No account found with that username. Enter an email to invite a new client."
+      );
     }
     const existing = userRes.rows[0];
     if ((existing.role as UserRole) === "admin" || (existing.role as UserRole) === "coach") {
@@ -338,5 +442,6 @@ export async function linkOrCreateCoachClient(
     }
   }
 
-  return getCoachClient(coachId, clientId, isAdmin);
+  const client = await getCoachClient(coachId, clientId, isAdmin);
+  return { client, inviteSent, inviteError };
 }

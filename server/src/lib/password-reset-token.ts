@@ -3,7 +3,7 @@ import { query } from "../db.js";
 import { passwordResetTokensTableExists } from "./db-schema.js";
 
 const TOKEN_BYTES = 32;
-const TOKEN_TTL_MS = 60 * 60 * 1000;
+const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 function hashToken(token: string): string {
   return crypto.createHash("sha256").update(token).digest("hex");
@@ -13,7 +13,10 @@ export function generatePasswordResetToken(): string {
   return crypto.randomBytes(TOKEN_BYTES).toString("base64url");
 }
 
-export async function createPasswordResetToken(userId: string): Promise<string> {
+export async function createPasswordResetToken(
+  userId: string,
+  ttlMs: number = DEFAULT_TOKEN_TTL_MS
+): Promise<string> {
   if (!(await passwordResetTokensTableExists())) {
     throw new Error("Password reset is not set up yet. Run database migrations.");
   }
@@ -21,7 +24,7 @@ export async function createPasswordResetToken(userId: string): Promise<string> 
   const token = generatePasswordResetToken();
   const tokenHash = hashToken(token);
   const id = crypto.randomBytes(16).toString("hex");
-  const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
+  const expiresAt = new Date(Date.now() + ttlMs);
 
   await query(`UPDATE password_reset_tokens SET used_at = NOW() WHERE user_id = $1 AND used_at IS NULL`, [
     userId,

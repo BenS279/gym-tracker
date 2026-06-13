@@ -66,8 +66,8 @@ coachClientsRoutes.post("/", async (c) => {
   const isAdmin = getCoachRole(c) === "admin";
   try {
     const body = await parseJsonBody(c);
-    const client = await linkOrCreateCoachClient(coachId, isAdmin, body);
-    return c.json({ client }, 201);
+    const result = await linkOrCreateCoachClient(coachId, isAdmin, body);
+    return c.json(result, 201);
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

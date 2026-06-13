@@ -8,6 +8,12 @@ export function memberRecoverPasswordUrl(token: string): string {
   return `${getAppPublicUrl()}/recover-password?token=${encodeURIComponent(token)}`;
 }
 
+/** Password reset / invite link for a specific site origin (e.g. coach client portal). */
+export function recoverPasswordUrlForSite(baseUrl: string, token: string): string {
+  const base = baseUrl.trim().replace(/\/$/, "");
+  return `${base}/recover-password?token=${encodeURIComponent(token)}`;
+}
+
 export function coachRecoverPasswordUrl(token: string): string {
   const base = getAppPublicUrl();
   if (base.includes("localhost")) {

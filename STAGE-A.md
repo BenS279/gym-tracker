@@ -54,7 +54,7 @@ Send the coach (private channel, not email if password is in plain text):
 | Profile | `/coach/settings` | Confirm email; copy **coach code** |
 | Client app | `/coach/app` | Branding, modules, theme |
 | Portal URL | `/coach/app` → Client portal | Pick subdomain e.g. `strivecoaching` → **Save** |
-| Clients | `/coach/clients` | **Add client** or share coach code |
+| Clients | `/coach/clients` | **Invite new client** (email) or share coach code |
 
 **Client portal:** `https://{slug}.yourpt.app`  
 **Verify:** `GET https://{slug}.yourpt.app/api/public/portal` → JSON
@@ -66,9 +66,11 @@ Send the coach (private channel, not email if password is in plain text):
 - Client opens `https://yourpt.app/signup` or `https://{slug}.yourpt.app/signup`
 - Enters coach code during signup
 
-**Option B — Coach creates client**
+**Option B — Coach invites client**
 
-- Coach → **Clients** → **Add client** (create account or link existing username)
+- Coach → **Clients** → **Invite new client** — username, display name, and email
+- Client gets an email with a link to set their password on the coach portal (e.g. `https://strivecoaching.yourpt.app/recover-password?...`)
+- Set the portal subdomain under **Client app** first for a branded link; otherwise the link uses `yourpt.app`
 
 **Option C — Admin CLI**
 
