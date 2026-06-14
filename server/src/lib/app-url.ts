@@ -14,6 +14,12 @@ export function recoverPasswordUrlForSite(baseUrl: string, token: string): strin
   return `${base}/recover-password?token=${encodeURIComponent(token)}`;
 }
 
+/** Client approves a coach link request from email. */
+export function acceptCoachLinkUrlForSite(baseUrl: string, token: string): string {
+  const base = baseUrl.trim().replace(/\/$/, "");
+  return `${base}/accept-coach-link?token=${encodeURIComponent(token)}`;
+}
+
 export function coachRecoverPasswordUrl(token: string): string {
   const base = getAppPublicUrl();
   if (base.includes("localhost")) {

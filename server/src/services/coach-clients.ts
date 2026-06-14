@@ -20,6 +20,7 @@ import {
 } from "../lib/user-account.js";
 import { assertCoachCanAccessClient } from "./coaching-access.js";
 import { generateInvitePassword, sendClientInviteEmail } from "./client-invite.js";
+import { createCoachClientLinkRequest } from "./coach-client-link-request.js";
 import { getCoachPortal } from "./coach-portals.js";
 
 export type CoachClientLinkStatus = "active" | "paused" | "archived";
@@ -249,9 +250,12 @@ export async function getCoachClient(
 }
 
 export interface LinkOrCreateCoachClientResult {
-  client: CoachClientSummary;
+  client?: CoachClientSummary;
   inviteSent: boolean;
   inviteError?: string;
+  linkRequestSent?: boolean;
+  linkRequestError?: string;
+  pendingApproval?: boolean;
 }
 
 async function resolveCoachInvitePortalUrl(coachId: string): Promise<string> {
@@ -427,18 +431,25 @@ export async function linkOrCreateCoachClient(
     if (link.rows[0] && link.rows[0].coach_id !== targetCoachId) {
       jsonError(409, "This user is already assigned to another coach.");
     }
-    if (!link.rows[0]) {
-      await query(
-        `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
-         VALUES ($1, $2, 'active', $3)`,
-        [targetCoachId, clientId, coachManagesPlans]
-      );
-    } else {
+    if (link.rows[0]) {
       await query(
         `UPDATE coach_clients SET status = 'active', coach_manages_plans = $3
          WHERE client_id = $1 AND coach_id = $2`,
         [clientId, targetCoachId, coachManagesPlans]
       );
+    } else {
+      const linkRequest = await createCoachClientLinkRequest({
+        coachId: targetCoachId,
+        clientId,
+        clientDisplayName: existing.display_name?.trim() || username,
+        coachManagesPlans,
+      });
+      return {
+        inviteSent: false,
+        pendingApproval: true,
+        linkRequestSent: linkRequest.linkRequestSent,
+        linkRequestError: linkRequest.linkRequestError,
+      };
     }
   }
 

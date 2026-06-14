@@ -223,6 +223,10 @@ export async function coachClientsTableExists(): Promise<boolean> {
   return tableExists("coach_clients");
 }
 
+export async function coachClientLinkRequestsTableExists(): Promise<boolean> {
+  return tableExists("coach_client_link_requests");
+}
+
 export async function exerciseCatalogHasApprovalColumns(): Promise<boolean> {
   const [approval, submittedBy] = await Promise.all([
     columnExists("exercise_catalog", "approval_status"),

@@ -34,6 +34,10 @@ import {
   requestPasswordReset,
   resetPasswordWithToken,
 } from "../services/password-reset.js";
+import {
+  acceptCoachClientLinkRequest,
+  previewCoachClientLinkRequest,
+} from "../services/coach-client-link-request.js";
 import { updateUserProfile } from "../services/user-profile.js";
 import { generateUniqueCoachCode } from "../lib/coach-code.js";
 import { linkMemberToCoachByCode } from "../services/member-coach-link.js";
@@ -445,6 +449,35 @@ authRoutes.post("/reset-password", async (c) => {
     if (err instanceof Error && err.message.includes("invalid or has expired")) {
       return c.json({ error: err.message }, 400);
     }
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.get("/coach-link-request", async (c) => {
+  try {
+    const token = String(c.req.query("token") ?? "").trim();
+    if (!token) {
+      jsonError(400, "Token is required.");
+    }
+    const preview = await previewCoachClientLinkRequest(token);
+    return c.json(preview);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+authRoutes.post("/accept-coach-link", async (c) => {
+  try {
+    const body = await parseJsonBody(c);
+    const token = String(body.token ?? "").trim();
+    if (!token) {
+      jsonError(400, "Token is required.");
+    }
+    const result = await acceptCoachClientLinkRequest(token);
+    return c.json(result);
+  } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: routeErrorMessage(err) }, 500);
   }

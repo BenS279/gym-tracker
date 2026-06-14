@@ -43,6 +43,15 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
       });
       if (result.inviteSent) {
         setSuccess(`Invitation email sent to ${email.trim()}.`);
+      } else if (result.pendingApproval) {
+        if (result.linkRequestSent) {
+          setSuccess(
+            "Approval email sent to the member. They must accept before appearing on your roster."
+          );
+        } else {
+          setSuccess("Link request could not be emailed.");
+          setError(result.linkRequestError || "Could not send approval email.");
+        }
       } else if (result.inviteError) {
         setSuccess(
           "Client added, but the invitation email could not be sent. They can use Forgot password on your portal."
@@ -51,8 +60,14 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
       } else if (linkExisting) {
         setSuccess("Existing member linked to your roster.");
       }
-      onCreated();
-      if (result.inviteSent || linkExisting) {
+      if (result.client) {
+        onCreated();
+      }
+      if (
+        result.inviteSent ||
+        result.client ||
+        (result.pendingApproval && result.linkRequestSent)
+      ) {
         setTimeout(() => {
           resetForm();
           onClose();
@@ -74,7 +89,7 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
         <h2>{linkExisting ? "Link existing client" : "Invite new client"}</h2>
         <p className="muted" style={{ marginTop: 0, fontSize: "0.875rem" }}>
           {linkExisting
-            ? "Connect a member who already has an account (username only)."
+            ? "Connect a member who already has an account. They must approve by email before joining your roster."
             : "We will email them a link to set their password on your client portal."}
         </p>
 
@@ -156,7 +171,7 @@ export function AddClientModal({ open, onClose, onCreated }: AddClientModalProps
               (!linkExisting && !email.trim())
             }
           >
-            {busy ? "Saving…" : linkExisting ? "Link client" : "Send invitation"}
+            {busy ? "Saving…" : linkExisting ? "Send approval request" : "Send invitation"}
           </button>
           <button
             type="button"

@@ -387,7 +387,14 @@ export function createClient(body: {
   password?: string;
   mustResetPassword?: boolean;
   coachManagesPlans?: boolean;
-}): Promise<{ client: CoachClient; inviteSent?: boolean; inviteError?: string }> {
+}): Promise<{
+  client?: CoachClient;
+  inviteSent?: boolean;
+  inviteError?: string;
+  linkRequestSent?: boolean;
+  linkRequestError?: string;
+  pendingApproval?: boolean;
+}> {
   return apiFetch("/clients", { method: "POST", body });
 }
 
