@@ -46,9 +46,36 @@ function loadTestEnabled(): boolean {
   return process.env.LOAD_TEST_ENABLED === "true";
 }
 
-function maxClients(): number {
+const DEFAULT_MAX_CLIENTS = 1000;
+const ABSOLUTE_MAX_CLIENTS = 10_000;
+
+let maxClientsLimit = resolveInitialMaxClients();
+
+function resolveInitialMaxClients(): number {
   const configured = Number(process.env.LOAD_TEST_MAX_CLIENTS);
-  return Number.isFinite(configured) && configured > 0 ? configured : 200;
+  if (Number.isFinite(configured) && configured > 0) {
+    return Math.min(Math.trunc(configured), ABSOLUTE_MAX_CLIENTS);
+  }
+  return DEFAULT_MAX_CLIENTS;
+}
+
+function maxClients(): number {
+  return maxClientsLimit;
+}
+
+export function setLoadTestMaxClientsLimit(limit: number): LoadTestStatus {
+  if (!loadTestEnabled()) {
+    throw new Error("Load testing is disabled. Set LOAD_TEST_ENABLED=true on the server.");
+  }
+  if (!Number.isFinite(limit) || limit < 1) {
+    throw new Error("maxClients must be a positive number.");
+  }
+  maxClientsLimit = Math.max(1, Math.min(Math.trunc(limit), ABSOLUTE_MAX_CLIENTS));
+  if (running && targetClients > maxClientsLimit) {
+    targetClients = maxClientsLimit;
+    syncWorkers();
+  }
+  return getLoadTestStatus();
 }
 
 function baseUrl(): string {

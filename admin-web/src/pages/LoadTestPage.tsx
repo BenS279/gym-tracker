@@ -75,6 +75,7 @@ function formatLoad(load: number[]): string {
 export function LoadTestPage() {
   const [data, setData] = useState<MetricsResponse | null>(null);
   const [clientCount, setClientCount] = useState(10);
+  const [maxClientLimit, setMaxClientLimit] = useState(1000);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -85,6 +86,8 @@ export function LoadTestPage() {
     try {
       const res = await apiFetch<MetricsResponse>("/load-test/metrics");
       setData(res);
+      setMaxClientLimit(res.loadTest.maxClients);
+      setClientCount((current) => Math.min(current, res.loadTest.maxClients));
       setDisabledReason(null);
       setError("");
     } catch (e) {
@@ -152,6 +155,18 @@ export function LoadTestPage() {
     );
   }
 
+  function onUpdateMaxLimit(e: FormEvent) {
+    e.preventDefault();
+    void runAction(
+      () =>
+        apiFetch<LoadTestStatus>("/load-test/max-clients", {
+          method: "PATCH",
+          body: { maxClients: maxClientLimit },
+        }),
+      `Max client limit set to ${maxClientLimit}.`
+    );
+  }
+
   if (disabledReason) {
     return (
       <>
@@ -189,18 +204,44 @@ export function LoadTestPage() {
           Each simulated client repeatedly hits public API routes (health, site config) with realistic
           pauses between requests. Use this on staging or local infrastructure only.
         </p>
-        <form onSubmit={onStart} className="form-row" style={{ alignItems: "flex-end", gap: "1rem" }}>
+        <form onSubmit={onStart} className="form-row" style={{ alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
           <label style={{ flex: "0 0 auto" }}>
             Simulated clients
             <input
               type="number"
               min={1}
-              max={loadTest?.maxClients ?? 200}
+              max={loadTest?.maxClients ?? maxClientLimit}
               value={clientCount}
-              onChange={(e) => setClientCount(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) =>
+                setClientCount(
+                  Math.max(1, Math.min(Number(e.target.value) || 1, loadTest?.maxClients ?? maxClientLimit))
+                )
+              }
               style={{ display: "block", marginTop: "0.35rem", width: "8rem" }}
             />
           </label>
+          <label style={{ flex: "0 0 auto" }}>
+            Max client limit
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={maxClientLimit}
+              onChange={(e) => setMaxClientLimit(Math.max(1, Math.min(Number(e.target.value) || 1, 10000)))}
+              style={{ display: "block", marginTop: "0.35rem", width: "8rem" }}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={busy}
+            onClick={(e) => {
+              e.preventDefault();
+              void onUpdateMaxLimit(e as unknown as FormEvent);
+            }}
+          >
+            Save max limit
+          </button>
           {!loadTest?.running ? (
             <button type="submit" className="btn" disabled={busy}>
               Start load test
@@ -233,10 +274,11 @@ export function LoadTestPage() {
             {loadTest.running ? (
               <>
                 {" "}
-                · {loadTest.clients} active workers (target {loadTest.targetClients}) · max{" "}
-                {loadTest.maxClients}
+                · {loadTest.clients} active workers (target {loadTest.targetClients})
               </>
             ) : null}
+            {" "}
+            · max {loadTest.maxClients} simulated clients
             <br />
             Target: {loadTest.baseUrl}
           </p>

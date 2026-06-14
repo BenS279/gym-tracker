@@ -21,18 +21,19 @@ import {
 } from "./components/icons";
 
 const NAV_BASE = [
-  { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
-  { to: "/clients", label: "Clients", icon: IconUsers },
+  { to: "/", label: "Dashboard", mobileLabel: "Home", icon: IconDashboard, end: true },
+  { to: "/clients", label: "Clients", mobileLabel: "Clients", icon: IconUsers },
   {
     to: "/weekly-check-ins",
     label: "Weekly check-ins",
+    mobileLabel: "Check-ins",
     icon: IconClipboard,
     badgeKey: "weeklyCheckIns" as const,
   },
-  { to: "/messaging", label: "Messaging", icon: IconMessage },
-  { to: "/forms", label: "Forms", icon: IconForms },
-  { to: "/app", label: "Client app", icon: IconPhone },
-  { to: "/settings", label: "Settings", icon: IconSettings },
+  { to: "/messaging", label: "Messaging", mobileLabel: "Messages", icon: IconMessage },
+  { to: "/forms", label: "Forms", mobileLabel: "Forms", icon: IconForms },
+  { to: "/app", label: "Client app", mobileLabel: "App", icon: IconPhone },
+  { to: "/settings", label: "Settings", mobileLabel: "Settings", icon: IconSettings },
 ];
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
@@ -55,6 +56,42 @@ function coachFirstName(displayName: string | undefined, username: string | unde
   if (fromDisplay) return fromDisplay;
   if (username) return username;
   return "Coach";
+}
+
+type NavItem = {
+  to: string;
+  label: string;
+  mobileLabel?: string;
+  icon: (props: { size?: number; className?: string }) => JSX.Element;
+  end?: boolean;
+  badge?: number;
+  badgeVariant?: "accent" | "danger";
+};
+
+function CoachNavLink({
+  item,
+  className,
+  mobile = false,
+}: {
+  item: NavItem;
+  className?: string;
+  mobile?: boolean;
+}) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.end}
+      className={({ isActive }) =>
+        `${className ?? "nav-link"}${isActive ? " active" : ""}`
+      }
+    >
+      <item.icon size={mobile ? 20 : 18} />
+      {mobile ? (item.mobileLabel ?? item.label) : item.label}
+      {item.badge != null ? (
+        <span className={`nav-badge ${item.badgeVariant ?? ""}`}>{item.badge}</span>
+      ) : null}
+    </NavLink>
+  );
 }
 
 export function Layout() {
@@ -88,9 +125,9 @@ export function Layout() {
     return () => window.removeEventListener("coach-dashboard-refresh", onRefresh);
   }, [refreshBadge]);
 
-  const navItems = useMemo(() => {
+  const navItems = useMemo((): NavItem[] => {
     if (billingLocked) {
-      return [{ to: "/settings", label: "Billing", icon: IconSettings, end: true }];
+      return [{ to: "/settings", label: "Billing", mobileLabel: "Billing", icon: IconSettings, end: true }];
     }
     return NAV_BASE.map((item) => {
       if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
@@ -130,20 +167,9 @@ export function Layout() {
           </div>
         </div>
 
-        <nav className="nav-section" aria-label="Coach navigation">
+        <nav className="nav-section coach-sidebar-nav" aria-label="Coach navigation">
           {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}
-            >
-              <item.icon />
-              {item.label}
-              {"badge" in item && item.badge != null ? (
-                <span className={`nav-badge ${item.badgeVariant ?? ""}`}>{item.badge}</span>
-              ) : null}
-            </NavLink>
+            <CoachNavLink key={item.to} item={item} />
           ))}
         </nav>
 
@@ -226,6 +252,12 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <nav className="coach-bottom-nav" aria-label="Coach navigation">
+        {navItems.map((item) => (
+          <CoachNavLink key={`mobile-${item.to}`} item={item} className="coach-bottom-nav-link" mobile />
+        ))}
+      </nav>
 
       <AddClientModal
         open={!billingLocked && addClientOpen}

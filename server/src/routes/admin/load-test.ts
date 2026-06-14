@@ -8,6 +8,7 @@ import {
   getLoadTestStatus,
   isLoadTestEnabled,
   setLoadTestClients,
+  setLoadTestMaxClientsLimit,
   startLoadTest,
   stopLoadTest,
 } from "../../services/admin-load-test.js";
@@ -97,6 +98,28 @@ adminLoadTestRoutes.patch("/clients", async (c) => {
     const status = setLoadTestClients(clients);
     await recordAdminAudit(getAdminId(c), "load_test.clients", {
       metadata: { clients: status.targetClients },
+    });
+    return c.json(status);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: routeErrorMessage(err) }, 500);
+  }
+});
+
+adminLoadTestRoutes.patch("/max-clients", async (c) => {
+  try {
+    const blocked = requireEnabled(c);
+    if (blocked) return blocked;
+
+    const body = await parseJsonBody(c);
+    const maxClients = Number(body.maxClients);
+    if (!Number.isFinite(maxClients) || maxClients < 1) {
+      jsonError(400, "maxClients must be a positive number.");
+    }
+
+    const status = setLoadTestMaxClientsLimit(maxClients);
+    await recordAdminAudit(getAdminId(c), "load_test.max_clients", {
+      metadata: { maxClients: status.maxClients },
     });
     return c.json(status);
   } catch (err) {
