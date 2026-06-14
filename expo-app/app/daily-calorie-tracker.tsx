@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -18,7 +18,6 @@ import { InlineIngredientField } from "../src/components/InlineIngredientField";
 import { MacroSummaryGrid, type MacroSummaryItem } from "../src/components/MacroSummaryGrid";
 import { MealPlanDayToggle } from "../src/components/MealPlanDayToggle";
 import { MutedText } from "../src/components/MutedText";
-import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { confirmAction } from "../src/lib/confirm";
@@ -53,8 +52,11 @@ import {
   type IngredientCatalogItem,
   type Meal,
 } from "../src/lib/mealMacros";
-import { MEAL_PLAN_DAY_CONFIG, type MealPlanDay } from "../src/lib/mealPlanDay";
+import { mealOptionView } from "../src/lib/mealVariants";
+import { type MealPlanDay } from "../src/lib/mealPlanDay";
 import { useColors } from "../src/theme/ThemeContext";
+
+const SAVE_DEBOUNCE_MS = 450;
 
 const MEAL_MACRO_PILLS: {
   key: MacroColorKey;
@@ -107,12 +109,27 @@ export default function DailyCalorieTrackerScreen() {
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const bootstrappedRef = useRef(false);
+  const hydratingRef = useRef(false);
+  const dirtyRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mealsRef = useRef(meals);
+  const targetPlanRef = useRef(targetPlan);
+  const dateRef = useRef(date);
+  const maxDateRef = useRef(maxDate);
+
+  mealsRef.current = meals;
+  targetPlanRef.current = targetPlan;
+  dateRef.current = date;
+  maxDateRef.current = maxDate;
 
   const setStatus = (msg: string, isError = false) => {
     setHint(msg);
     setHintError(isError);
+  };
+
+  const markDirty = () => {
+    dirtyRef.current = true;
   };
 
   const consumedTotals = useMemo(() => dailyTotalsFromMeals(meals, catalog), [meals, catalog]);
@@ -124,6 +141,41 @@ export default function DailyCalorieTrackerScreen() {
     () => planMeals.some((meal) => (meal.rows?.length ?? 0) > 0),
     [planMeals]
   );
+
+  const persistLog = useCallback(async () => {
+    const dateStr = dateRef.current;
+    const max = maxDateRef.current;
+    if (!dateStr || dateStr > max) return;
+
+    try {
+      await apiFetch(`/daily-nutrition-log.php?date=${encodeURIComponent(dateStr)}`, {
+        method: "POST",
+        body: {
+          meals: mealsRef.current.map(sanitizeMealForLogSave),
+          targetPlan: targetPlanRef.current,
+        },
+      });
+      dirtyRef.current = false;
+      setStatus("");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not save.", true);
+    }
+  }, []);
+
+  const scheduleSave = useCallback(() => {
+    if (hydratingRef.current || !dirtyRef.current) return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void persistLog();
+    }, SAVE_DEBOUNCE_MS);
+  }, [persistLog]);
+
+  useEffect(() => {
+    scheduleSave();
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [meals, targetPlan, scheduleSave]);
 
   const loadCatalog = useCallback(async () => {
     const data = await apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php");
@@ -158,6 +210,13 @@ export default function DailyCalorieTrackerScreen() {
 
   const loadLogForDate = useCallback(
     async (dateStr: string, cat: IngredientCatalogItem[]) => {
+      hydratingRef.current = true;
+      dirtyRef.current = false;
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+
       const data = await apiFetch<{
         entry: { meals?: unknown; targetPlan?: string } | null;
       }>(`/daily-nutrition-log.php?date=${encodeURIComponent(dateStr)}`);
@@ -173,6 +232,8 @@ export default function DailyCalorieTrackerScreen() {
           : await loadCheckInTarget(dateStr);
       setTargetPlan(plan);
       await loadPlanTarget(plan, cat);
+
+      hydratingRef.current = false;
     },
     [loadCheckInTarget, loadPlanTarget]
   );
@@ -224,15 +285,13 @@ export default function DailyCalorieTrackerScreen() {
 
   const handleTargetPlanChange = async (next: MealPlanDay) => {
     if (next === targetPlan) return;
+    markDirty();
     setTargetPlan(next);
-    setLoading(true);
     try {
       await loadPlanTarget(next, catalog);
       setStatus("");
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Could not load plan target.", true);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -253,6 +312,7 @@ export default function DailyCalorieTrackerScreen() {
   };
 
   const mutateMealRows = (mealIndex: number, updater: (rows: MealRow[]) => MealRow[]) => {
+    markDirty();
     setMeals((prev) => {
       const next = [...prev];
       next[mealIndex] = { ...next[mealIndex], rows: updater(next[mealIndex].rows || []) };
@@ -310,6 +370,7 @@ export default function DailyCalorieTrackerScreen() {
   };
 
   const updateMealName = (mealIndex: number, name: string) => {
+    markDirty();
     setMeals((prev) => {
       const next = [...prev];
       next[mealIndex] = { ...next[mealIndex], name };
@@ -322,7 +383,11 @@ export default function DailyCalorieTrackerScreen() {
       setStatus(`You can add up to ${MAX_LOG_MEALS} meals.`, true);
       return;
     }
-    setMeals((prev) => [...prev, { name: `Meal ${prev.length + 1}`, rows: [], activeOption: "primary" }]);
+    markDirty();
+    setMeals((prev) => [
+      ...prev,
+      { name: `Meal ${prev.length + 1}`, rows: [], activeOption: "primary" },
+    ]);
   };
 
   const deleteMeal = (index: number) => {
@@ -335,6 +400,7 @@ export default function DailyCalorieTrackerScreen() {
       "Delete meal?",
       `Remove "${name}" and all logged foods?`,
       () => {
+        markDirty();
         setMeals((prev) => prev.filter((_, i) => i !== index));
         setAddingIngredientMealIndex(null);
         setReplacingIngredient(null);
@@ -343,51 +409,48 @@ export default function DailyCalorieTrackerScreen() {
     );
   };
 
-  const copyFromPlan = () => {
-    if (!hasPlanTarget) {
-      setStatus("Your nutrition plan has no foods yet. Add meals in Nutrition Plans first.", true);
+  const addMealFromPlan = (mealIndex: number) => {
+    const planMeal = planMeals[mealIndex];
+    if (!planMeal) {
+      setStatus(
+        `No meal ${mealIndex + 1} in your ${targetPlan === "training" ? "training" : "rest"} day plan.`,
+        true
+      );
       return;
     }
-    confirmAction(
-      "Copy from plan?",
-      `Replace today's log with your ${targetPlan === "training" ? "training" : "rest"} day plan?`,
-      () => {
-        const copied = planMeals.map((meal) => ({
-          name: meal.name,
-          rows: (meal.rows || []).map((row) => ({ ...row })),
-          activeOption: "primary" as const,
-        }));
-        setMeals(copied.length > 0 ? copied : defaultLogMeals());
-        setStatus("Plan copied. Tap Save when ready.");
-      },
-      { confirmLabel: "Copy" }
-    );
+    const view = mealOptionView(planMeal);
+    if (view.rows.length === 0) {
+      setStatus(`"${view.name}" in your plan has no foods yet.`, true);
+      return;
+    }
+
+    markDirty();
+    setMeals((prev) => {
+      const next = [...prev];
+      const current = next[mealIndex];
+      next[mealIndex] = {
+        ...current,
+        name: view.name,
+        rows: [
+          ...(current.rows || []),
+          ...view.rows.map((row) => ({
+            ingredientId: row.ingredientId,
+            weightGrams: row.weightGrams,
+          })),
+        ],
+        activeOption: "primary",
+      };
+      return next;
+    });
+    setAddingIngredientMealIndex(null);
+    setReplacingIngredient(null);
+    setStatus("");
   };
 
-  const save = async () => {
-    if (!date) {
-      setStatus("Please choose a date.", true);
-      return;
-    }
-    if (date > maxDate) {
-      setStatus("You cannot log food for a future date.", true);
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiFetch(`/daily-nutrition-log.php?date=${encodeURIComponent(date)}`, {
-        method: "POST",
-        body: {
-          meals: meals.map(sanitizeMealForLogSave),
-          targetPlan,
-        },
-      });
-      setStatus("Day saved.");
-    } catch (err) {
-      setStatus(err instanceof Error ? err.message : "Could not save.", true);
-    } finally {
-      setSaving(false);
-    }
+  const planMealAvailable = (mealIndex: number) => {
+    const planMeal = planMeals[mealIndex];
+    if (!planMeal) return false;
+    return mealOptionView(planMeal).rows.length > 0;
   };
 
   return (
@@ -413,15 +476,11 @@ export default function DailyCalorieTrackerScreen() {
       </Card>
 
       <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Compare to plan</SectionTitle>
+        <SectionTitle style={{ marginBottom: 8 }}>Select day</SectionTitle>
         <MealPlanDayToggle value={targetPlan} onChange={(v) => void handleTargetPlanChange(v)} />
         <MutedText style={{ marginTop: 8 }}>
-          Goal macros come from your {MEAL_PLAN_DAY_CONFIG[targetPlan].dailyTitle.toLowerCase()}.
-          Uses your check-in on first visit if you have not saved a preference for this day.
+          Choose training or rest day for your calorie goal. Your choice is saved for this date.
         </MutedText>
-        <View style={styles.planActions}>
-          <GhostButton title="Copy from plan" onPress={copyFromPlan} disabled={loading} />
-        </View>
       </Card>
 
       {!loading &&
@@ -429,6 +488,7 @@ export default function DailyCalorieTrackerScreen() {
           const rows = meal.rows || [];
           const t = roundMacrosForDisplay(mealTotals(meal, catalog));
           const isAdding = addingIngredientMealIndex === mealIndex;
+          const canAddFromPlan = planMealAvailable(mealIndex);
           return (
             <Card key={mealIndex}>
               <View style={styles.mealHeader}>
@@ -470,7 +530,7 @@ export default function DailyCalorieTrackerScreen() {
                         { color: colors.muted, fontSize: tableHeadFontSize },
                       ]}
                     >
-                      {compact ? "Food" : "Food"}
+                      Food
                     </Text>
                     <Text
                       style={[
@@ -608,15 +668,28 @@ export default function DailyCalorieTrackerScreen() {
                   />
                 </View>
               ) : (
-                <Pressable
-                  onPress={() => {
-                    setReplacingIngredient(null);
-                    setAddingIngredientMealIndex(mealIndex);
-                  }}
-                  style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1, marginTop: 8 }]}
-                >
-                  <Text style={{ color: colors.accent, fontWeight: "600" }}>+ Add food</Text>
-                </Pressable>
+                <View style={styles.mealActions}>
+                  <Pressable
+                    onPress={() => {
+                      setReplacingIngredient(null);
+                      setAddingIngredientMealIndex(mealIndex);
+                    }}
+                    style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1 }]}
+                  >
+                    <Text style={{ color: colors.accent, fontWeight: "600" }}>+ Add food</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => addMealFromPlan(mealIndex)}
+                    disabled={!canAddFromPlan}
+                    style={({ pressed }) => [
+                      { opacity: !canAddFromPlan ? 0.4 : pressed ? 0.7 : 1 },
+                    ]}
+                  >
+                    <Text style={{ color: colors.accent, fontWeight: "600" }}>
+                      Add meal from plan
+                    </Text>
+                  </Pressable>
+                </View>
               )}
             </Card>
           );
@@ -625,12 +698,6 @@ export default function DailyCalorieTrackerScreen() {
       {!loading ? (
         <Card>
           <GhostButton title="+ Add meal" onPress={addMeal} />
-          <PrimaryButton
-            title="Save day"
-            onPress={() => void save()}
-            loading={saving}
-            style={{ marginTop: 12 }}
-          />
         </Card>
       ) : null}
     </Screen>
@@ -638,7 +705,6 @@ export default function DailyCalorieTrackerScreen() {
 }
 
 const styles = StyleSheet.create({
-  planActions: { marginTop: 12 },
   mealHeader: {
     flexDirection: "row",
     alignItems: "center",
@@ -654,6 +720,12 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 16,
     fontWeight: "600",
+  },
+  mealActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 16,
+    marginTop: 8,
   },
   table: { marginTop: 8 },
   tableRow: {

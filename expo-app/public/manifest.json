@@ -1,6 +1,6 @@
 {
   "name": "YourPT.app",
-  "short_name": "Gym",
+  "short_name": "YourPT",
   "description": "Track workouts, nutrition, and progress.",
   "display": "standalone",
   "orientation": "portrait",

@@ -19,6 +19,11 @@ export async function hardDeleteUserAccount(userId: string): Promise<void> {
 
     await client.query("DELETE FROM daily_log WHERE user_id = $1", [userId]);
     await client.query("DELETE FROM daily_nutrition_log WHERE user_id = $1", [userId]);
+    await client.query("DELETE FROM body_measurements_log WHERE user_id = $1", [userId]);
+    await client.query(
+      "DELETE FROM coach_challenge_enrollments WHERE client_id = $1",
+      [userId]
+    );
     await client.query("DELETE FROM training_day_meals WHERE user_id = $1", [userId]);
     await client.query("DELETE FROM rest_day_meals WHERE user_id = $1", [userId]);
     await client.query("DELETE FROM meal_templates WHERE user_id = $1", [userId]);

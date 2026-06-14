@@ -220,6 +220,57 @@ function handleGet(pathname: string, search: URLSearchParams): unknown {
   if (pathname === "/meal-templates.php") return { templates: [] };
   if (pathname === "/client-app-config.php") return demoClientAppConfig();
   if (pathname === "/theme.php") return demoTheme();
+  if (pathname === "/messages.php") {
+    return {
+      coachName: "Your Coach",
+      messages: [
+        {
+          id: 1,
+          body: "Welcome! Message me here anytime.",
+          createdAt: new Date().toISOString(),
+          isMine: false,
+        },
+      ],
+    };
+  }
+  if (pathname === "/body-measurements.php") {
+    const date = search.get("date");
+    if (date) return { entry: null };
+    return { entries: [] };
+  }
+  if (pathname === "/coach-resources.php") {
+    return {
+      coachName: "Your Coach",
+      resources: [
+        {
+          id: "res_demo001",
+          title: "Getting started guide",
+          description: "Overview of your coaching plan",
+          url: "https://example.com/guide",
+          kind: "link",
+        },
+      ],
+    };
+  }
+  if (pathname === "/challenges.php") {
+    return {
+      coachName: "Your Coach",
+      challenges: [
+        {
+          id: 1,
+          title: "7-day check-in streak",
+          description: "Check in every day this week.",
+          goalType: "check_ins",
+          goalTarget: 7,
+          startDate: daysAgoISO(2),
+          endDate: daysAgoISO(-5),
+          enrolled: false,
+          progress: 0,
+          completed: false,
+        },
+      ],
+    };
+  }
   if (pathname === "/clear-data.php/preview") {
     return { preview: { dailyLogs: 4, weeklyCheckIns: 0, workouts: 0 } };
   }
@@ -273,6 +324,25 @@ function handleMutation(
   }
   if (pathname === "/ingredients.php") {
     return { ingredients: [] };
+  }
+  if (pathname === "/messages.php" && method === "POST") {
+    const payload =
+      body && typeof body === "object" ? (body as JsonRecord) : ({} as JsonRecord);
+    return {
+      message: {
+        id: Date.now(),
+        body: String(payload.body ?? ""),
+        createdAt: new Date().toISOString(),
+        isMine: true,
+      },
+    };
+  }
+  if (pathname === "/body-measurements.php" && method === "POST") {
+    const date = search.get("date") ?? todayISO();
+    return { entry: { date, measurements: body } };
+  }
+  if (pathname === "/challenges.php" && method === "POST") {
+    return handleGet("/challenges.php", search);
   }
   if (pathname.startsWith("/auth/")) {
     return {};

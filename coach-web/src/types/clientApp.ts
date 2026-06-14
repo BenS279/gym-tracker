@@ -37,6 +37,10 @@ export interface CoachClientAppConfig {
   branding: {
     appName: string;
     logoDataUrl: string | null;
+    homeScreen: {
+      name: string;
+      iconDataUrl: string | null;
+    };
   };
   theme: {
     mode: "dark" | "light";

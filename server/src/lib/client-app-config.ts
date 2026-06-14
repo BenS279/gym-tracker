@@ -39,6 +39,13 @@ export interface ClientAppSection {
 export interface ClientAppBranding {
   appName: string;
   logoDataUrl: string | null;
+  homeScreen: ClientAppHomeScreen;
+}
+
+export interface ClientAppHomeScreen {
+  /** Short label under the icon when added to the iPhone home screen (max 12 chars). */
+  name: string;
+  iconDataUrl: string | null;
 }
 
 export interface ClientAppTheme {
@@ -221,6 +228,10 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
     branding: {
       appName: "YourPT.app",
       logoDataUrl: null,
+      homeScreen: {
+        name: "YourPT",
+        iconDataUrl: null,
+      },
     },
     theme: {
       mode: "dark",
@@ -265,6 +276,31 @@ function validateLogo(value: unknown): string | null {
   } catch (e) {
     jsonError(400, e instanceof Error ? e.message : "Logo must be a valid image under the size limit.");
   }
+}
+
+function defaultHomeScreenName(appName: string): string {
+  const trimmed = appName.trim();
+  if (!trimmed) return "YourPT";
+  if (trimmed.length <= 12) return trimmed;
+  const firstWord = trimmed.split(/\s+/)[0] ?? trimmed;
+  if (firstWord.length <= 12) return firstWord;
+  return trimmed.slice(0, 12);
+}
+
+function sanitizeHomeScreen(
+  raw: unknown,
+  appName: string,
+  fallback: ClientAppHomeScreen
+): ClientAppHomeScreen {
+  const row =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const nameRaw = row.name != null ? String(row.name).trim() : "";
+  return {
+    name: safeConfigText(nameRaw || defaultHomeScreenName(appName), fallback.name, 12),
+    iconDataUrl: validateLogo(row.iconDataUrl),
+  };
 }
 
 function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModule {
@@ -373,11 +409,18 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
         .filter((t): t is ClientAppNavigationTab => Boolean(t))
     : defaults.navigation.tabs;
 
+  const appName = safeConfigText(brandingRaw.appName, defaults.branding.appName, 60);
+
   return {
     version: 1,
     branding: {
-      appName: safeConfigText(brandingRaw.appName, defaults.branding.appName, 60),
+      appName,
       logoDataUrl: validateLogo(brandingRaw.logoDataUrl),
+      homeScreen: sanitizeHomeScreen(
+        brandingRaw.homeScreen,
+        appName,
+        defaults.branding.homeScreen
+      ),
     },
     theme: {
       mode: themeRaw.mode === "light" ? "light" : "dark",

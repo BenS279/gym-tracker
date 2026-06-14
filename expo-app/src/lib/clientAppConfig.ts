@@ -33,6 +33,10 @@ export interface CoachClientAppConfig {
   branding: {
     appName: string;
     logoDataUrl: string | null;
+    homeScreen: {
+      name: string;
+      iconDataUrl: string | null;
+    };
   };
   theme: {
     mode: "dark" | "light";
@@ -63,10 +67,49 @@ export const MODULE_ROUTES: Partial<
   cardio_steps: { href: "/cardio-steps", iconColor: "pink" },
   progress: { href: "/(tabs)/progress", iconColor: "blue" },
   messaging: { href: "/messaging", iconColor: "violet" },
+  resources: { href: "/resources", iconColor: "orange" },
+  body_measurements: { href: "/body-measurements", iconColor: "teal" },
+  weigh_ins: { href: "/weigh-ins", iconColor: "pink" },
+  challenges: { href: "/challenges", iconColor: "orange" },
 };
 
 export function sortClientAppModules(modules: ClientAppModule[]): ClientAppModule[] {
   return [...modules].sort((a, b) => a.order - b.order);
+}
+
+const DEFAULT_TAB_DEFS: Record<
+  string,
+  { label: string; icon: string; route: "/" | "/progress" | "/profile" }
+> = {
+  home: { label: "Home", icon: "home", route: "/" },
+  progress: { label: "Progress", icon: "stats-chart", route: "/progress" },
+  profile: { label: "Profile", icon: "person", route: "/profile" },
+};
+
+export function enabledNavigationTabs(
+  config: CoachClientAppConfig | null
+): Array<{ key: string; label: string; icon: string; route: string }> {
+  const tabs = config?.navigation?.tabs?.length
+    ? [...config.navigation.tabs].sort((a, b) => a.order - b.order)
+    : [
+        { key: "home", enabled: true, label: "Home", order: 0 },
+        { key: "progress", enabled: true, label: "Progress", order: 1 },
+        { key: "profile", enabled: true, label: "Profile", order: 2 },
+      ];
+
+  return tabs
+    .filter((tab) => tab.enabled !== false)
+    .map((tab) => {
+      const def = DEFAULT_TAB_DEFS[tab.key];
+      if (!def) return null;
+      return {
+        key: tab.key,
+        label: tab.label || def.label,
+        icon: def.icon,
+        route: def.route,
+      };
+    })
+    .filter((tab): tab is { key: string; label: string; icon: string; route: string } => Boolean(tab));
 }
 
 export function isNavIconColor(value: string): value is NavIconColor {

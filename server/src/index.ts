@@ -28,9 +28,13 @@ import { publicPortalRoutes } from "./routes/public-portal.js";
 import { publicSiteConfigRoutes } from "./routes/public-site-config.js";
 import { messagesRoutes } from "./routes/messages.js";
 import { notificationsRoutes } from "./routes/notifications.js";
+import { bodyMeasurementsRoutes } from "./routes/body-measurements.js";
+import { coachResourcesRoutes } from "./routes/coach-resources.js";
+import { challengesRoutes } from "./routes/challenges.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
+import { coachModuleFeaturesRoutes } from "./routes/coach/module-features.js";
 import { stripeWebhookRoutes } from "./routes/webhooks/stripe.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
 import { mountCoachStatic } from "./lib/coach-static.js";
@@ -116,6 +120,9 @@ const phpRoutes: Array<[string, Hono]> = [
   ["/client-app-config.php", clientAppConfigRoutes],
   ["/messages.php", messagesRoutes],
   ["/notifications.php", notificationsRoutes],
+  ["/body-measurements.php", bodyMeasurementsRoutes],
+  ["/coach-resources.php", coachResourcesRoutes],
+  ["/challenges.php", challengesRoutes],
 ];
 
 function mountProtectedRoute(basePath: string, routes: Hono): void {

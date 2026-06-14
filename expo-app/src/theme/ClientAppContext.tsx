@@ -6,8 +6,10 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
+import { applyWebHomeScreenBranding } from "../lib/applyWebHomeScreenBranding";
 import type { CoachClientAppConfig } from "../lib/clientAppConfig";
 import { fetchPublicCoachPortal } from "../lib/fetchPublicPortal";
 import { getCoachPortalSlugFromHost, isCoachPortalHost } from "../lib/coachPortal";
@@ -154,6 +156,20 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const branding = config?.branding;
+    const theme = config?.theme;
+    applyWebHomeScreenBranding({
+      appName: branding?.appName ?? "YourPT.app",
+      homeScreenName: branding?.homeScreen?.name ?? branding?.appName ?? "YourPT",
+      homeScreenIconDataUrl: branding?.homeScreen?.iconDataUrl ?? null,
+      logoDataUrl: branding?.logoDataUrl ?? null,
+      themeColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
+      backgroundColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
+    });
+  }, [config]);
 
   const value = useMemo(
     () => ({

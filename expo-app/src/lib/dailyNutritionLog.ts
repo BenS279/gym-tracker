@@ -8,7 +8,6 @@ export const DEFAULT_LOG_MEALS: Meal[] = [
   { name: "Breakfast", rows: [], activeOption: "primary" },
   { name: "Lunch", rows: [], activeOption: "primary" },
   { name: "Dinner", rows: [], activeOption: "primary" },
-  { name: "Snacks", rows: [], activeOption: "primary" },
 ];
 
 export function defaultLogMeals(): Meal[] {

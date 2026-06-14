@@ -52,6 +52,12 @@ function ThemedApp() {
         <Stack.Screen name="workout-program-editor" />
         <Stack.Screen name="rest-day-meals" />
         <Stack.Screen name="profile" />
+        <Stack.Screen name="messaging" />
+        <Stack.Screen name="notifications" />
+        <Stack.Screen name="resources" />
+        <Stack.Screen name="body-measurements" />
+        <Stack.Screen name="weigh-ins" />
+        <Stack.Screen name="challenges" />
       </Stack>
     </>
   );

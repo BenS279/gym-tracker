@@ -11,6 +11,11 @@ export const MODULE_MEMBER_PATHS: Partial<Record<ClientAppModuleKey, string>> = 
   coaching_roadmap: "/coaching-roadmap",
   cardio_steps: "/cardio-steps",
   progress: "/progress",
+  messaging: "/messaging",
+  resources: "/resources",
+  body_measurements: "/body-measurements",
+  weigh_ins: "/weigh-ins",
+  challenges: "/challenges",
 };
 
 export const TAB_MEMBER_PATHS: Record<string, string> = {

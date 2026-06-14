@@ -10,6 +10,10 @@ import type {
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
 import { compressLogoDataUrl, compressLogoFile } from "../../lib/compressLogo";
 import {
+  compressHomeScreenIconDataUrl,
+  compressHomeScreenIconFile,
+} from "../../lib/compressHomeScreenIcon";
+import {
   addSection,
   hiddenModules,
   hideModule,
@@ -52,7 +56,16 @@ export function ClientAppEditor() {
     setError("");
     try {
       const data = await fetchCoachClientAppConfig();
-      setConfig(data.config);
+      setConfig({
+        ...data.config,
+        branding: {
+          ...data.config.branding,
+          homeScreen: data.config.branding.homeScreen ?? {
+            name: data.config.branding.appName.slice(0, 12) || "YourPT",
+            iconDataUrl: null,
+          },
+        },
+      });
       setPreviewMode(data.config.theme.mode);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load client app settings.");
@@ -98,9 +111,19 @@ export function ClientAppEditor() {
     setMessage("");
     try {
       const logoDataUrl = await compressLogoDataUrl(config.branding.logoDataUrl);
+      const homeScreenIconDataUrl = await compressHomeScreenIconDataUrl(
+        config.branding.homeScreen?.iconDataUrl ?? null
+      );
       const payload: CoachClientAppConfig = {
         ...config,
-        branding: { ...config.branding, logoDataUrl },
+        branding: {
+          ...config.branding,
+          logoDataUrl,
+          homeScreen: {
+            name: config.branding.homeScreen?.name ?? config.branding.appName.slice(0, 12),
+            iconDataUrl: homeScreenIconDataUrl,
+          },
+        },
       };
       const data = await saveCoachClientAppConfig(payload);
       setConfig(data.config);
@@ -135,6 +158,47 @@ export function ClientAppEditor() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not process logo.");
     }
+  }
+
+  async function onHomeScreenIconFile(file: File | null) {
+    if (!file || !config) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Home screen icon must be a PNG or JPEG image.");
+      return;
+    }
+    if (file.size > 2_000_000) {
+      setError("Home screen icon must be under 2 MB.");
+      return;
+    }
+    try {
+      const dataUrl = await compressHomeScreenIconFile(file);
+      patchConfig({
+        branding: {
+          ...config.branding,
+          homeScreen: {
+            ...config.branding.homeScreen,
+            iconDataUrl: dataUrl,
+          },
+        },
+      });
+      setError("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not process home screen icon.");
+    }
+  }
+
+  function patchHomeScreen(patch: Partial<CoachClientAppConfig["branding"]["homeScreen"]>) {
+    if (!config) return;
+    patchConfig({
+      branding: {
+        ...config.branding,
+        homeScreen: {
+          name: config.branding.homeScreen?.name ?? config.branding.appName.slice(0, 12),
+          iconDataUrl: config.branding.homeScreen?.iconDataUrl ?? null,
+          ...patch,
+        },
+      },
+    });
   }
 
   if (loading) {
@@ -584,6 +648,64 @@ export function ClientAppEditor() {
                   ) : (
                     <p className="muted">PNG or JPEG, max 200 KB. Shown in the app header.</p>
                   )}
+                </div>
+
+                <div className="field">
+                  <label>Add to Home Screen</label>
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    Shown when clients tap Share → Add to Home Screen on iPhone (and similar on
+                    Android). Use a square logo; 180×180 px works best.
+                  </p>
+                </div>
+                <div className="field">
+                  <label>Home screen name</label>
+                  <input
+                    value={config.branding.homeScreen?.name ?? ""}
+                    maxLength={12}
+                    placeholder="e.g. YourPT"
+                    onChange={(e) => patchHomeScreen({ name: e.target.value })}
+                  />
+                  <p className="muted">Short name under the icon (max 12 characters).</p>
+                </div>
+                <div className="field">
+                  <label>Home screen icon</label>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={(e) => onHomeScreenIconFile(e.target.files?.[0] ?? null)}
+                  />
+                  {config.branding.homeScreen?.iconDataUrl ? (
+                    <div className="client-app-logo-preview">
+                      <img
+                        src={config.branding.homeScreen.iconDataUrl}
+                        alt="Home screen icon preview"
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => patchHomeScreen({ iconDataUrl: null })}
+                      >
+                        Remove icon
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="muted">
+                      PNG or JPEG recommended. Falls back to your header logo, then the default app
+                      icon.
+                    </p>
+                  )}
+                  {config.branding.logoDataUrl ? (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      style={{ marginTop: 8 }}
+                      onClick={() =>
+                        patchHomeScreen({ iconDataUrl: config.branding.logoDataUrl })
+                      }
+                    >
+                      Use header logo as home screen icon
+                    </button>
+                  ) : null}
                 </div>
                 <div className="field">
                   <label>Default theme</label>

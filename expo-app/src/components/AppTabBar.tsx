@@ -1,24 +1,27 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter, useSegments } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { enabledNavigationTabs } from "../lib/clientAppConfig";
+import { useClientApp } from "../theme/ClientAppContext";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
-type TabId = "home" | "progress" | "profile";
+const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  home: "home",
+  progress: "stats-chart",
+  profile: "person",
+};
 
-const TABS: { id: TabId; label: string; icon: keyof typeof Ionicons.glyphMap; route: string }[] = [
-  { id: "home", label: "Home", icon: "home", route: "/" },
-  { id: "progress", label: "Progress", icon: "stats-chart", route: "/progress" },
-  { id: "profile", label: "Profile", icon: "person", route: "/profile" },
-];
-
-function activeTabFromSegments(segments: string[]): TabId | null {
+function activeTabFromSegments(
+  segments: string[],
+  tabs: Array<{ key: string }>
+): string | null {
   if (segments[0] !== "(tabs)") return null;
-  if (segments[1] === "progress") return "progress";
-  if (segments[1] === "profile") return "profile";
-  return "home";
+  const tabKey = segments[1] ?? "index";
+  if (tabKey === "index") return tabs.find((t) => t.key === "home")?.key ?? "home";
+  return tabs.find((t) => t.key === tabKey)?.key ?? tabKey;
 }
 
 export function AppTabBar() {
@@ -26,8 +29,12 @@ export function AppTabBar() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const segments = useSegments();
-  const active = activeTabFromSegments(segments as string[]);
+  const { config } = useClientApp();
+  const tabs = useMemo(() => enabledNavigationTabs(config), [config]);
+  const active = activeTabFromSegments(segments as string[], tabs);
   const bottomPad = Math.max(insets.bottom, 8);
+
+  if (tabs.length === 0) return null;
 
   return (
     <View
@@ -41,19 +48,20 @@ export function AppTabBar() {
         },
       ]}
     >
-      {TABS.map((tab) => {
-        const isActive = active === tab.id;
+      {tabs.map((tab) => {
+        const isActive = active === tab.key;
         const tint = isActive ? colors.tabActive : colors.muted;
+        const icon = ICONS[tab.key] ?? "ellipse-outline";
         return (
           <Pressable
-            key={tab.id}
+            key={tab.key}
             onPress={() => router.replace(tab.route as never)}
             style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
             accessibilityRole="button"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: isActive }}
           >
-            <Ionicons name={tab.icon} size={22} color={tint} />
+            <Ionicons name={icon} size={22} color={tint} />
             <Text style={[styles.label, { color: tint }]}>{tab.label}</Text>
           </Pressable>
         );

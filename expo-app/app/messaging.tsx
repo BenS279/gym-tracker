@@ -123,7 +123,7 @@ export default function MessagingScreen() {
             ))
           )}
         </ScrollView>
-        {error ? <Text style={[styles.error, { color: colors.danger }]}>{error}</Text> : null}
+        {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
         <View style={[styles.composer, { borderTopColor: colors.border }]}>
           <TextInput
             value={draft}
