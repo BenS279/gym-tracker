@@ -19,6 +19,7 @@ export const COACH_PREVIEW_DEMO_USER: AuthUser = {
 type JsonRecord = Record<string, unknown>;
 
 const demoDailyEntries = new Map<string, JsonRecord>();
+const demoNutritionLogEntries = new Map<string, JsonRecord>();
 const demoWeeklyEntries = new Map<string, JsonRecord>();
 let demoInitialized = false;
 
@@ -147,6 +148,17 @@ function handleGet(pathname: string, search: URLSearchParams): unknown {
     if (date) return dailyLogForDate(date);
     return dailyLogList();
   }
+  if (pathname === "/daily-nutrition-log.php") {
+    const date = search.get("date");
+    if (date) {
+      return { entry: demoNutritionLogEntries.get(date) ?? null };
+    }
+    return {
+      entries: Array.from(demoNutritionLogEntries.values()).sort((a, b) =>
+        String(a.date).localeCompare(String(b.date))
+      ),
+    };
+  }
   if (pathname === "/check-in-form.php") {
     return { fields: DEFAULT_FIELDS };
   }
@@ -227,6 +239,18 @@ function handleMutation(
     const entry = { ...payload, date, submittedAt: new Date().toISOString() };
     demoDailyEntries.set(date, entry);
     return { ok: true };
+  }
+  if (pathname === "/daily-nutrition-log.php" && method === "POST") {
+    const date = search.get("date") ?? todayISO();
+    const payload =
+      body && typeof body === "object" ? (body as JsonRecord) : ({} as JsonRecord);
+    const entry = {
+      ...payload,
+      date,
+      submittedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
+    };
+    demoNutritionLogEntries.set(date, entry);
+    return { entry };
   }
   if (pathname === "/weekly-check-in.php" && method === "POST") {
     const week = search.get("week") ?? "";

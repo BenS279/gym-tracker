@@ -1,0 +1,687 @@
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
+import { apiFetch } from "../src/api/client";
+import { CalorieProgressSummary } from "../src/components/CalorieProgressSummary";
+import { AppHeader } from "../src/components/AppHeader";
+import { Card } from "../src/components/Card";
+import { CheckInDateField } from "../src/components/CheckInDateField";
+import { GhostButton } from "../src/components/GhostButton";
+import { InlineIngredientField } from "../src/components/InlineIngredientField";
+import { MacroSummaryGrid, type MacroSummaryItem } from "../src/components/MacroSummaryGrid";
+import { MealPlanDayToggle } from "../src/components/MealPlanDayToggle";
+import { MutedText } from "../src/components/MutedText";
+import { PrimaryButton } from "../src/components/PrimaryButton";
+import { Screen } from "../src/components/Screen";
+import { SectionTitle } from "../src/components/SectionTitle";
+import { confirmAction } from "../src/lib/confirm";
+import {
+  defaultLogMeals,
+  loadPlanMealsForTarget,
+  MAX_LOG_MEALS,
+  normalizeDailyLogFromApi,
+  sanitizeMealForLogSave,
+  targetPlanFromCheckIn,
+} from "../src/lib/dailyNutritionLog";
+import * as DevDate from "../src/lib/devDate";
+import { apiIngredientToCatalogItem, enrichCatalogItem } from "../src/lib/foodSearch";
+import {
+  defaultWeightGramsForNewRow,
+  formatQuantity,
+  gramsFromQuantity,
+  isItemMode,
+  normalizeIngredient,
+  quantityFromRow,
+  type MealRow,
+} from "../src/lib/ingredientServings";
+import type { MacroColorKey } from "../src/lib/macroColors";
+import {
+  dailyTotalsFromMeals,
+  formatCaloriesDisplay,
+  formatGramMacroDisplay,
+  ingredientById,
+  mealTotals,
+  roundMacrosForDisplay,
+  rowMacros,
+  type IngredientCatalogItem,
+  type Meal,
+} from "../src/lib/mealMacros";
+import { MEAL_PLAN_DAY_CONFIG, type MealPlanDay } from "../src/lib/mealPlanDay";
+import { useColors } from "../src/theme/ThemeContext";
+
+const MEAL_MACRO_PILLS: {
+  key: MacroColorKey;
+  shortLabel: string;
+  label: string;
+  format: (t: ReturnType<typeof roundMacrosForDisplay>) => string;
+}[] = [
+  { key: "calories", shortLabel: "Cal", label: "Calories", format: (t) => formatCaloriesDisplay(t.calories) },
+  { key: "carbs", shortLabel: "Carbs", label: "Carbs", format: (t) => formatGramMacroDisplay(t.carbs) },
+  { key: "protein", shortLabel: "Protein", label: "Protein", format: (t) => formatGramMacroDisplay(t.protein) },
+  { key: "fat", shortLabel: "Fat", label: "Fat", format: (t) => formatGramMacroDisplay(t.fat) },
+];
+
+const COL_FLEX = {
+  name: 2.35,
+  amount: 1.05,
+  macro: 0.72,
+  remove: 0.5,
+} as const;
+
+function macroSummaryItems(
+  totals: ReturnType<typeof roundMacrosForDisplay>
+): MacroSummaryItem[] {
+  return MEAL_MACRO_PILLS.map(({ key, label, shortLabel, format }) => ({
+    key,
+    label,
+    shortLabel,
+    value: format(totals),
+  }));
+}
+
+export default function DailyCalorieTrackerScreen() {
+  const colors = useColors();
+  const { width: screenWidth } = useWindowDimensions();
+  const compact = screenWidth < 400;
+  const tableFontSize = compact ? 12 : 14;
+  const tableHeadFontSize = compact ? 11 : 12;
+
+  const [date, setDate] = useState("");
+  const [maxDate, setMaxDate] = useState("");
+  const [meals, setMeals] = useState<Meal[]>(defaultLogMeals());
+  const [catalog, setCatalog] = useState<IngredientCatalogItem[]>([]);
+  const [targetPlan, setTargetPlan] = useState<MealPlanDay>("training");
+  const [planMeals, setPlanMeals] = useState<Meal[]>([]);
+  const [addingIngredientMealIndex, setAddingIngredientMealIndex] = useState<number | null>(null);
+  const [replacingIngredient, setReplacingIngredient] = useState<{
+    mealIndex: number;
+    rowIndex: number;
+  } | null>(null);
+  const [hint, setHint] = useState("");
+  const [hintError, setHintError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const bootstrappedRef = useRef(false);
+
+  const setStatus = (msg: string, isError = false) => {
+    setHint(msg);
+    setHintError(isError);
+  };
+
+  const consumedTotals = useMemo(() => dailyTotalsFromMeals(meals, catalog), [meals, catalog]);
+  const targetTotals = useMemo(
+    () => dailyTotalsFromMeals(planMeals, catalog),
+    [planMeals, catalog]
+  );
+  const hasPlanTarget = useMemo(
+    () => planMeals.some((meal) => (meal.rows?.length ?? 0) > 0),
+    [planMeals]
+  );
+
+  const loadCatalog = useCallback(async () => {
+    const data = await apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php");
+    const items = Array.isArray(data.ingredients) ? data.ingredients : [];
+    const normalized = items
+      .map((ing) => apiIngredientToCatalogItem(ing))
+      .filter((ing): ing is IngredientCatalogItem => ing != null);
+    if (normalized.length === 0) {
+      throw new Error("Ingredient database is empty.");
+    }
+    return normalized;
+  }, []);
+
+  const loadCheckInTarget = useCallback(async (dateStr: string): Promise<MealPlanDay> => {
+    try {
+      const data = await apiFetch<{ entry: { trainedToday?: boolean | null } | null }>(
+        `/daily-log.php?date=${encodeURIComponent(dateStr)}`
+      );
+      return targetPlanFromCheckIn(data.entry?.trainedToday);
+    } catch {
+      return "training";
+    }
+  }, []);
+
+  const loadPlanTarget = useCallback(
+    async (plan: MealPlanDay, cat: IngredientCatalogItem[]) => {
+      const loaded = await loadPlanMealsForTarget(plan, cat, (path) => apiFetch(path));
+      setPlanMeals(loaded);
+    },
+    []
+  );
+
+  const loadLogForDate = useCallback(
+    async (dateStr: string, cat: IngredientCatalogItem[]) => {
+      const data = await apiFetch<{
+        entry: { meals?: unknown; targetPlan?: string } | null;
+      }>(`/daily-nutrition-log.php?date=${encodeURIComponent(dateStr)}`);
+      const entry = data.entry;
+      if (entry?.meals) {
+        setMeals(normalizeDailyLogFromApi(entry.meals));
+      } else {
+        setMeals(defaultLogMeals());
+      }
+      const plan =
+        entry?.targetPlan === "rest" || entry?.targetPlan === "training"
+          ? entry.targetPlan
+          : await loadCheckInTarget(dateStr);
+      setTargetPlan(plan);
+      await loadPlanTarget(plan, cat);
+    },
+    [loadCheckInTarget, loadPlanTarget]
+  );
+
+  const bootstrap = useCallback(async () => {
+    setLoading(true);
+    try {
+      const cat = await loadCatalog();
+      setCatalog(cat);
+      const today = await DevDate.todayISO();
+      setMaxDate(today);
+      setDate(today);
+      await loadLogForDate(today, cat);
+      setStatus("");
+      bootstrappedRef.current = true;
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not load tracker.", true);
+    } finally {
+      setLoading(false);
+    }
+  }, [loadCatalog, loadLogForDate]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!bootstrappedRef.current) {
+        void bootstrap();
+      }
+    }, [bootstrap])
+  );
+
+  const handleDateChange = async (next: string) => {
+    setDate(next);
+    setAddingIngredientMealIndex(null);
+    setReplacingIngredient(null);
+    if (next > maxDate) {
+      setStatus("You cannot log food for a future date.", true);
+      return;
+    }
+    setLoading(true);
+    try {
+      await loadLogForDate(next, catalog);
+      setStatus("");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not load day.", true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleTargetPlanChange = async (next: MealPlanDay) => {
+    if (next === targetPlan) return;
+    setTargetPlan(next);
+    setLoading(true);
+    try {
+      await loadPlanTarget(next, catalog);
+      setStatus("");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not load plan target.", true);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const mergeCatalogItem = (ingredient: IngredientCatalogItem) => {
+    const enriched = enrichCatalogItem({
+      ...ingredient,
+      name: String(ingredient.name ?? "").trim() || "Unknown food",
+    });
+    setCatalog((prev) => {
+      const id = Number(enriched.id);
+      if (prev.some((item) => Number(item.id) === id)) {
+        return prev.map((item) => (Number(item.id) === id ? enriched : item));
+      }
+      return [...prev, enriched].sort((a, b) =>
+        (a.name ?? "").localeCompare(b.name ?? "", undefined, { sensitivity: "base" })
+      );
+    });
+  };
+
+  const mutateMealRows = (mealIndex: number, updater: (rows: MealRow[]) => MealRow[]) => {
+    setMeals((prev) => {
+      const next = [...prev];
+      next[mealIndex] = { ...next[mealIndex], rows: updater(next[mealIndex].rows || []) };
+      return next;
+    });
+  };
+
+  const appendIngredient = (mealIndex: number, ingredient: IngredientCatalogItem) => {
+    mergeCatalogItem(ingredient);
+    mutateMealRows(mealIndex, (rows) => [
+      ...rows,
+      {
+        ingredientId: Number(ingredient.id),
+        weightGrams: defaultWeightGramsForNewRow(ingredient),
+      },
+    ]);
+    setAddingIngredientMealIndex(null);
+  };
+
+  const replaceIngredient = (
+    mealIndex: number,
+    rowIndex: number,
+    ingredient: IngredientCatalogItem
+  ) => {
+    mergeCatalogItem(ingredient);
+    mutateMealRows(mealIndex, (rows) => {
+      const nextRows = [...rows];
+      const prevRow = nextRows[rowIndex];
+      nextRows[rowIndex] = {
+        ingredientId: Number(ingredient.id),
+        weightGrams:
+          prevRow?.weightGrams > 0
+            ? prevRow.weightGrams
+            : defaultWeightGramsForNewRow(ingredient),
+      };
+      return nextRows;
+    });
+    setReplacingIngredient(null);
+  };
+
+  const removeRow = (mealIndex: number, rowIndex: number) => {
+    mutateMealRows(mealIndex, (rows) => {
+      const nextRows = [...rows];
+      nextRows.splice(rowIndex, 1);
+      return nextRows;
+    });
+  };
+
+  const updateRow = (mealIndex: number, rowIndex: number, patch: Partial<MealRow>) => {
+    mutateMealRows(mealIndex, (rows) => {
+      const nextRows = [...rows];
+      nextRows[rowIndex] = { ...nextRows[rowIndex], ...patch };
+      return nextRows;
+    });
+  };
+
+  const updateMealName = (mealIndex: number, name: string) => {
+    setMeals((prev) => {
+      const next = [...prev];
+      next[mealIndex] = { ...next[mealIndex], name };
+      return next;
+    });
+  };
+
+  const addMeal = () => {
+    if (meals.length >= MAX_LOG_MEALS) {
+      setStatus(`You can add up to ${MAX_LOG_MEALS} meals.`, true);
+      return;
+    }
+    setMeals((prev) => [...prev, { name: `Meal ${prev.length + 1}`, rows: [], activeOption: "primary" }]);
+  };
+
+  const deleteMeal = (index: number) => {
+    if (meals.length <= 1) {
+      setStatus("At least one meal is required.", true);
+      return;
+    }
+    const name = meals[index]?.name ?? "This meal";
+    confirmAction(
+      "Delete meal?",
+      `Remove "${name}" and all logged foods?`,
+      () => {
+        setMeals((prev) => prev.filter((_, i) => i !== index));
+        setAddingIngredientMealIndex(null);
+        setReplacingIngredient(null);
+      },
+      { confirmLabel: "Delete" }
+    );
+  };
+
+  const copyFromPlan = () => {
+    if (!hasPlanTarget) {
+      setStatus("Your nutrition plan has no foods yet. Add meals in Nutrition Plans first.", true);
+      return;
+    }
+    confirmAction(
+      "Copy from plan?",
+      `Replace today's log with your ${targetPlan === "training" ? "training" : "rest"} day plan?`,
+      () => {
+        const copied = planMeals.map((meal) => ({
+          name: meal.name,
+          rows: (meal.rows || []).map((row) => ({ ...row })),
+          activeOption: "primary" as const,
+        }));
+        setMeals(copied.length > 0 ? copied : defaultLogMeals());
+        setStatus("Plan copied. Tap Save when ready.");
+      },
+      { confirmLabel: "Copy" }
+    );
+  };
+
+  const save = async () => {
+    if (!date) {
+      setStatus("Please choose a date.", true);
+      return;
+    }
+    if (date > maxDate) {
+      setStatus("You cannot log food for a future date.", true);
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiFetch(`/daily-nutrition-log.php?date=${encodeURIComponent(date)}`, {
+        method: "POST",
+        body: {
+          meals: meals.map(sanitizeMealForLogSave),
+          targetPlan,
+        },
+      });
+      setStatus("Day saved.");
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Could not save.", true);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <AppHeader
+        title="Daily Calorie Tracker"
+        subtitle="Log what you eat and compare to your plan"
+        back
+      />
+
+      <Card>
+        <SectionTitle style={{ marginBottom: 8 }}>Date</SectionTitle>
+        <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
+      </Card>
+
+      <Card>
+        <SectionTitle style={{ marginBottom: 8 }}>Today's progress</SectionTitle>
+        <CalorieProgressSummary
+          consumed={consumedTotals}
+          target={hasPlanTarget ? targetTotals : null}
+        />
+        {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
+      </Card>
+
+      <Card>
+        <SectionTitle style={{ marginBottom: 8 }}>Compare to plan</SectionTitle>
+        <MealPlanDayToggle value={targetPlan} onChange={(v) => void handleTargetPlanChange(v)} />
+        <MutedText style={{ marginTop: 8 }}>
+          Goal macros come from your {MEAL_PLAN_DAY_CONFIG[targetPlan].dailyTitle.toLowerCase()}.
+          Uses your check-in on first visit if you have not saved a preference for this day.
+        </MutedText>
+        <View style={styles.planActions}>
+          <GhostButton title="Copy from plan" onPress={copyFromPlan} disabled={loading} />
+        </View>
+      </Card>
+
+      {!loading &&
+        meals.map((meal, mealIndex) => {
+          const rows = meal.rows || [];
+          const t = roundMacrosForDisplay(mealTotals(meal, catalog));
+          const isAdding = addingIngredientMealIndex === mealIndex;
+          return (
+            <Card key={mealIndex}>
+              <View style={styles.mealHeader}>
+                <TextInput
+                  style={[
+                    styles.mealNameInput,
+                    {
+                      color: colors.text,
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                    },
+                  ]}
+                  value={meal.name}
+                  onChangeText={(text) => updateMealName(mealIndex, text)}
+                  autoCorrect={false}
+                  autoCapitalize="words"
+                />
+                <Pressable
+                  onPress={() => deleteMeal(mealIndex)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete meal"
+                  style={({ pressed }) => [{ opacity: pressed ? 0.6 : 1 }]}
+                >
+                  <Text style={{ color: colors.muted, fontSize: 13 }}>Delete</Text>
+                </Pressable>
+              </View>
+
+              <MacroSummaryGrid items={macroSummaryItems(t)} variant="meal" />
+
+              {rows.length === 0 && !isAdding ? (
+                <MutedText>No foods logged yet.</MutedText>
+              ) : (
+                <View style={styles.table}>
+                  <View style={[styles.tableRow, styles.tableHead]}>
+                    <Text
+                      style={[
+                        styles.colName,
+                        styles.tableHeadCell,
+                        { color: colors.muted, fontSize: tableHeadFontSize },
+                      ]}
+                    >
+                      {compact ? "Food" : "Food"}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.colAmount,
+                        styles.tableHeadCell,
+                        styles.tableHeadCenter,
+                        { color: colors.muted, fontSize: tableHeadFontSize },
+                      ]}
+                    >
+                      Amt
+                    </Text>
+                    {(["Cal", "P", "C", "F"] as const).map((h) => (
+                      <Text
+                        key={h}
+                        style={[
+                          styles.colMacro,
+                          styles.tableHeadCell,
+                          styles.tableHeadCenter,
+                          { color: colors.muted, fontSize: tableHeadFontSize },
+                        ]}
+                      >
+                        {h}
+                      </Text>
+                    ))}
+                    <View style={styles.colRemove} />
+                  </View>
+                  {rows.map((row, rowIndex) => {
+                    const ing = ingredientById(catalog, row.ingredientId);
+                    const rm = rowMacros(row, catalog);
+                    return (
+                      <View
+                        key={rowIndex}
+                        style={[styles.tableRow, { borderColor: colors.border }]}
+                      >
+                        <View style={styles.colName}>
+                          <InlineIngredientField
+                            ingredientName={ing?.name ?? "Unknown"}
+                            active={
+                              replacingIngredient?.mealIndex === mealIndex &&
+                              replacingIngredient?.rowIndex === rowIndex
+                            }
+                            onActivate={() =>
+                              setReplacingIngredient({ mealIndex, rowIndex })
+                            }
+                            onSelect={(item) => replaceIngredient(mealIndex, rowIndex, item)}
+                            onClose={() => setReplacingIngredient(null)}
+                            fontSize={tableFontSize}
+                          />
+                        </View>
+                        <View style={[styles.colAmount, styles.qtyCell]}>
+                          <TextInput
+                            style={[
+                              styles.qtyInput,
+                              {
+                                color: colors.text,
+                                backgroundColor: colors.inputBg,
+                                borderColor: colors.border,
+                                fontSize: tableFontSize,
+                              },
+                            ]}
+                            keyboardType="decimal-pad"
+                            value={formatQuantity(quantityFromRow(row, ing))}
+                            onChangeText={(text) => {
+                              updateRow(mealIndex, rowIndex, {
+                                weightGrams: gramsFromQuantity(text, ing),
+                              });
+                            }}
+                          />
+                          <Text style={{ color: colors.muted, fontSize: tableHeadFontSize }}>
+                            {isItemMode(ing) ? normalizeIngredient(ing).itemLabel : "g"}
+                          </Text>
+                        </View>
+                        <Text
+                          style={[
+                            styles.colMacro,
+                            styles.tableCell,
+                            styles.tableCellCenter,
+                            { color: colors.text, fontSize: tableFontSize },
+                          ]}
+                        >
+                          {Math.round(rm.calories)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colMacro,
+                            styles.tableCell,
+                            styles.tableCellCenter,
+                            { color: colors.text, fontSize: tableFontSize },
+                          ]}
+                        >
+                          {formatGramMacroDisplay(rm.protein)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colMacro,
+                            styles.tableCell,
+                            styles.tableCellCenter,
+                            { color: colors.text, fontSize: tableFontSize },
+                          ]}
+                        >
+                          {formatGramMacroDisplay(rm.carbs)}
+                        </Text>
+                        <Text
+                          style={[
+                            styles.colMacro,
+                            styles.tableCell,
+                            styles.tableCellCenter,
+                            { color: colors.text, fontSize: tableFontSize },
+                          ]}
+                        >
+                          {formatGramMacroDisplay(rm.fat)}
+                        </Text>
+                        <Pressable
+                          onPress={() => removeRow(mealIndex, rowIndex)}
+                          style={[styles.colRemove, styles.removeBtn]}
+                          accessibilityRole="button"
+                          accessibilityLabel="Remove food"
+                        >
+                          <Text style={{ color: colors.muted, fontSize: 18 }}>×</Text>
+                        </Pressable>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
+
+              {isAdding ? (
+                <View style={styles.addFoodField}>
+                  <InlineIngredientField
+                    ingredientName=""
+                    active
+                    onActivate={() => {}}
+                    onSelect={(item) => appendIngredient(mealIndex, item)}
+                    onClose={() => setAddingIngredientMealIndex(null)}
+                  />
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => {
+                    setReplacingIngredient(null);
+                    setAddingIngredientMealIndex(mealIndex);
+                  }}
+                  style={({ pressed }) => [{ opacity: pressed ? 0.7 : 1, marginTop: 8 }]}
+                >
+                  <Text style={{ color: colors.accent, fontWeight: "600" }}>+ Add food</Text>
+                </Pressable>
+              )}
+            </Card>
+          );
+        })}
+
+      {!loading ? (
+        <Card>
+          <GhostButton title="+ Add meal" onPress={addMeal} />
+          <PrimaryButton
+            title="Save day"
+            onPress={() => void save()}
+            loading={saving}
+            style={{ marginTop: 12 }}
+          />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  planActions: { marginTop: 12 },
+  mealHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+    marginBottom: 4,
+  },
+  mealNameInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    fontSize: 16,
+    fontWeight: "600",
+  },
+  table: { marginTop: 8 },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 6,
+    gap: 4,
+  },
+  tableHead: { borderBottomWidth: 1, paddingBottom: 8 },
+  tableHeadCell: { fontWeight: "600" },
+  tableHeadCenter: { textAlign: "center" },
+  tableCell: { fontWeight: "500" },
+  tableCellCenter: { textAlign: "center" },
+  colName: { flex: COL_FLEX.name },
+  colAmount: { flex: COL_FLEX.amount },
+  colMacro: { flex: COL_FLEX.macro },
+  colRemove: { flex: COL_FLEX.remove, alignItems: "center" },
+  qtyCell: { flexDirection: "row", alignItems: "center", gap: 4 },
+  qtyInput: {
+    flex: 1,
+    minWidth: 44,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    textAlign: "center",
+  },
+  removeBtn: { justifyContent: "center" },
+  addFoodField: { marginTop: 8 },
+});

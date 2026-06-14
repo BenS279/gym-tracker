@@ -5,6 +5,7 @@ export const MODULE_MEMBER_PATHS: Partial<Record<ClientAppModuleKey, string>> = 
   daily_checkin: "/check-in",
   workout_programs: "/workout-programs",
   nutrition_plans: "/nutrition-plans",
+  daily_calorie_tracker: "/daily-calorie-tracker",
   supplements: "/supplements",
   weekly_habits: "/weekly-habits",
   coaching_roadmap: "/coaching-roadmap",

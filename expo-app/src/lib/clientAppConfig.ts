@@ -3,6 +3,7 @@ import type { NavIconColor } from "../theme/colors";
 
 export type ClientAppModuleKey =
   | "daily_checkin"
+  | "daily_calorie_tracker"
   | "workout_programs"
   | "nutrition_plans"
   | "supplements"
@@ -54,6 +55,7 @@ export const MODULE_ROUTES: Partial<
   Record<ClientAppModuleKey, { href: Href; iconColor: NavIconColor }>
 > = {
   workout_programs: { href: "/workout-programs", iconColor: "orange" },
+  daily_calorie_tracker: { href: "/daily-calorie-tracker", iconColor: "orange" },
   nutrition_plans: { href: "/nutrition-plans", iconColor: "blue" },
   supplements: { href: "/supplements", iconColor: "teal" },
   weekly_habits: { href: "/weekly-habits", iconColor: "violet" },
@@ -99,6 +101,13 @@ export const DEFAULT_HOME_SECTIONS: Array<{
         subtitle: "Edit training and rest day meals.",
         icon: "nutrition-outline",
         iconColor: "blue",
+      },
+      {
+        key: "daily_calorie_tracker",
+        label: "Daily Calorie Tracker",
+        subtitle: "Log food and track calories vs your plan.",
+        icon: "restaurant-outline",
+        iconColor: "orange",
       },
       {
         key: "supplements",

@@ -2,6 +2,7 @@ export type ClientAppLayout = "standard" | "compact" | "minimal";
 
 export type ClientAppModuleKey =
   | "daily_checkin"
+  | "daily_calorie_tracker"
   | "workout_programs"
   | "nutrition_plans"
   | "supplements"

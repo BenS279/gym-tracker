@@ -9,6 +9,7 @@ import { emailProviderDescription, emailProviderReady } from "./email-config.js"
 
 const REQUIRED_TABLES = [
   "daily_log",
+  "daily_nutrition_log",
   "training_day_meals",
   "rest_day_meals",
   "meal_templates",

@@ -6,6 +6,7 @@ import { normalizeHex } from "./theme-utils.js";
 export type ClientAppLayout = "standard" | "compact" | "minimal";
 export type ClientAppModuleKey =
   | "daily_checkin"
+  | "daily_calorie_tracker"
   | "workout_programs"
   | "nutrition_plans"
   | "supplements"
@@ -71,6 +72,7 @@ export interface CoachClientAppConfig {
 
 const MODULE_KEYS = new Set<ClientAppModuleKey>([
   "daily_checkin",
+  "daily_calorie_tracker",
   "workout_programs",
   "nutrition_plans",
   "supplements",
@@ -113,6 +115,14 @@ const MODULE_DEFAULTS: Record<
     subtitle: "Edit training and rest day meals.",
     icon: "nutrition-outline",
     iconColor: "blue",
+    sectionId: "routine",
+  },
+  daily_calorie_tracker: {
+    enabled: true,
+    label: "Daily Calorie Tracker",
+    subtitle: "Log food and track calories vs your plan.",
+    icon: "restaurant-outline",
+    iconColor: "orange",
     sectionId: "routine",
   },
   supplements: {

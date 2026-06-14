@@ -96,6 +96,7 @@ export async function clearUserData(
       );
       await stripRoadmapMealSnapshots(userId, client);
       await clearMealTemplates(userId);
+      await client.query("DELETE FROM daily_nutrition_log WHERE user_id = $1", [userId]);
       cleared.nutritionPlans = true;
     }
 

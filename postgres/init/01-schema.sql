@@ -29,6 +29,20 @@ CREATE TABLE IF NOT EXISTS daily_log (
 
 CREATE INDEX IF NOT EXISTS idx_daily_log_user_date ON daily_log (user_id, date DESC);
 
+CREATE TABLE IF NOT EXISTS daily_nutrition_log (
+  user_id VARCHAR(64) NOT NULL,
+  date DATE NOT NULL,
+  meals_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+  target_plan VARCHAR(16) NOT NULL DEFAULT 'training',
+  notes TEXT,
+  submitted_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, date)
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_nutrition_log_user_date
+  ON daily_nutrition_log (user_id, date DESC);
+
 CREATE TABLE IF NOT EXISTS training_day_meals (
   user_id VARCHAR(64) NOT NULL PRIMARY KEY,
   meals_json JSONB NOT NULL DEFAULT '[]'::jsonb,
@@ -95,6 +109,7 @@ DECLARE
 BEGIN
   FOREACH t IN ARRAY ARRAY[
     'daily_log',
+    'daily_nutrition_log',
     'training_day_meals',
     'rest_day_meals',
     'ingredient_catalog',

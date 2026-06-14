@@ -10,6 +10,7 @@ import { weeklyCheckInFormRoutes } from "./routes/weekly-check-in-form.js";
 import { weeklyCheckInRoutes } from "./routes/weekly-check-in.js";
 import { coachingRoadmapRoutes } from "./routes/coaching-roadmap.js";
 import { dailyLogRoutes } from "./routes/daily-log.js";
+import { dailyNutritionLogRoutes } from "./routes/daily-nutrition-log.js";
 import { ingredientsRoutes } from "./routes/ingredients.js";
 import { restDayMealsRoutes } from "./routes/rest-day-meals.js";
 import { supplementsRoutes } from "./routes/supplements.js";
@@ -95,6 +96,7 @@ api.route("/public/site-config", publicSiteConfigRoutes);
 
 const phpRoutes: Array<[string, Hono]> = [
   ["/daily-log.php", dailyLogRoutes],
+  ["/daily-nutrition-log.php", dailyNutritionLogRoutes],
   ["/check-in-form.php", checkInFormRoutes],
   ["/weekly-check-in-form.php", weeklyCheckInFormRoutes],
   ["/weekly-check-in.php", weeklyCheckInRoutes],
