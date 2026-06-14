@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { fetchCoachClientAppConfig, saveCoachClientAppConfig } from "../../api";
 import type {
@@ -8,6 +8,11 @@ import type {
   CoachClientAppConfig,
 } from "../../types/clientApp";
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
+import {
+  NAV_ICON_BACKGROUNDS,
+  NAV_ICON_COLORS,
+  type NavIconColor,
+} from "../../lib/clientAppNavColors";
 import { compressLogoDataUrl, compressLogoFile } from "../../lib/compressLogo";
 import {
   compressHomeScreenIconDataUrl,
@@ -290,11 +295,22 @@ export function ClientAppEditor() {
                   </button>
                 </div>
                 <div className="panel-body client-app-categories">
-                  {config.sections.map((section) => {
+                  {config.sections.map((section, sectionIndex) => {
                     const sectionMods = modulesForSection(config.modules, section.id, true);
+                    const accent: NavIconColor =
+                      MODULE_COLOR_OPTIONS[sectionIndex % MODULE_COLOR_OPTIONS.length];
+                    const categoryStyle = {
+                      "--category-accent": NAV_ICON_COLORS[accent],
+                      "--category-accent-bg": NAV_ICON_BACKGROUNDS[accent],
+                    } as CSSProperties;
                     return (
-                      <div key={section.id} className="client-app-category">
+                      <div
+                        key={section.id}
+                        className="client-app-category"
+                        style={categoryStyle}
+                      >
                         <div className="client-app-category-title-row">
+                          <span className="client-app-category-accent" aria-hidden />
                           <input
                             className="client-app-category-input"
                             value={section.title}
@@ -429,6 +445,7 @@ export function ClientAppEditor() {
                         <ModuleRow
                           key={mod.key}
                           mod={mod}
+                          dimmed
                           selected={selectedKey === mod.key}
                           canMoveUp={index > 0}
                           canMoveDown={index < hidden.length - 1}
