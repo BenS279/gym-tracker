@@ -195,9 +195,42 @@ textarea {
 
 .topbar-search {
   flex: 1;
+  min-width: 0;
+  max-width: 360px;
+}
+
+.topbar-search-wrap {
+  flex: 1;
   min-width: 200px;
   max-width: 360px;
   margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.coach-mobile-nav-menu {
+  display: none;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.coach-mobile-nav-dropdown {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 50;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 2rem));
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+
+.coach-mobile-nav-link {
+  margin-bottom: 0;
 }
 
 .topbar-search input {
@@ -3046,10 +3079,6 @@ textarea {
   margin: 0.35rem 0 0;
 }
 
-.coach-bottom-nav {
-  display: none;
-}
-
 @media (max-width: 768px) {
   .coach-sidebar {
     display: none;
@@ -3059,51 +3088,28 @@ textarea {
     flex-direction: column;
   }
 
-  .coach-bottom-nav {
-    display: flex;
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    z-index: 100;
-    background: var(--surface);
-    border-top: 1px solid var(--border);
-    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
-    gap: 0.15rem;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    box-shadow: 0 -2px 10px rgba(17, 24, 39, 0.08);
+  .coach-mobile-nav-menu {
+    display: block;
   }
 
-  .coach-bottom-nav-link {
-    position: relative;
-    flex: 0 0 auto;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0.2rem;
-    min-width: 4.5rem;
-    max-width: 5.5rem;
-    padding: 0.4rem 0.35rem;
-    margin-bottom: 0;
-    font-size: 0.625rem;
-    line-height: 1.2;
-    text-align: center;
-    white-space: nowrap;
+  .topbar-search-wrap {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+    order: 2;
   }
 
-  .coach-bottom-nav-link .nav-badge {
-    position: absolute;
-    top: 0.1rem;
-    right: 0.25rem;
-    margin-left: 0;
-    min-width: 1rem;
-    padding: 0 0.3rem;
-    font-size: 0.625rem;
+  .topbar-search {
+    max-width: none;
   }
 
-  .coach-content {
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  .topbar-title-block {
+    flex: 1 1 100%;
+  }
+
+  .topbar-actions {
+    order: 3;
   }
 
   .nu-macro-grid {

@@ -1,10 +1,11 @@
 import { collectRuntimeMetrics } from "../lib/runtime-metrics.js";
-
-const ENDPOINTS = [
-  { path: "/health", weight: 3 },
-  { path: "/public/site-config", weight: 1 },
-  { path: "/", weight: 1 },
-] as const;
+import {
+  clearLoadTestAuthCache,
+  getLoadTestWorkerToken,
+  loadTestAuthConfigured,
+  loadTestAuthSummary,
+} from "../lib/load-test-auth.js";
+import { loadTestProfileSummary, pickLoadTestScenario } from "../lib/load-test-profile.js";
 
 export interface LoadTestStatus {
   enabled: boolean;
@@ -14,6 +15,17 @@ export interface LoadTestStatus {
   maxClients: number;
   startedAt: string | null;
   baseUrl: string;
+  profile: {
+    name: string;
+    scenarioCount: number;
+    authenticated: boolean;
+    description: string;
+  };
+  auth: {
+    configured: boolean;
+    mode: string;
+    detail: string;
+  };
   stats: {
     totalRequests: number;
     totalErrors: number;
@@ -21,6 +33,7 @@ export interface LoadTestStatus {
     requestsPerSecond: number;
     bytesReceived: number;
     errorRatePercent: number;
+    authFailures: number;
   };
 }
 
@@ -37,6 +50,7 @@ let nextWorkerId = 1;
 
 let totalRequests = 0;
 let totalErrors = 0;
+let authFailures = 0;
 let latencySumMs = 0;
 let bytesReceived = 0;
 let requestsInWindow = 0;
@@ -87,30 +101,17 @@ function baseUrl(): string {
   return `http://127.0.0.1:${port}${prefix}`;
 }
 
-function bearerToken(): string | null {
-  const token = process.env.LOAD_TEST_BEARER_TOKEN?.trim();
-  return token || null;
+function thinkTimeMs(multiplier = 1): number {
+  const min = Number(process.env.LOAD_TEST_THINK_MS_MIN) || 800;
+  const max = Number(process.env.LOAD_TEST_THINK_MS_MAX) || 4500;
+  const base = min + Math.floor(Math.random() * Math.max(max - min, 1));
+  return Math.round(base * multiplier);
 }
 
-function thinkTimeMs(): number {
-  const min = Number(process.env.LOAD_TEST_THINK_MS_MIN) || 400;
-  const max = Number(process.env.LOAD_TEST_THINK_MS_MAX) || 1800;
-  return min + Math.floor(Math.random() * Math.max(max - min, 1));
-}
-
-function pickPath(): string {
-  const totalWeight = ENDPOINTS.reduce((sum, e) => sum + e.weight, 0);
-  let roll = Math.random() * totalWeight;
-  for (const endpoint of ENDPOINTS) {
-    roll -= endpoint.weight;
-    if (roll <= 0) return endpoint.path;
-  }
-  return ENDPOINTS[0].path;
-}
-
-function recordRequest(ok: boolean, latencyMs: number, bytes: number): void {
+function recordRequest(ok: boolean, latencyMs: number, bytes: number, authError = false): void {
   totalRequests += 1;
   if (!ok) totalErrors += 1;
+  if (authError) authFailures += 1;
   latencySumMs += latencyMs;
   bytesReceived += bytes;
   requestsInWindow += 1;
@@ -126,29 +127,67 @@ function requestsPerSecond(): number {
   return Math.round(rps * 10) / 10;
 }
 
-async function runWorker(abort: AbortSignal): Promise<void> {
-  const token = bearerToken();
-  while (!abort.aborted && running) {
-    const path = pickPath();
-    const url = `${baseUrl()}${path}`;
-    const started = performance.now();
-    let ok = false;
-    let bytes = 0;
-    try {
-      const headers: Record<string, string> = { Accept: "application/json" };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch(url, { signal: abort, headers });
-      ok = res.ok || res.status === 401;
-      const buf = await res.arrayBuffer();
-      bytes = buf.byteLength;
-    } catch (err) {
-      if (abort.aborted) break;
-      ok = false;
+async function executeScenario(
+  workerId: number,
+  abort: AbortSignal,
+  authAvailable: boolean,
+  picked: ReturnType<typeof pickLoadTestScenario>
+): Promise<void> {
+  const { scenario, urlPath, body } = picked;
+  const url = `${baseUrl()}${urlPath}`;
+  const started = performance.now();
+  let ok = false;
+  let bytes = 0;
+  let authError = false;
+
+  try {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    if (scenario.requiresAuth) {
+      const token = await getLoadTestWorkerToken(workerId);
+      if (!token) {
+        authError = true;
+        recordRequest(false, performance.now() - started, 0, true);
+        return;
+      }
+      headers.Authorization = `Bearer ${token}`;
     }
-    recordRequest(ok, performance.now() - started, bytes);
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+    }
+
+    const res = await fetch(url, {
+      method: scenario.method,
+      signal: abort,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    ok = res.ok;
+    if (scenario.requiresAuth && res.status === 401) {
+      authError = true;
+      ok = false;
+      clearLoadTestAuthCache();
+    }
+    const buf = await res.arrayBuffer();
+    bytes = buf.byteLength;
+  } catch {
+    if (abort.aborted) return;
+    ok = false;
+  }
+
+  recordRequest(ok, performance.now() - started, bytes, authError);
+}
+
+async function runWorker(workerId: number, abort: AbortSignal): Promise<void> {
+  const authAvailable = loadTestAuthConfigured();
+  while (!abort.aborted && running) {
+    const picked = pickLoadTestScenario(workerId, authAvailable);
+    await executeScenario(workerId, abort, authAvailable, picked);
 
     await new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, thinkTimeMs());
+      const timer = setTimeout(
+        resolve,
+        thinkTimeMs(picked.scenario.thinkMultiplier ?? 1)
+      );
       abort.addEventListener(
         "abort",
         () => {
@@ -165,7 +204,7 @@ function startWorker(): void {
   const id = nextWorkerId++;
   const abort = new AbortController();
   workers.set(id, { id, abort });
-  void runWorker(abort.signal).finally(() => {
+  void runWorker(id, abort.signal).finally(() => {
     workers.delete(id);
   });
 }
@@ -192,6 +231,7 @@ export function isLoadTestEnabled(): boolean {
 }
 
 export function getLoadTestStatus(): LoadTestStatus {
+  const authAvailable = loadTestAuthConfigured();
   const avgLatencyMs =
     totalRequests > 0 ? Math.round((latencySumMs / totalRequests) * 10) / 10 : 0;
   const errorRatePercent =
@@ -205,6 +245,8 @@ export function getLoadTestStatus(): LoadTestStatus {
     maxClients: maxClients(),
     startedAt,
     baseUrl: baseUrl(),
+    profile: loadTestProfileSummary(authAvailable),
+    auth: loadTestAuthSummary(),
     stats: {
       totalRequests,
       totalErrors,
@@ -212,6 +254,7 @@ export function getLoadTestStatus(): LoadTestStatus {
       requestsPerSecond: running ? requestsPerSecond() : 0,
       bytesReceived,
       errorRatePercent,
+      authFailures,
     },
   };
 }
@@ -224,11 +267,13 @@ export function startLoadTest(clients: number): LoadTestStatus {
   if (!running) {
     totalRequests = 0;
     totalErrors = 0;
+    authFailures = 0;
     latencySumMs = 0;
     bytesReceived = 0;
     requestsInWindow = 0;
     windowStartedAt = Date.now();
     startedAt = new Date().toISOString();
+    clearLoadTestAuthCache();
     running = true;
   }
   targetClients = capped;
@@ -244,6 +289,7 @@ export function stopLoadTest(): LoadTestStatus {
   }
   workers.clear();
   startedAt = null;
+  clearLoadTestAuthCache();
   return getLoadTestStatus();
 }
 

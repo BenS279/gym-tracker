@@ -1,5 +1,5 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth";
 import { isImpersonationSession } from "./lib/adminHandoff";
 import { coachBillingBlockedMessage, isCoachBillingLocked } from "./lib/billingAccess";
@@ -12,6 +12,7 @@ import {
   IconDashboard,
   IconDumbbell,
   IconForms,
+  IconMenu,
   IconMessage,
   IconPhone,
   IconPlus,
@@ -21,19 +22,18 @@ import {
 } from "./components/icons";
 
 const NAV_BASE = [
-  { to: "/", label: "Dashboard", mobileLabel: "Home", icon: IconDashboard, end: true },
-  { to: "/clients", label: "Clients", mobileLabel: "Clients", icon: IconUsers },
+  { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
+  { to: "/clients", label: "Clients", icon: IconUsers },
   {
     to: "/weekly-check-ins",
     label: "Weekly check-ins",
-    mobileLabel: "Check-ins",
     icon: IconClipboard,
     badgeKey: "weeklyCheckIns" as const,
   },
-  { to: "/messaging", label: "Messaging", mobileLabel: "Messages", icon: IconMessage },
-  { to: "/forms", label: "Forms", mobileLabel: "Forms", icon: IconForms },
-  { to: "/app", label: "Client app", mobileLabel: "App", icon: IconPhone },
-  { to: "/settings", label: "Settings", mobileLabel: "Settings", icon: IconSettings },
+  { to: "/messaging", label: "Messaging", icon: IconMessage },
+  { to: "/forms", label: "Forms", icon: IconForms },
+  { to: "/app", label: "Client app", icon: IconPhone },
+  { to: "/settings", label: "Settings", icon: IconSettings },
 ];
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
@@ -61,7 +61,6 @@ function coachFirstName(displayName: string | undefined, username: string | unde
 type NavItem = {
   to: string;
   label: string;
-  mobileLabel?: string;
   icon: (props: { size?: number; className?: string }) => JSX.Element;
   end?: boolean;
   badge?: number;
@@ -71,22 +70,23 @@ type NavItem = {
 function CoachNavLink({
   item,
   className,
-  mobile = false,
+  onNavigate,
 }: {
   item: NavItem;
   className?: string;
-  mobile?: boolean;
+  onNavigate?: () => void;
 }) {
   return (
     <NavLink
       to={item.to}
       end={item.end}
+      onClick={onNavigate}
       className={({ isActive }) =>
         `${className ?? "nav-link"}${isActive ? " active" : ""}`
       }
     >
-      <item.icon size={mobile ? 20 : 18} />
-      {mobile ? (item.mobileLabel ?? item.label) : item.label}
+      <item.icon size={18} />
+      {item.label}
       {item.badge != null ? (
         <span className={`nav-badge ${item.badgeVariant ?? ""}`}>{item.badge}</span>
       ) : null}
@@ -100,6 +100,8 @@ export function Layout() {
   const billingLocked = isCoachBillingLocked(user);
   const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
   const [addClientOpen, setAddClientOpen] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const mobileNavRef = useRef<HTMLDivElement>(null);
 
   const refreshBadge = useCallback(() => {
     if (billingLocked) {
@@ -125,9 +127,23 @@ export function Layout() {
     return () => window.removeEventListener("coach-dashboard-refresh", onRefresh);
   }, [refreshBadge]);
 
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (mobileNavRef.current?.contains(event.target as Node)) return;
+      setMobileNavOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [mobileNavOpen]);
+
   const navItems = useMemo((): NavItem[] => {
     if (billingLocked) {
-      return [{ to: "/settings", label: "Billing", mobileLabel: "Billing", icon: IconSettings, end: true }];
+      return [{ to: "/settings", label: "Billing", icon: IconSettings, end: true }];
     }
     return NAV_BASE.map((item) => {
       if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
@@ -193,15 +209,41 @@ export function Layout() {
             <h1>{pageMeta.title}</h1>
             <p>{pageMeta.subtitle}</p>
           </div>
-          <div className="topbar-search">
-            {billingLocked ? null : (
-            <label style={{ position: "relative", display: "block" }}>
-              <span style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }}>
-                <IconSearch />
-              </span>
-              <input type="search" placeholder="Search clients…" aria-label="Search clients" />
-            </label>
-            )}
+          <div className="topbar-search-wrap">
+            <div className="coach-mobile-nav-menu" ref={mobileNavRef}>
+              <button
+                type="button"
+                className="icon-btn coach-mobile-nav-toggle"
+                aria-label="Open navigation menu"
+                aria-expanded={mobileNavOpen}
+                aria-haspopup="menu"
+                onClick={() => setMobileNavOpen((open) => !open)}
+              >
+                <IconMenu />
+              </button>
+              {mobileNavOpen ? (
+                <nav className="coach-mobile-nav-dropdown" aria-label="Coach navigation">
+                  {navItems.map((item) => (
+                    <CoachNavLink
+                      key={`mobile-${item.to}`}
+                      item={item}
+                      className="coach-mobile-nav-link"
+                      onNavigate={() => setMobileNavOpen(false)}
+                    />
+                  ))}
+                </nav>
+              ) : null}
+            </div>
+            <div className="topbar-search">
+              {billingLocked ? null : (
+                <label style={{ position: "relative", display: "block" }}>
+                  <span style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }}>
+                    <IconSearch />
+                  </span>
+                  <input type="search" placeholder="Search clients…" aria-label="Search clients" />
+                </label>
+              )}
+            </div>
           </div>
           <div className="topbar-actions">
             {billingLocked ? null : (
@@ -252,12 +294,6 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
-
-      <nav className="coach-bottom-nav" aria-label="Coach navigation">
-        {navItems.map((item) => (
-          <CoachNavLink key={`mobile-${item.to}`} item={item} className="coach-bottom-nav-link" mobile />
-        ))}
-      </nav>
 
       <AddClientModal
         open={!billingLocked && addClientOpen}

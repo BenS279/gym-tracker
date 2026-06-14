@@ -20,6 +20,7 @@
     "db:promote-admin": "tsx scripts/promote-admin.ts",
     "db:promote-coach": "tsx scripts/promote-coach.ts",
     "db:link-coach-client": "tsx scripts/link-coach-client.ts",
+    "db:seed-load-test-users": "tsx scripts/seed-load-test-users.ts",
     "email:test": "tsx scripts/test-email.ts",
     "admin:build": "npm run build --prefix ../admin-web",
     "admin:build:prod": "npm run build:prod --prefix ../admin-web",

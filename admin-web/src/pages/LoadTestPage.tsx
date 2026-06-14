@@ -9,6 +9,17 @@ interface LoadTestStatus {
   maxClients: number;
   startedAt: string | null;
   baseUrl: string;
+  profile: {
+    name: string;
+    scenarioCount: number;
+    authenticated: boolean;
+    description: string;
+  };
+  auth: {
+    configured: boolean;
+    mode: string;
+    detail: string;
+  };
   stats: {
     totalRequests: number;
     totalErrors: number;
@@ -16,6 +27,7 @@ interface LoadTestStatus {
     requestsPerSecond: number;
     bytesReceived: number;
     errorRatePercent: number;
+    authFailures: number;
   };
 }
 
@@ -201,9 +213,27 @@ export function LoadTestPage() {
       <div className="card">
         <h2>Simulated clients</h2>
         <p className="muted">
-          Each simulated client repeatedly hits public API routes (health, site config) with realistic
-          pauses between requests. Use this on staging or local infrastructure only.
+          Each simulated client follows a member-app traffic profile: daily check-ins, nutrition logs,
+          food search, workouts, messaging, and related reads/writes with realistic pauses (about 0.8–4.5s).
+          Use on staging or local infrastructure only.
         </p>
+        {loadTest ? (
+          <div className="muted" style={{ marginBottom: "0.75rem" }}>
+            <strong>Profile:</strong> {loadTest.profile.name} ({loadTest.profile.scenarioCount} scenarios)
+            — {loadTest.profile.description}
+            <br />
+            <strong>Auth:</strong>{" "}
+            {loadTest.auth.configured ? (
+              loadTest.auth.detail
+            ) : (
+              <>
+                Not configured — only public routes run. Set{" "}
+                <code>LOAD_TEST_PASSWORD</code> and seed users with{" "}
+                <code>npm run db:seed-load-test-users</code>.
+              </>
+            )}
+          </div>
+        ) : null}
         <form onSubmit={onStart} className="form-row" style={{ alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
           <label style={{ flex: "0 0 auto" }}>
             Simulated clients
@@ -302,6 +332,10 @@ export function LoadTestPage() {
           <div className="stat">
             <div className="stat-label">Error rate</div>
             <div className="stat-value">{loadTest.stats.errorRatePercent}%</div>
+          </div>
+          <div className="stat">
+            <div className="stat-label">Auth failures</div>
+            <div className="stat-value">{loadTest.stats.authFailures}</div>
           </div>
           <div className="stat">
             <div className="stat-label">Data received</div>
