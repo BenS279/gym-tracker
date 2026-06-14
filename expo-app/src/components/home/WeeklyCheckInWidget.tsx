@@ -12,6 +12,7 @@ interface WeeklyCheckInWidgetProps {
   subtitle?: string;
   compact?: boolean;
   large?: boolean;
+  sideBySide?: boolean;
 }
 
 export function WeeklyCheckInWidget({
@@ -19,6 +20,7 @@ export function WeeklyCheckInWidget({
   subtitle = "Submit weekly photos and progress notes.",
   compact = false,
   large = false,
+  sideBySide = false,
 }: WeeklyCheckInWidgetProps) {
   const { colors } = useTheme();
 
@@ -26,31 +28,58 @@ export function WeeklyCheckInWidget({
     <View
       style={[
         styles.card,
-        compact ? styles.cardCompact : null,
-        large ? styles.cardLarge : null,
+        compact && !sideBySide ? styles.cardCompact : null,
+        large && !sideBySide ? styles.cardLarge : null,
+        sideBySide ? styles.cardSideBySide : null,
         panelGradient(colors.panel, colors.panel2),
         { borderColor: colors.border, shadowColor: colors.shadow },
       ]}
     >
-      <View style={styles.header}>
-        <View style={[styles.iconWrap, { backgroundColor: NAV_ICON_BACKGROUNDS.violet }]}>
-          <Ionicons name="calendar-outline" size={22} color={NAV_ICON_COLORS.violet} />
+      <View style={[styles.header, sideBySide ? styles.headerSideBySide : null]}>
+        <View
+          style={[
+            styles.iconWrap,
+            sideBySide ? styles.iconWrapSide : null,
+            { backgroundColor: NAV_ICON_BACKGROUNDS.violet },
+          ]}
+        >
+          <Ionicons
+            name="calendar-outline"
+            size={sideBySide ? 18 : 22}
+            color={NAV_ICON_COLORS.violet}
+          />
         </View>
         <View style={styles.copy}>
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          {subtitle ? <MutedText style={styles.subtitle}>{subtitle}</MutedText> : null}
+          <Text
+            style={[styles.title, sideBySide ? styles.titleSide : null, { color: colors.text }]}
+            numberOfLines={sideBySide ? 2 : undefined}
+          >
+            {title}
+          </Text>
+          {subtitle && !sideBySide ? (
+            <MutedText style={styles.subtitle}>{subtitle}</MutedText>
+          ) : null}
         </View>
       </View>
       <Pressable
         onPress={() => router.push("/weekly-check-in")}
         style={({ pressed }) => [
           styles.cta,
+          sideBySide ? styles.ctaSideBySide : null,
+          sideBySide ? styles.ctaPushBottom : null,
           { borderColor: colors.border, backgroundColor: colors.panel2 },
           pressed ? styles.ctaPressed : null,
         ]}
       >
-        <Text style={[styles.ctaText, { color: colors.text }]}>Open weekly check-in</Text>
-        <Ionicons name="chevron-forward" size={18} color={colors.text} style={{ opacity: 0.9 }} />
+        <Text
+          style={[styles.ctaText, sideBySide ? styles.ctaTextSide : null, { color: colors.text }]}
+          numberOfLines={1}
+        >
+          {sideBySide ? "Weekly check-in" : "Open weekly check-in"}
+        </Text>
+        {!sideBySide ? (
+          <Ionicons name="chevron-forward" size={18} color={colors.text} style={{ opacity: 0.9 }} />
+        ) : null}
       </Pressable>
     </View>
   );
@@ -75,6 +104,43 @@ const styles = StyleSheet.create({
   cardLarge: {
     padding: 22,
     gap: 18,
+  },
+  cardSideBySide: {
+    flex: 1,
+    padding: 10,
+    gap: 8,
+    borderRadius: 16,
+    minHeight: 168,
+    justifyContent: "space-between",
+  },
+  headerSideBySide: {
+    flexDirection: "column",
+    gap: 8,
+    alignItems: "center",
+  },
+  iconWrapSide: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+  },
+  titleSide: {
+    fontSize: 14,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  ctaSideBySide: {
+    minHeight: 40,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    justifyContent: "center",
+    borderRadius: 12,
+  },
+  ctaPushBottom: {
+    marginTop: "auto",
+  },
+  ctaTextSide: {
+    fontSize: 13,
+    textAlign: "center",
   },
   header: {
     flexDirection: "row",

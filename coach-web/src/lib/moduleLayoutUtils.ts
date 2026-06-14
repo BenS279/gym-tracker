@@ -215,27 +215,33 @@ function clearRowGroup(modules: ClientAppModule[], key: ClientAppModuleKey): Cli
 export function pairModules(
   modules: ClientAppModule[],
   sections: ClientAppSection[],
-  keyA: ClientAppModuleKey,
-  keyB: ClientAppModuleKey
+  sourceKey: ClientAppModuleKey,
+  targetKey: ClientAppModuleKey
 ): ClientAppModule[] {
-  if (keyA === keyB) return modules;
-  const a = modules.find((m) => m.key === keyA);
-  const b = modules.find((m) => m.key === keyB);
-  if (!a || !b || !canPairModules(modules, keyA, keyB)) return modules;
+  if (sourceKey === targetKey) return modules;
+  const source = modules.find((m) => m.key === sourceKey);
+  const target = modules.find((m) => m.key === targetKey);
+  if (!source || !target || !canPairModules(modules, sourceKey, targetKey)) return modules;
 
   const groupId = `row-${Date.now().toString(36)}`;
-  let patched = clearRowGroup(modules, keyA);
-  patched = clearRowGroup(patched, keyB);
+  let patched = clearRowGroup(modules, sourceKey);
+  patched = clearRowGroup(patched, targetKey);
   patched = patched.map((m) =>
-    m.key === keyA || m.key === keyB
+    m.key === sourceKey || m.key === targetKey
       ? { ...m, rowGroup: groupId, moduleSize: "half" }
       : m
   );
 
-  const sectionId = a.sectionId;
-  const ordered = modulesForSection(patched, sectionId, true).filter((m) => m.key !== keyB);
-  const indexA = ordered.findIndex((m) => m.key === keyA);
-  ordered.splice(indexA + 1, 0, patched.find((m) => m.key === keyB)!);
+  const sectionId = target.sectionId;
+  const ordered = modulesForSection(patched, sectionId, true).filter(
+    (m) => m.key !== sourceKey
+  );
+  const targetIndex = ordered.findIndex((m) => m.key === targetKey);
+  if (targetIndex < 0) return modules;
+
+  const sourceMod = patched.find((m) => m.key === sourceKey);
+  if (!sourceMod) return modules;
+  ordered.splice(targetIndex + 1, 0, sourceMod);
 
   const orderMap = new Map(ordered.map((m, index) => [m.key, index]));
   patched = patched.map((m) => {

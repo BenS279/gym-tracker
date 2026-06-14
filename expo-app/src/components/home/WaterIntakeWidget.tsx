@@ -17,6 +17,7 @@ interface WaterIntakeWidgetProps {
   goalGlasses?: number;
   compact?: boolean;
   large?: boolean;
+  sideBySide?: boolean;
 }
 
 export function WaterIntakeWidget({
@@ -25,6 +26,7 @@ export function WaterIntakeWidget({
   goalGlasses = DEFAULT_WATER_GOAL_GLASSES,
   compact = false,
   large = false,
+  sideBySide = false,
 }: WaterIntakeWidgetProps) {
   const { colors } = useTheme();
   const [glasses, setGlasses] = useState(0);
@@ -57,31 +59,59 @@ export function WaterIntakeWidget({
     <View
       style={[
         styles.card,
-        compact ? styles.cardCompact : null,
-        large ? styles.cardLarge : null,
+        compact && !sideBySide ? styles.cardCompact : null,
+        large && !sideBySide ? styles.cardLarge : null,
+        sideBySide ? styles.cardSideBySide : null,
         panelGradient(colors.panel, colors.panel2),
         { borderColor: colors.border, shadowColor: colors.shadow },
       ]}
     >
-      <View style={styles.header}>
-        <View style={[styles.iconWrap, { backgroundColor: "rgba(59, 130, 246, 0.15)" }]}>
-          <Ionicons name="water-outline" size={22} color="#3b82f6" />
+      <View style={[styles.header, sideBySide ? styles.headerSideBySide : null]}>
+        <View
+          style={[
+            styles.iconWrap,
+            sideBySide ? styles.iconWrapSide : null,
+            { backgroundColor: "rgba(59, 130, 246, 0.15)" },
+          ]}
+        >
+          <Ionicons name="water-outline" size={sideBySide ? 18 : 22} color="#3b82f6" />
         </View>
         <View style={styles.copy}>
-          <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
-          {subtitle ? <MutedText style={styles.subtitle}>{subtitle}</MutedText> : null}
+          <Text
+            style={[
+              styles.title,
+              sideBySide ? styles.titleSide : null,
+              { color: colors.text },
+            ]}
+            numberOfLines={sideBySide ? 2 : undefined}
+          >
+            {title}
+          </Text>
+          {subtitle && !sideBySide ? (
+            <MutedText style={styles.subtitle}>{subtitle}</MutedText>
+          ) : null}
         </View>
       </View>
 
-      <View style={styles.statsRow}>
-        <Text style={[styles.count, compact ? styles.countCompact : null, large ? styles.countLarge : null, { color: colors.text }]}>
+      <View style={[styles.statsRow, sideBySide ? styles.statsRowSide : null]}>
+        <Text
+          style={[
+            styles.count,
+            compact || sideBySide ? styles.countCompact : null,
+            sideBySide ? styles.countSide : null,
+            large && !sideBySide ? styles.countLarge : null,
+            { color: colors.text },
+          ]}
+        >
           {loading ? "—" : glasses}
-          <Text style={[styles.countSuffix, { color: colors.muted }]}> / {goalGlasses}</Text>
+          <Text style={[styles.countSuffix, sideBySide ? styles.countSuffixSide : null, { color: colors.muted }]}>
+            {" "}/ {goalGlasses}
+          </Text>
         </Text>
-        <MutedText style={styles.statsLabel}>glasses today</MutedText>
+        {!sideBySide ? <MutedText style={styles.statsLabel}>glasses today</MutedText> : null}
       </View>
 
-      <View style={[styles.track, { backgroundColor: colors.border }]}>
+      <View style={[styles.track, sideBySide ? styles.trackSide : null, { backgroundColor: colors.border }]}>
         <View
           style={[
             styles.fill,
@@ -93,29 +123,31 @@ export function WaterIntakeWidget({
         />
       </View>
 
-      <View style={styles.controls}>
+      <View style={[styles.controls, sideBySide ? styles.controlsSide : null]}>
         <Pressable
           accessibilityLabel="Remove one glass"
           onPress={() => void updateCount(glasses - 1)}
           style={({ pressed }) => [
             styles.controlBtn,
+            sideBySide ? styles.controlBtnSide : null,
             { borderColor: colors.border, backgroundColor: colors.panel2 },
             pressed ? styles.controlPressed : null,
           ]}
         >
-          <Ionicons name="remove" size={22} color={colors.text} />
+          <Ionicons name="remove" size={sideBySide ? 18 : 22} color={colors.text} />
         </Pressable>
         <Pressable
           accessibilityLabel="Add one glass"
           onPress={() => void updateCount(glasses + 1)}
           style={({ pressed }) => [
             styles.controlBtn,
+            sideBySide ? styles.controlBtnSide : null,
             styles.controlBtnPrimary,
             { backgroundColor: colors.buttonBg },
             pressed ? styles.controlPressed : null,
           ]}
         >
-          <Ionicons name="add" size={24} color={colors.buttonText} />
+          <Ionicons name="add" size={sideBySide ? 20 : 24} color={colors.buttonText} />
         </Pressable>
       </View>
     </View>
@@ -141,6 +173,53 @@ const styles = StyleSheet.create({
   cardLarge: {
     padding: 22,
     gap: 18,
+  },
+  cardSideBySide: {
+    flex: 1,
+    padding: 10,
+    gap: 8,
+    borderRadius: 16,
+    minHeight: 168,
+    justifyContent: "space-between",
+  },
+  headerSideBySide: {
+    flexDirection: "column",
+    gap: 8,
+    alignItems: "center",
+  },
+  iconWrapSide: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+  },
+  titleSide: {
+    fontSize: 14,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+  statsRowSide: {
+    gap: 2,
+    marginTop: -2,
+  },
+  countSide: {
+    fontSize: 22,
+  },
+  countSuffixSide: {
+    fontSize: 14,
+  },
+  trackSide: {
+    height: 6,
+  },
+  controlsSide: {
+    gap: 8,
+    marginTop: "auto",
+  },
+  controlBtnSide: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    flex: 1,
+    maxWidth: 56,
   },
   header: {
     flexDirection: "row",

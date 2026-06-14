@@ -59,34 +59,10 @@ export function PairedModuleRow({
       {dropZone === "before" ? (
         <div className="client-app-drop-line client-app-drop-line-before" aria-hidden />
       ) : null}
-      <div className="client-app-module-pair-grid">
-        {mods.map((mod) => (
-          <div key={mod.key} className="client-app-module-pair-cell">
-            <ModuleRow
-              mod={mod}
-              compact
-              embedded
-              selected={selectedKey === mod.key}
-              isDragSource={dragKey === mod.key}
-              canMoveUp={false}
-              canMoveDown={false}
-              onSelect={() => onSelect(mod.key)}
-              onDragStart={(e) => onDragStart(mod.key, e)}
-              onDragEnd={onDragEnd}
-              onMoveUp={() => undefined}
-              onMoveDown={() => undefined}
-              onHide={() => onHide(mod.key)}
-            />
-          </div>
-        ))}
-      </div>
-      {dropZone === "after" ? (
-        <div className="client-app-drop-line client-app-drop-line-after" aria-hidden />
-      ) : null}
-      <div className="client-app-module-pair-controls">
+
+      <div className="client-app-module-pair-controls client-app-module-pair-controls-top">
         <span className="client-app-module-pair-label">
-          Side by side on the home screen — matches the preview. Drag to reorder the pair, or
-          separate below.
+          Side by side on the home screen — target stays in place when you pair.
         </span>
         <div className="client-app-module-actions">
           <button
@@ -112,6 +88,33 @@ export function PairedModuleRow({
           </button>
         </div>
       </div>
+
+      <div className="client-app-module-pair-grid">
+        {mods.map((mod) => (
+          <div key={mod.key} className="client-app-module-pair-cell">
+            <ModuleRow
+              mod={mod}
+              compact
+              embedded
+              paired
+              selected={selectedKey === mod.key}
+              isDragSource={dragKey === mod.key}
+              canMoveUp={false}
+              canMoveDown={false}
+              onSelect={() => onSelect(mod.key)}
+              onDragStart={(e) => onDragStart(mod.key, e)}
+              onDragEnd={onDragEnd}
+              onMoveUp={() => undefined}
+              onMoveDown={() => undefined}
+              onHide={() => onHide(mod.key)}
+            />
+          </div>
+        ))}
+      </div>
+
+      {dropZone === "after" ? (
+        <div className="client-app-drop-line client-app-drop-line-after" aria-hidden />
+      ) : null}
     </li>
   );
 }

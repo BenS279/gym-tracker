@@ -21,9 +21,12 @@ interface DailyCheckInWidgetProps {
   };
   compact?: boolean;
   large?: boolean;
+  /** Optimised layout when shown in a half-width home row beside another widget. */
+  sideBySide?: boolean;
 }
 
 const COMPACT_RING_RADIUS = 28;
+const SIDE_RING_RADIUS = 22;
 const LARGE_RING_RADIUS = 42;
 
 export function DailyCheckInWidget({
@@ -35,11 +38,19 @@ export function DailyCheckInWidget({
   weeklyButton,
   compact = false,
   large = false,
+  sideBySide = false,
 }: DailyCheckInWidgetProps) {
   const { colors, settings } = useTheme();
-  const ringRadius = compact ? COMPACT_RING_RADIUS : large ? LARGE_RING_RADIUS : RING_RADIUS;
+  const tight = sideBySide || compact;
+  const ringRadius = sideBySide
+    ? SIDE_RING_RADIUS
+    : compact
+      ? COMPACT_RING_RADIUS
+      : large
+        ? LARGE_RING_RADIUS
+        : RING_RADIUS;
   const ringCirc = 2 * Math.PI * ringRadius;
-  const ringSize = compact ? 68 : large ? 100 : 88;
+  const ringSize = sideBySide ? 56 : compact ? 68 : large ? 100 : 88;
   const ringCenter = ringSize / 2;
   const pct = ringProgress(streak);
   const offset = ringCirc * (1 - pct / 100);
@@ -49,13 +60,21 @@ export function DailyCheckInWidget({
     : error
       ? "Could not load streak. Check your connection and try again."
       : streakMessage(streak, checkedInToday);
+  const ctaLabel = sideBySide
+    ? checkedInToday
+      ? "View today"
+      : "Check in"
+    : checkedInToday
+      ? "View today's check-in"
+      : "Daily Check in";
 
   return (
     <View
       style={[
         styles.card,
-        compact ? styles.cardCompact : null,
-        large ? styles.cardLarge : null,
+        compact && !sideBySide ? styles.cardCompact : null,
+        large && !sideBySide ? styles.cardLarge : null,
+        sideBySide ? styles.cardSideBySide : null,
         streakCardBackground({
           accent: colors.streakAccent,
           gradientStart: colors.gradientStart,
@@ -64,16 +83,28 @@ export function DailyCheckInWidget({
         { shadowColor: colors.shadow },
       ]}
     >
-      <Text
+      {!sideBySide ? (
+        <Text
+          style={[
+            styles.widgetTitle,
+            compact ? styles.widgetTitleCompact : null,
+            { color: colors.text },
+          ]}
+        >
+          {title}
+        </Text>
+      ) : (
+        <Text style={[styles.widgetTitle, styles.widgetTitleSide, { color: colors.text }]}>
+          {title}
+        </Text>
+      )}
+      <View
         style={[
-          styles.widgetTitle,
-          compact ? styles.widgetTitleCompact : null,
-          { color: colors.text },
+          styles.top,
+          compact && !sideBySide ? styles.topCompact : null,
+          sideBySide ? styles.topSideBySide : null,
         ]}
       >
-        {title}
-      </Text>
-      <View style={[styles.top, compact ? styles.topCompact : null]}>
         <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
           <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} style={styles.ring}>
             <Circle
@@ -81,7 +112,7 @@ export function DailyCheckInWidget({
               cy={ringCenter}
               r={ringRadius}
               stroke={colors.streakRingTrack}
-              strokeWidth={compact ? 5 : 7}
+              strokeWidth={tight ? 5 : 7}
               fill="none"
             />
             <Circle
@@ -89,7 +120,7 @@ export function DailyCheckInWidget({
               cy={ringCenter}
               r={ringRadius}
               stroke={colors.streakAccent}
-              strokeWidth={compact ? 5 : 7}
+              strokeWidth={tight ? 5 : 7}
               fill="none"
               strokeDasharray={`${ringCirc} ${ringCirc}`}
               strokeDashoffset={offset}
@@ -102,37 +133,40 @@ export function DailyCheckInWidget({
             <Text
               style={[
                 styles.count,
-                compact ? styles.countCompact : null,
-                large ? styles.countLarge : null,
+                tight ? styles.countCompact : null,
+                sideBySide ? styles.countSide : null,
+                large && !sideBySide ? styles.countLarge : null,
                 { color: colors.text },
               ]}
             >
               {streak}
             </Text>
-            {!compact ? (
+            {!tight ? (
               <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
             ) : null}
           </View>
-          {!compact ? <Text style={styles.flame}>🔥</Text> : null}
+          {!tight ? <Text style={styles.flame}>🔥</Text> : null}
         </View>
-        {!compact ? (
+        {!sideBySide && !compact ? (
         <View style={styles.copy}>
           <Text style={[styles.heading, large ? styles.headingLarge : null, { color: colors.text }]}>
             {heading}
           </Text>
           <MutedText style={styles.message}>{message}</MutedText>
         </View>
-        ) : (
+        ) : !sideBySide ? (
         <View style={styles.copy}>
           <Text style={[styles.heading, styles.headingCompact, { color: colors.text }]}>{heading}</Text>
         </View>
-        )}
+        ) : null}
       </View>
       <Pressable
         onPress={() => router.push("/check-in")}
         style={({ pressed }) => [
           styles.cta,
-          compact ? styles.ctaCompact : null,
+          tight ? styles.ctaCompact : null,
+          sideBySide ? styles.ctaSideBySide : null,
+          sideBySide ? styles.ctaPushBottom : null,
           checkInCtaBackground({
             buttonBg: colors.buttonBg,
             buttonBgActive: colors.buttonBgActive,
@@ -142,18 +176,27 @@ export function DailyCheckInWidget({
           pressed ? styles.ctaPressed : null,
         ]}
       >
-        <Ionicons name="checkbox-outline" size={20} color={colors.buttonText} />
-        <Text style={[styles.ctaText, { color: colors.buttonText }]}>
-          {checkedInToday ? "View today's check-in" : "Daily Check in"}
+        <Ionicons name="checkbox-outline" size={sideBySide ? 18 : 20} color={colors.buttonText} />
+        <Text
+          style={[
+            styles.ctaText,
+            sideBySide ? styles.ctaTextSide : null,
+            { color: colors.buttonText },
+          ]}
+          numberOfLines={1}
+        >
+          {ctaLabel}
         </Text>
+        {!sideBySide ? (
         <Ionicons
           name="chevron-forward"
           size={18}
           color={colors.buttonText}
           style={{ opacity: 0.9 }}
         />
+        ) : null}
       </Pressable>
-      {weeklyButton ? (
+      {weeklyButton && !sideBySide ? (
         <Pressable
           onPress={() => router.push("/weekly-check-in")}
           style={({ pressed }) => [
@@ -202,6 +245,44 @@ const styles = StyleSheet.create({
   cardLarge: {
     padding: 22,
     gap: 18,
+  },
+  cardSideBySide: {
+    flex: 1,
+    padding: 10,
+    gap: 8,
+    borderRadius: 16,
+    minHeight: 168,
+  },
+  widgetTitleSide: {
+    fontSize: 10,
+    textAlign: "center",
+    alignSelf: "center",
+  },
+  topSideBySide: {
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    flex: 1,
+    gap: 4,
+  },
+  countSide: {
+    fontSize: 18,
+    lineHeight: 18,
+  },
+  ctaSideBySide: {
+    minHeight: 40,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 6,
+    borderRadius: 12,
+  },
+  ctaPushBottom: {
+    marginTop: "auto",
+  },
+  ctaTextSide: {
+    fontSize: 13,
+    flex: 0,
+    textAlign: "left",
   },
   widgetTitleCompact: {
     fontSize: 11,

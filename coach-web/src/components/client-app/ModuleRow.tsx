@@ -29,6 +29,8 @@ type ModuleRowProps = {
   onHide?: () => void;
   onShow?: () => void;
   previewOnly?: boolean;
+  /** Hides per-module reorder buttons when shown inside a side-by-side pair row. */
+  paired?: boolean;
   nestBadge?: string;
   onDragEnd?: () => void;
   /** Drop target feedback */
@@ -58,6 +60,7 @@ export function ModuleRow({
   onHide,
   onShow,
   previewOnly = false,
+  paired = false,
   nestBadge,
   onDragEnd,
   dropZone = null,
@@ -146,7 +149,7 @@ export function ModuleRow({
         ) : null}
       </div>
 
-      {!previewOnly ? (
+      {!previewOnly && !paired ? (
         <div className="client-app-module-actions" onMouseDown={stopDragFromButton}>
           <button
             type="button"

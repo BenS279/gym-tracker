@@ -68,7 +68,7 @@ export function CheckInButtonStack({
   compact = false,
 }: CheckInButtonStackProps) {
   return (
-    <View style={[styles.stack, compact ? styles.stackCompact : null]}>
+    <View style={[styles.stack, compact ? styles.stackCompact : null, styles.stackFill]}>
       <CheckInButton
         href="/check-in"
         icon="checkbox-outline"
@@ -91,6 +91,10 @@ const styles = StyleSheet.create({
   stack: {
     gap: 10,
     width: "100%",
+  },
+  stackFill: {
+    flex: 1,
+    justifyContent: "center",
   },
   stackCompact: {
     gap: 6,

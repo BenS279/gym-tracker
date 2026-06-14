@@ -45,9 +45,15 @@ function renderWidget(
     error: boolean;
   },
   nestedWeekly: ClientAppModule | null,
-  scale: ModuleDisplayScale
+  scale: ModuleDisplayScale,
+  sideBySide: boolean
 ) {
-  const sizeProps = { compact: scale === "compact", large: scale === "large" };
+  const sizeProps = {
+    compact: scale === "compact",
+    large: scale === "large",
+    sideBySide,
+  };
+  const buttonCompact = sideBySide || scale === "compact";
   switch (mod.key) {
     case "daily_checkin":
       if ((mod.widgetDisplay ?? "full") === "button") {
@@ -60,7 +66,7 @@ function renderWidget(
                 ? nestedWeekly.label.trim() || "Weekly Check in"
                 : undefined
             }
-            compact={scale === "compact"}
+            compact={buttonCompact}
           />
         );
       }
@@ -88,7 +94,7 @@ function renderWidget(
             href="/weekly-check-in"
             icon="calendar-outline"
             label={mod.label.trim() || "Weekly Check in"}
-            compact={scale === "compact"}
+            compact={buttonCompact}
           />
         );
       }
@@ -131,7 +137,7 @@ function renderHomeModule(
     scale = "compact";
   }
   if (isWidgetModule(mod)) {
-    return renderWidget(mod, streakState, nestedWeekly, scale);
+    return renderWidget(mod, streakState, nestedWeekly, scale, halfWidth);
   }
   const { compact, minimal } = resolveModuleLayoutStyle(mod, globalLayout);
   const route = MODULE_ROUTES[mod.key as ClientAppModuleKey];
@@ -323,13 +329,15 @@ export default function HomeScreen() {
                   >
                     {item.mods.map((mod) => (
                       <View key={mod.key} style={styles.halfCell}>
-                        {renderHomeModule(
-                          mod,
-                          globalLayout,
-                          streakState,
-                          nestedWeekly,
-                          true
-                        )}
+                        <View style={styles.halfCellInner}>
+                          {renderHomeModule(
+                            mod,
+                            globalLayout,
+                            streakState,
+                            nestedWeekly,
+                            true
+                          )}
+                        </View>
                       </View>
                     ))}
                   </View>
@@ -371,5 +379,10 @@ const styles = StyleSheet.create({
   halfCell: {
     flex: 1,
     minWidth: 0,
+    alignSelf: "stretch",
+  },
+  halfCellInner: {
+    flex: 1,
+    alignSelf: "stretch",
   },
 });
