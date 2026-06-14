@@ -3,6 +3,8 @@ import type { NavIconColor } from "../theme/colors";
 
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 
+export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -37,6 +39,8 @@ export interface ClientAppModule {
   order: number;
   rowGroup?: string | null;
   tabBarOrder?: number | null;
+  nestedIn?: ClientAppModuleKey | null;
+  moduleLayout?: ClientAppModuleLayout;
 }
 
 export interface CoachClientAppConfig {
@@ -131,6 +135,29 @@ export function resolveHomeLayoutStyle(layout: ClientAppLayout | undefined): {
   };
 }
 
+export function resolveModuleLayoutStyle(
+  mod: Pick<ClientAppModule, "moduleLayout">,
+  globalLayout: ClientAppLayout | undefined
+): { compact: boolean; minimal: boolean } {
+  const chosen =
+    mod.moduleLayout && mod.moduleLayout !== "inherit"
+      ? mod.moduleLayout
+      : globalLayout ?? "standard";
+  return resolveHomeLayoutStyle(chosen as ClientAppLayout);
+}
+
+export function isStandaloneHomeModule(mod: ClientAppModule): boolean {
+  return isHomeModule(mod) && !mod.nestedIn;
+}
+
+export function weeklyNestedInDaily(modules: ClientAppModule[]): ClientAppModule | null {
+  const weekly = modules.find((m) => m.key === "weekly_check_in");
+  if (!weekly || weekly.enabled === false || weekly.nestedIn !== "daily_checkin") return null;
+  const daily = modules.find((m) => m.key === "daily_checkin");
+  if (!daily || daily.enabled === false) return null;
+  return weekly;
+}
+
 const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   key: "daily_checkin",
   enabled: true,
@@ -143,6 +170,8 @@ const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   order: 0,
   rowGroup: null,
   tabBarOrder: null,
+  nestedIn: null,
+  moduleLayout: "inherit",
 };
 
 /** Keep widget modules on valid sections and force widget keys to stay widgets. */
@@ -161,6 +190,8 @@ export function normalizeHomeModules(
       sectionId: sectionIds.has(mod.sectionId) ? mod.sectionId : fallbackSectionId,
       tabBarOrder: kind === "widget" ? null : mod.tabBarOrder ?? null,
       rowGroup: kind === "widget" ? null : mod.rowGroup ?? null,
+      nestedIn: mod.nestedIn ?? null,
+      moduleLayout: mod.moduleLayout ?? "inherit",
     };
   });
 }

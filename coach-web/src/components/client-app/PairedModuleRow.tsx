@@ -1,5 +1,6 @@
 import type { DragEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
+import { allowModuleDrop } from "../../lib/moduleDragUtils";
 import { ModuleRow } from "./ModuleRow";
 
 type PairedModuleRowProps = {
@@ -36,7 +37,10 @@ export function PairedModuleRow({
   return (
     <li
       className="client-app-module-pair-row"
-      onDragOver={onDragOver}
+      onDragOver={(e) => {
+        allowModuleDrop(e);
+        onDragOver?.(e);
+      }}
       onDrop={onDrop}
     >
       <div className="client-app-module-pair-grid">

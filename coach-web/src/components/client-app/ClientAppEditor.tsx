@@ -5,6 +5,7 @@ import type {
   ClientAppLayout,
   ClientAppModule,
   ClientAppModuleKey,
+  ClientAppModuleLayout,
   CoachClientAppConfig,
 } from "../../types/clientApp";
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS, isTabBarModule, isWidgetModule, sectionDisplayTitle } from "../../types/clientApp";
@@ -19,7 +20,9 @@ import {
   compressHomeScreenIconFile,
 } from "../../lib/compressHomeScreenIcon";
 import {
+  allowModuleDrop,
   canPairModules,
+  clearActiveDragKey,
   readModuleDragKey,
 } from "../../lib/moduleDragUtils";
 import {
@@ -40,8 +43,10 @@ import {
   renameSection,
   reorderSectionsWithModules,
   showModuleInSection,
+  setWeeklyNestedInDaily,
   tabBarModules,
   unpairModule,
+  weeklyNestedInDaily,
 } from "../../lib/moduleLayoutUtils";
 import { CategoryGhost } from "./CategoryGhost";
 import { PairedModuleRow } from "./PairedModuleRow";
@@ -57,6 +62,21 @@ const LAYOUT_OPTIONS: { id: ClientAppLayout; label: string; hint: string }[] = [
   { id: "compact", label: "Compact", hint: "Thin rows, icons + titles" },
   { id: "minimal", label: "Minimal", hint: "No subtitles, standard height" },
   { id: "minimal_compact", label: "Minimal compact", hint: "Thin rows without subtitles" },
+];
+
+const MODULE_LAYOUT_OPTIONS: {
+  id: ClientAppModuleLayout;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "inherit",
+    label: "Use home default",
+    hint: "Matches the default layout you pick under Home layout",
+  },
+  { id: "standard", label: "Standard", hint: "Full card with subtitle" },
+  { id: "compact", label: "Compact", hint: "Shorter row — icon and title only" },
+  { id: "minimal", label: "Minimal", hint: "Standard height without subtitle" },
 ];
 
 const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
@@ -83,6 +103,11 @@ export function ClientAppEditor() {
       const data = await fetchCoachClientAppConfig();
       setConfig({
         ...data.config,
+        modules: data.config.modules.map((mod) => ({
+          ...mod,
+          nestedIn: mod.nestedIn ?? null,
+          moduleLayout: mod.moduleLayout ?? "inherit",
+        })),
         branding: {
           ...data.config.branding,
           homeScreen: data.config.branding.homeScreen ?? {
@@ -133,8 +158,13 @@ export function ClientAppEditor() {
   );
 
   function endModuleDrag() {
+    clearActiveDragKey();
     setDragKey(null);
     setPairDropTarget(null);
+  }
+
+  function scheduleEndModuleDrag() {
+    window.setTimeout(() => endModuleDrag(), 0);
   }
 
   function startModuleDrag(key: ClientAppModuleKey) {
@@ -143,11 +173,8 @@ export function ClientAppEditor() {
     setDragKey(key);
   }
 
-  function resolveDragKey(
-    e?: DragEvent,
-    stateKey: ClientAppModuleKey | null = dragKey
-  ): ClientAppModuleKey | null {
-    return stateKey ?? (e ? readModuleDragKey(e) : null);
+  function resolveDragKey(e?: DragEvent): ClientAppModuleKey | null {
+    return readModuleDragKey(e) ?? dragKey;
   }
 
   function pairDraggedWithTarget(targetKey: ClientAppModuleKey, e?: DragEvent) {
@@ -513,7 +540,7 @@ export function ClientAppEditor() {
                               className="client-app-module-list client-app-category-drop"
                               onDragOver={(e) => {
                                 if (dragSectionId) return;
-                                e.preventDefault();
+                                allowModuleDrop(e);
                               }}
                               onDrop={(e) => {
                                 e.preventDefault();
@@ -547,7 +574,7 @@ export function ClientAppEditor() {
                                         canMoveDown={itemIndex < layoutItems.length - 1}
                                         onSelect={setSelectedKey}
                                         onDragStart={(key) => startModuleDrag(key)}
-                                        onDragEnd={endModuleDrag}
+                                        onDragEnd={scheduleEndModuleDrag}
                                         onMoveUp={() =>
                                           patchConfig({
                                             modules: moveSectionLayoutItem(
@@ -590,7 +617,7 @@ export function ClientAppEditor() {
                                         }
                                         onDragOver={(e) => {
                                           if (dragSectionId) return;
-                                          e.preventDefault();
+                                          allowModuleDrop(e);
                                         }}
                                         onDrop={(e) => {
                                           e.preventDefault();
@@ -620,15 +647,20 @@ export function ClientAppEditor() {
                                       key={mod.key}
                                       mod={mod}
                                       selected={selectedKey === mod.key}
+                                      nestBadge={
+                                        mod.key === "daily_checkin" &&
+                                        weeklyNestedInDaily(config.modules)
+                                          ? "+ Weekly button"
+                                          : undefined
+                                      }
                                       canMoveUp={itemIndex > 0}
                                       canMoveDown={itemIndex < layoutItems.length - 1}
                                       onSelect={() => setSelectedKey(mod.key)}
                                       onDragStart={() => startModuleDrag(mod.key)}
-                                      onDragEnd={endModuleDrag}
+                                      onDragEnd={scheduleEndModuleDrag}
                                       onDragOver={(e) => {
                                         if (dragSectionId) return;
-                                        e.preventDefault();
-                                        e.dataTransfer.dropEffect = "move";
+                                        allowModuleDrop(e);
                                       }}
                                       onDrop={(e) => {
                                         e.preventDefault();
@@ -729,7 +761,7 @@ export function ClientAppEditor() {
                 <div className="panel-body">
                   <ul
                     className="client-app-module-list hidden-zone"
-                    onDragOver={(e) => e.preventDefault()}
+                    onDragOver={(e) => allowModuleDrop(e)}
                     onDrop={(e) => {
                       e.preventDefault();
                       const key = resolveDragKey(e);
@@ -753,7 +785,7 @@ export function ClientAppEditor() {
                           canMoveDown={index < hidden.length - 1}
                           onSelect={() => setSelectedKey(mod.key)}
                           onDragStart={() => startModuleDrag(mod.key)}
-                          onDragEnd={endModuleDrag}
+                          onDragEnd={scheduleEndModuleDrag}
                           onMoveUp={() =>
                             patchConfig({
                               modules: moveHiddenModule(
@@ -844,6 +876,91 @@ export function ClientAppEditor() {
                         Unpair side-by-side layout
                       </button>
                     ) : null}
+                    {selectedModule.key === "daily_checkin" ? (
+                      <div className="field client-app-nest-field">
+                        <label>Weekly check-in button</label>
+                        <p className="muted client-app-field-hint">
+                          Adds a second button below the daily check-in button inside this widget
+                          (same style — no extra card).
+                        </p>
+                        <label className="client-app-toggle-row">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(weeklyNestedInDaily(config.modules))}
+                            onChange={(e) =>
+                              patchConfig({
+                                modules: setWeeklyNestedInDaily(
+                                  config.modules,
+                                  e.target.checked
+                                ),
+                              })
+                            }
+                          />
+                          <span>Include weekly check-in button</span>
+                        </label>
+                        {weeklyNestedInDaily(config.modules) ? (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setSelectedKey("weekly_check_in")}
+                          >
+                            Edit weekly button label
+                          </button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {selectedModule.key === "weekly_check_in" &&
+                    selectedModule.nestedIn === "daily_checkin" ? (
+                      <div className="client-app-nest-notice">
+                        <p className="muted" style={{ margin: 0 }}>
+                          This module appears as a button inside the Daily Check-in widget. The
+                          label above is used as the button text.
+                        </p>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={() =>
+                            patchConfig({
+                              modules: setWeeklyNestedInDaily(config.modules, false),
+                            })
+                          }
+                        >
+                          Show as separate widget on home
+                        </button>
+                      </div>
+                    ) : null}
+                    {!isWidgetModule(selectedModule) ? (
+                      <div className="field">
+                        <label>Display size</label>
+                        <p className="muted client-app-field-hint">
+                          How this navigation button looks on the home screen. Pick{" "}
+                          <strong>Use home default</strong> to follow the default under Home
+                          layout, or override just this module.
+                        </p>
+                        <div className="client-app-module-layout-grid">
+                          {MODULE_LAYOUT_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              className={[
+                                "client-app-module-layout-option",
+                                (selectedModule.moduleLayout ?? "inherit") === opt.id
+                                  ? "active"
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                              onClick={() =>
+                                patchModule(selectedModule.key, { moduleLayout: opt.id })
+                              }
+                            >
+                              <strong>{opt.label}</strong>
+                              <span className="muted">{opt.hint}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     <div className="field">
                       <label>Label</label>
                       <input
@@ -925,7 +1042,7 @@ export function ClientAppEditor() {
                     dragKey={dragKey}
                     onSelect={setSelectedKey}
                     onDragStart={(key) => startModuleDrag(key)}
-                    onDragEnd={endModuleDrag}
+                    onDragEnd={scheduleEndModuleDrag}
                     onMoveUp={(key) =>
                       patchConfig({
                         modules: moveModuleWithinTabBar(
@@ -956,8 +1073,8 @@ export function ClientAppEditor() {
                         ),
                       })
                     }
-                    onDropAt={(index) => {
-                      const key = dragKey;
+                    onDropAt={(index, dropKey) => {
+                      const key = dropKey ?? resolveDragKey();
                       if (!key) return;
                       const dragged = config.modules.find((m) => m.key === key);
                       if (!dragged || isWidgetModule(dragged)) return;
@@ -977,9 +1094,13 @@ export function ClientAppEditor() {
 
               <section className="panel">
                 <div className="panel-header">
-                  <h2>Home layout</h2>
+                  <h2>Home layout default</h2>
                 </div>
                 <div className="panel-body">
+                  <p className="muted" style={{ marginTop: 0 }}>
+                    Default display for navigation buttons. Override any module under its settings
+                    with Standard, Compact, or Minimal.
+                  </p>
                   <div className="client-app-layout-grid">
                     {LAYOUT_OPTIONS.map((opt) => (
                       <button

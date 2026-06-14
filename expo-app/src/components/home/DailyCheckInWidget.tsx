@@ -17,6 +17,9 @@ interface DailyCheckInWidgetProps {
   checkedInToday: boolean;
   loading?: boolean;
   error?: boolean;
+  weeklyButton?: {
+    label: string;
+  };
 }
 
 export function DailyCheckInWidget({
@@ -25,6 +28,7 @@ export function DailyCheckInWidget({
   checkedInToday,
   loading,
   error,
+  weeklyButton,
 }: DailyCheckInWidgetProps) {
   const { colors, settings } = useTheme();
   const pct = ringProgress(streak);
@@ -109,6 +113,32 @@ export function DailyCheckInWidget({
           style={{ opacity: 0.9 }}
         />
       </Pressable>
+      {weeklyButton ? (
+        <Pressable
+          onPress={() => router.push("/weekly-check-in")}
+          style={({ pressed }) => [
+            styles.cta,
+            checkInCtaBackground({
+              buttonBg: colors.buttonBg,
+              buttonBgActive: colors.buttonBgActive,
+              buttonShadow: colors.buttonShadow,
+              pressed,
+            }),
+            pressed ? styles.ctaPressed : null,
+          ]}
+        >
+          <Ionicons name="calendar-outline" size={20} color={colors.buttonText} />
+          <Text style={[styles.ctaText, { color: colors.buttonText }]}>
+            {weeklyButton.label}
+          </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={colors.buttonText}
+            style={{ opacity: 0.9 }}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

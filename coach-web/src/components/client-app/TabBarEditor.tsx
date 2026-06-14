@@ -1,6 +1,6 @@
 import type { CSSProperties, DragEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
-import { setModuleDragData } from "../../lib/moduleDragUtils";
+import { allowModuleDrop, getActiveDragKey, readModuleDragKey, setModuleDragData } from "../../lib/moduleDragUtils";
 import { TAB_BAR_MAX } from "../../lib/moduleLayoutUtils";
 import { ModuleIcon } from "./ModuleIcon";
 import {
@@ -19,7 +19,7 @@ type TabBarEditorProps = {
   onMoveUp: (key: ClientAppModuleKey) => void;
   onMoveDown: (key: ClientAppModuleKey) => void;
   onRemove: (key: ClientAppModuleKey) => void;
-  onDropAt: (index: number) => void;
+  onDropAt: (index: number, key: ClientAppModuleKey | null) => void;
 };
 
 export function TabBarEditor({
@@ -34,7 +34,7 @@ export function TabBarEditor({
   onRemove,
   onDropAt,
 }: TabBarEditorProps) {
-  const canAcceptDrop = Boolean(dragKey);
+  const canAcceptDrop = Boolean(dragKey ?? getActiveDragKey());
 
   return (
     <div className="client-app-tab-bar-editor">
@@ -51,12 +51,12 @@ export function TabBarEditor({
           .filter(Boolean)
           .join(" ")}
         onDragOver={(e) => {
-          if (!dragKey) return;
-          e.preventDefault();
+          if (!canAcceptDrop) return;
+          allowModuleDrop(e);
         }}
         onDrop={(e) => {
-          e.preventDefault();
-          onDropAt(tabs.length);
+          allowModuleDrop(e);
+          onDropAt(tabs.length, readModuleDragKey(e));
         }}
       >
         {tabs.length === 0 ? (
@@ -88,13 +88,11 @@ export function TabBarEditor({
                 onDragEnd={onDragEnd}
                 onClick={() => onSelect(mod.key)}
                 onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
+                  allowModuleDrop(e);
                 }}
                 onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  onDropAt(index);
+                  allowModuleDrop(e);
+                  onDropAt(index, readModuleDragKey(e));
                 }}
               >
                 <span className="client-app-tab-bar-icon">

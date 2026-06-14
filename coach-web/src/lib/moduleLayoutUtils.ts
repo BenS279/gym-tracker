@@ -27,8 +27,38 @@ export function modulesForSection(
     (m) =>
       m.enabled === enabled &&
       m.sectionId === sectionId &&
-      m.tabBarOrder == null
+      m.tabBarOrder == null &&
+      m.nestedIn == null
   );
+}
+
+export function weeklyNestedInDaily(modules: ClientAppModule[]): ClientAppModule | null {
+  const weekly = modules.find((m) => m.key === "weekly_check_in");
+  if (!weekly?.enabled || weekly.nestedIn !== "daily_checkin") return null;
+  const daily = modules.find((m) => m.key === "daily_checkin" && m.enabled);
+  return daily ? weekly : null;
+}
+
+export function setWeeklyNestedInDaily(
+  modules: ClientAppModule[],
+  nested: boolean
+): ClientAppModule[] {
+  const daily = modules.find((m) => m.key === "daily_checkin" && m.enabled);
+  return modules.map((mod) => {
+    if (mod.key !== "weekly_check_in") return mod;
+    if (!nested) {
+      return { ...mod, nestedIn: null };
+    }
+    return {
+      ...mod,
+      enabled: true,
+      nestedIn: "daily_checkin",
+      sectionId: daily?.sectionId ?? mod.sectionId,
+      tabBarOrder: null,
+      rowGroup: null,
+      kind: "widget",
+    };
+  });
 }
 
 export function hiddenModules(modules: ClientAppModule[]): ClientAppModule[] {

@@ -1,5 +1,8 @@
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 
+/** Per-module display style; inherit uses the home screen default layout. */
+export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -34,6 +37,10 @@ export interface ClientAppModule {
   order: number;
   rowGroup: string | null;
   tabBarOrder: number | null;
+  /** When set, this module renders inside another (e.g. weekly check-in inside daily check-in). */
+  nestedIn: ClientAppModuleKey | null;
+  /** Overrides the home screen default layout for this module. */
+  moduleLayout: ClientAppModuleLayout;
 }
 
 export interface ClientAppSection {

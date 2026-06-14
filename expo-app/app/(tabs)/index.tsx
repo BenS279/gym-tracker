@@ -10,10 +10,14 @@ import {
   ensureDailyCheckInModule,
   isHomeModule,
   isNavIconColor,
+  isStandaloneHomeModule,
   isWidgetModule,
   MODULE_ROUTES,
   normalizeHomeModules,
   resolveHomeLayoutStyle,
+  resolveModuleLayoutStyle,
+  weeklyNestedInDaily,
+  type ClientAppLayout,
   type ClientAppModule,
   type ClientAppModuleKey,
 } from "../../src/lib/clientAppConfig";
@@ -37,7 +41,8 @@ function renderWidget(
     checkedInToday: boolean;
     loading: boolean;
     error: boolean;
-  }
+  },
+  nestedWeekly: ClientAppModule | null
 ) {
   switch (mod.key) {
     case "daily_checkin":
@@ -49,6 +54,11 @@ function renderWidget(
           checkedInToday={streakState.checkedInToday}
           loading={streakState.loading}
           error={streakState.error}
+          weeklyButton={
+            nestedWeekly
+              ? { label: nestedWeekly.label.trim() || "Weekly Check in" }
+              : undefined
+          }
         />
       );
     case "weekly_check_in":
@@ -73,9 +83,11 @@ function renderWidget(
 }
 
 function renderNavModule(
-  mod: Pick<ClientAppModule, "key" | "label" | "subtitle" | "icon" | "iconColor">,
-  options: { compact: boolean; minimal: boolean; halfWidth?: boolean }
+  mod: ClientAppModule,
+  globalLayout: ClientAppLayout | undefined,
+  options?: { halfWidth?: boolean }
 ) {
+  const { compact, minimal } = resolveModuleLayoutStyle(mod, globalLayout);
   const route = MODULE_ROUTES[mod.key as ClientAppModuleKey];
   if (!route) return null;
   return (
@@ -83,11 +95,11 @@ function renderNavModule(
       key={mod.key}
       href={route.href}
       title={mod.label}
-      description={options.minimal ? "" : mod.subtitle}
+      description={minimal ? "" : mod.subtitle}
       icon={mod.icon as keyof typeof Ionicons.glyphMap}
       iconColor={isNavIconColor(mod.iconColor) ? mod.iconColor : route.iconColor}
-      compact={options.compact}
-      halfWidth={options.halfWidth}
+      compact={compact}
+      halfWidth={options?.halfWidth}
     />
   );
 }
@@ -194,12 +206,16 @@ export default function HomeScreen() {
               kind: isWidgetModule({ key: mod.key }) ? ("widget" as const) : ("nav" as const),
               tabBarOrder: null,
               rowGroup: null,
+              nestedIn: null,
+              moduleLayout: "inherit" as const,
             }))
           );
 
+    const standaloneModules = modules.filter(isStandaloneHomeModule);
+
     return sectionDefs
       .map((section) => {
-        const sectionMods = modules.filter((m) => m.sectionId === section.id);
+        const sectionMods = standaloneModules.filter((m) => m.sectionId === section.id);
         return {
           id: section.id,
           title: section.title,
@@ -209,7 +225,20 @@ export default function HomeScreen() {
       .filter((section) => section.items.length > 0);
   }, [config]);
 
-  const { compact, minimal } = resolveHomeLayoutStyle(config?.layout);
+  const nestedWeekly = useMemo(() => {
+    if (!config?.modules?.length) return null;
+    const sectionDefs = config.sections?.length
+      ? config.sections
+      : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
+    const mods = normalizeHomeModules(
+      ensureDailyCheckInModule(config.modules, sectionDefs).filter((m) => isHomeModule(m)),
+      sectionDefs
+    );
+    return weeklyNestedInDaily(mods);
+  }, [config]);
+
+  const globalLayout = config?.layout;
+  const { compact: sectionCompact } = resolveHomeLayoutStyle(globalLayout);
   const streakState = { streak, checkedInToday, loading, error: loadError };
 
   return (
@@ -226,13 +255,13 @@ export default function HomeScreen() {
           {hasTitle ? (
             <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
           ) : null}
-          <View style={[styles.nav, compact ? styles.navCompact : null]}>
+          <View style={[styles.nav, sectionCompact ? styles.navCompact : null]}>
             {section.items.map((item) => {
               if (item.type === "pair") {
                 return (
                   <View key={`pair-${item.mods[0].rowGroup ?? item.mods[0].key}`} style={styles.navRow}>
                     {item.mods.map((mod) =>
-                      renderNavModule(mod, { compact, minimal, halfWidth: true })
+                      renderNavModule(mod, globalLayout, { halfWidth: true })
                     )}
                   </View>
                 );
@@ -240,10 +269,10 @@ export default function HomeScreen() {
 
               const mod = item.mod;
               if (isWidgetModule(mod)) {
-                return renderWidget(mod, streakState);
+                return renderWidget(mod, streakState, nestedWeekly);
               }
 
-              return renderNavModule(mod, { compact, minimal });
+              return renderNavModule(mod, globalLayout);
             })}
           </View>
         </View>

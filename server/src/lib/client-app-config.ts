@@ -4,6 +4,7 @@ import { validatePhotoDataUrl } from "./photo-validation.js";
 import { normalizeHex } from "./theme-utils.js";
 
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
+export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
   | "home"
@@ -39,6 +40,10 @@ export interface ClientAppModule {
   rowGroup: string | null;
   /** When set, module appears in the bottom tab bar instead of the home screen. */
   tabBarOrder: number | null;
+  /** When set, module renders inside another home module (weekly check-in inside daily check-in). */
+  nestedIn: ClientAppModuleKey | null;
+  /** Overrides the home screen default layout for this module. */
+  moduleLayout: ClientAppModuleLayout;
 }
 
 export interface ClientAppSection {
@@ -126,7 +131,7 @@ const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
 
 const MODULE_DEFAULTS: Record<
   ClientAppModuleKey,
-  Omit<ClientAppModule, "key" | "order">
+  Omit<ClientAppModule, "key" | "order" | "nestedIn" | "moduleLayout">
 > = {
   home: {
     enabled: true,
@@ -333,6 +338,8 @@ function defaultModules(): ClientAppModule[] {
     key,
     order: index,
     ...MODULE_DEFAULTS[key],
+    nestedIn: null,
+    moduleLayout: "inherit",
   }));
 }
 
@@ -463,6 +470,52 @@ function repairModuleSections(
   }));
 }
 
+function sanitizeModuleLayout(raw: unknown): ClientAppModuleLayout {
+  if (
+    raw === "standard" ||
+    raw === "compact" ||
+    raw === "minimal" ||
+    raw === "inherit"
+  ) {
+    return raw;
+  }
+  return "inherit";
+}
+
+function sanitizeNestedIn(
+  key: ClientAppModuleKey,
+  raw: unknown
+): ClientAppModuleKey | null {
+  if (key !== "weekly_check_in") return null;
+  return raw === "daily_checkin" ? "daily_checkin" : null;
+}
+
+function normalizeNestedModules(modules: ClientAppModule[]): ClientAppModule[] {
+  const daily = modules.find((m) => m.key === "daily_checkin" && m.enabled);
+  return modules.map((mod) => {
+    let nestedIn = mod.nestedIn;
+    if (nestedIn === "daily_checkin") {
+      if (mod.key !== "weekly_check_in" || !daily) {
+        nestedIn = null;
+      } else {
+        return {
+          ...mod,
+          nestedIn,
+          enabled: true,
+          sectionId: daily.sectionId,
+          tabBarOrder: null,
+          rowGroup: null,
+          kind: "widget",
+        };
+      }
+    }
+    if (mod.key !== "weekly_check_in" && nestedIn) {
+      nestedIn = null;
+    }
+    return nestedIn === mod.nestedIn ? mod : { ...mod, nestedIn };
+  });
+}
+
 function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModule {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
   const row = raw as Record<string, unknown>;
@@ -491,6 +544,8 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
       kind === "widget"
         ? null
         : sanitizeTabBarOrder(row.tabBarOrder, base.tabBarOrder ?? null),
+    nestedIn: sanitizeNestedIn(key, row.nestedIn),
+    moduleLayout: sanitizeModuleLayout(row.moduleLayout ?? fallback.moduleLayout),
   };
 }
 
@@ -643,7 +698,8 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
   const normalizedModules = normalizeModuleRowGroups(modules);
   const repairedModules = repairModuleSections(normalizedModules, sections);
   const migratedModules = migrateLegacyNavigationTabs(repairedModules, tabs);
-  const finalModules = normalizeTabBarOrders(migratedModules);
+  const tabBarNormalized = normalizeTabBarOrders(migratedModules);
+  const finalModules = normalizeNestedModules(tabBarNormalized);
   const derivedTabs = deriveNavigationTabs(finalModules);
 
   const loginRaw =

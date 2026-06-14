@@ -1,7 +1,7 @@
 import type { CSSProperties, DragEvent, MouseEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
 import { isWidgetModule } from "../../types/clientApp";
-import { setModuleDragData } from "../../lib/moduleDragUtils";
+import { allowModuleDrop, setModuleDragData } from "../../lib/moduleDragUtils";
 import {
   NAV_ICON_BACKGROUNDS,
   NAV_ICON_COLORS,
@@ -29,12 +29,17 @@ type ModuleRowProps = {
   pairStripActive?: boolean;
   pairDraggedLabel?: string;
   previewOnly?: boolean;
+  nestBadge?: string;
   onPairDragEnter?: () => void;
   onPairDragLeave?: () => void;
   onPairDrop?: (e: DragEvent) => void;
   onPairClick?: (e: MouseEvent) => void;
   onDragEnd?: () => void;
 };
+
+function stopDragFromButton(e: MouseEvent) {
+  e.stopPropagation();
+}
 
 export function ModuleRow({
   mod,
@@ -58,6 +63,7 @@ export function ModuleRow({
   onPairDrop,
   onPairClick,
   previewOnly = false,
+  nestBadge,
   onPairDragEnter,
   onPairDragLeave,
   onDragEnd,
@@ -75,17 +81,15 @@ export function ModuleRow({
     onDragStart(e);
   };
 
+  const handleDragOver = (e: DragEvent) => {
+    allowModuleDrop(e);
+    onDragOver?.(e);
+  };
+
   const rowInner = (
     <>
       {!previewOnly ? (
-        <span
-          className="client-app-drag"
-          draggable
-          aria-hidden
-          title="Drag to reorder"
-          onDragStart={handleDragStart}
-          onDragEnd={onDragEnd}
-        >
+        <span className="client-app-drag" aria-hidden title="Drag to reorder">
           ⋮⋮
         </span>
       ) : null}
@@ -93,6 +97,14 @@ export function ModuleRow({
       <div className={`client-app-nav-card-preview${widget ? " widget-preview" : ""}`}>
         {widget ? (
           <span className="client-app-module-kind-badge">Widget</span>
+        ) : null}
+        {nestBadge ? (
+          <span className="client-app-module-nest-badge">{nestBadge}</span>
+        ) : null}
+        {!widget && mod.moduleLayout && mod.moduleLayout !== "inherit" ? (
+          <span className="client-app-module-layout-badge">
+            {mod.moduleLayout.charAt(0).toUpperCase() + mod.moduleLayout.slice(1)}
+          </span>
         ) : null}
         <div className="client-app-nav-icon">
           <ModuleIcon name={mod.icon} size={compact ? 20 : 24} />
@@ -111,7 +123,7 @@ export function ModuleRow({
       </div>
 
       {!previewOnly ? (
-        <div className="client-app-module-actions">
+        <div className="client-app-module-actions" onMouseDown={stopDragFromButton}>
           <button
             type="button"
             className="btn btn-secondary btn-sm client-app-order-btn"
@@ -178,6 +190,9 @@ export function ModuleRow({
         ]
           .filter(Boolean)
           .join(" ")}
+        draggable={!previewOnly}
+        onDragStart={previewOnly ? undefined : handleDragStart}
+        onDragEnd={onDragEnd}
         onClick={onSelect}
         style={iconStyle}
       >
@@ -195,7 +210,7 @@ export function ModuleRow({
       ]
         .filter(Boolean)
         .join(" ")}
-      onDragOver={onDragOver}
+      onDragOver={handleDragOver}
       onDrop={onDrop}
     >
       <div
@@ -208,6 +223,9 @@ export function ModuleRow({
         ]
           .filter(Boolean)
           .join(" ")}
+        draggable
+        onDragStart={handleDragStart}
+        onDragEnd={onDragEnd}
         onClick={onSelect}
         style={iconStyle}
       >
@@ -223,8 +241,7 @@ export function ModuleRow({
             .filter(Boolean)
             .join(" ")}
           onDragEnter={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
+            allowModuleDrop(e);
             onPairDragEnter?.();
           }}
           onDragLeave={(e) => {
@@ -233,14 +250,11 @@ export function ModuleRow({
             onPairDragLeave?.();
           }}
           onDragOver={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            e.dataTransfer.dropEffect = "move";
+            allowModuleDrop(e);
             onPairDragEnter?.();
           }}
           onDrop={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
+            allowModuleDrop(e);
             onPairDrop?.(e);
           }}
         >
@@ -251,6 +265,7 @@ export function ModuleRow({
           <button
             type="button"
             className="btn btn-sm client-app-pair-strip-btn"
+            onMouseDown={stopDragFromButton}
             onClick={(e) => {
               e.stopPropagation();
               onPairClick?.(e);
