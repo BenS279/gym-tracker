@@ -23,14 +23,20 @@ import {
   allowModuleDrop,
   canPairModules,
   clearActiveDragKey,
+  markModuleDropHandled,
   readModuleDragKey,
+  scheduleDragSessionEnd,
+  detectModuleDropZone,
+  type ModuleDropZone,
 } from "../../lib/moduleDragUtils";
 import {
   addSection,
+  appendModuleToSection,
   hiddenModules,
   hideModule,
   layoutSectionModules,
   moveHiddenModule,
+  moveModuleInSectionLayout,
   moveModuleToSection,
   moveModuleToTabBar,
   moveModuleWithinTabBar,
@@ -94,7 +100,11 @@ export function ClientAppEditor() {
   const [dragKey, setDragKey] = useState<ClientAppModuleKey | null>(null);
   const [dragSectionId, setDragSectionId] = useState<string | null>(null);
   const [sectionDropIndex, setSectionDropIndex] = useState<number | null>(null);
-  const [pairDropTarget, setPairDropTarget] = useState<ClientAppModuleKey | null>(null);
+  const [moduleDropHint, setModuleDropHint] = useState<{
+    sectionId: string;
+    targetKey: ClientAppModuleKey;
+    zone: ModuleDropZone;
+  } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -152,24 +162,19 @@ export function ClientAppEditor() {
     setSectionDropIndex(null);
   }
 
-  const draggedModule = useMemo(
-    () => (config && dragKey ? config.modules.find((m) => m.key === dragKey) ?? null : null),
-    [config, dragKey]
-  );
-
   function endModuleDrag() {
     clearActiveDragKey();
     setDragKey(null);
-    setPairDropTarget(null);
+    setModuleDropHint(null);
   }
 
   function scheduleEndModuleDrag() {
-    window.setTimeout(() => endModuleDrag(), 0);
+    scheduleDragSessionEnd(endModuleDrag);
   }
 
   function startModuleDrag(key: ClientAppModuleKey) {
     clearSectionDrag();
-    setPairDropTarget(null);
+    setModuleDropHint(null);
     setDragKey(key);
   }
 
@@ -177,12 +182,52 @@ export function ClientAppEditor() {
     return readModuleDragKey(e) ?? dragKey;
   }
 
-  function pairDraggedWithTarget(targetKey: ClientAppModuleKey, e?: DragEvent) {
-    if (!config) return;
+  function handleModuleRowDrop(
+    e: DragEvent,
+    sectionId: string,
+    targetMod: ClientAppModule,
+    zone: ModuleDropZone
+  ) {
+    if (!config || dragSectionId) return;
     const sourceKey = resolveDragKey(e);
-    if (!sourceKey || !canPairModules(config.modules, sourceKey, targetKey)) return;
+    if (!sourceKey || sourceKey === targetMod.key) {
+      markModuleDropHandled();
+      endModuleDrag();
+      return;
+    }
+
+    markModuleDropHandled();
+
+    if (
+      zone === "pair" &&
+      canPairModules(config.modules, sourceKey, targetMod.key)
+    ) {
+      patchConfig({
+        modules: pairModules(config.modules, config.sections, sourceKey, targetMod.key),
+      });
+    } else {
+      patchConfig({
+        modules: moveModuleInSectionLayout(
+          config.modules,
+          config.sections,
+          sourceKey,
+          sectionId,
+          targetMod.key,
+          zone === "pair" ? "after" : zone
+        ),
+      });
+    }
+    endModuleDrag();
+  }
+
+  function handleModuleListDrop(e: DragEvent, sectionId: string) {
+    if (!config || dragSectionId) return;
+    e.preventDefault();
+    const sourceKey = resolveDragKey(e);
+    if (!sourceKey) return;
+    markModuleDropHandled();
     patchConfig({
-      modules: pairModules(config.modules, config.sections, sourceKey, targetKey),
+      modules: appendModuleToSection(config.modules, config.sections, sourceKey, sectionId),
     });
     endModuleDrag();
   }
@@ -400,9 +445,10 @@ export function ClientAppEditor() {
                   </button>
                 </div>
                 <p className="muted" style={{ margin: "0 0 0.75rem", fontSize: "0.875rem" }}>
-                Drag modules to reorder. While dragging a nav button, a full-width
-                &quot;Pair here&quot; strip appears under other buttons — drop on it or click
-                &quot;Pair here&quot;. Use &quot;Separate rows&quot; on paired modules to split them.
+                  Drag a module by the ⋮⋮ handle. Drop on the <strong>top half</strong> of another
+                  row to move above it, the <strong>bottom half</strong> to move below, or the{" "}
+                  <strong>right edge</strong> of a navigation button to place it side by side (the
+                  row shrinks to make room).
                 </p>
                 <div
                   className="panel-body client-app-categories"
@@ -537,27 +583,18 @@ export function ClientAppEditor() {
                               ) : null}
                             </div>
                             <ul
-                              className="client-app-module-list client-app-category-drop"
+                              className={[
+                                "client-app-module-list",
+                                "client-app-category-drop",
+                                dragKey ? "module-drag-active" : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
                               onDragOver={(e) => {
                                 if (dragSectionId) return;
                                 allowModuleDrop(e);
                               }}
-                              onDrop={(e) => {
-                                e.preventDefault();
-                                const key = resolveDragKey(e);
-                                if (!key || dragSectionId) return;
-                                patchConfig({
-                                  modules: moveModuleToSection(
-                                    config.modules,
-                                    config.sections,
-                                    key,
-                                    section.id,
-                                    sectionMods.length,
-                                    true
-                                  ),
-                                });
-                                endModuleDrag();
-                              }}
+                              onDrop={(e) => handleModuleListDrop(e, section.id)}
                             >
                               {sectionMods.length === 0 ? (
                                 <li className="client-app-drop-hint">Drag modules here</li>
@@ -569,6 +606,15 @@ export function ClientAppEditor() {
                                       <PairedModuleRow
                                         key={item.mods[0].rowGroup ?? item.mods[0].key}
                                         mods={item.mods}
+                                        dragKey={dragKey}
+                                        dropZone={
+                                          moduleDropHint?.targetKey === item.mods[0].key &&
+                                          moduleDropHint.sectionId === section.id
+                                            ? moduleDropHint.zone === "pair"
+                                              ? null
+                                              : moduleDropHint.zone
+                                            : null
+                                        }
                                         selectedKey={selectedKey}
                                         canMoveUp={itemIndex > 0}
                                         canMoveDown={itemIndex < layoutItems.length - 1}
@@ -616,22 +662,48 @@ export function ClientAppEditor() {
                                           })
                                         }
                                         onDragOver={(e) => {
-                                          if (dragSectionId) return;
+                                          if (dragSectionId || !dragKey) return;
                                           allowModuleDrop(e);
+                                          const zone = detectModuleDropZone(
+                                            e,
+                                            e.currentTarget as HTMLElement,
+                                            false
+                                          );
+                                          setModuleDropHint({
+                                            sectionId: section.id,
+                                            targetKey: item.mods[0].key,
+                                            zone,
+                                          });
+                                        }}
+                                        onDragLeave={(e) => {
+                                          const related = e.relatedTarget as Node | null;
+                                          if (related && e.currentTarget.contains(related)) return;
+                                          setModuleDropHint((prev) =>
+                                            prev?.targetKey === item.mods[0].key ? null : prev
+                                          );
                                         }}
                                         onDrop={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          const key = resolveDragKey(e);
-                                          if (!key || dragSectionId) return;
+                                          if (dragSectionId || !dragKey) return;
+                                          allowModuleDrop(e);
+                                          const sourceKey = resolveDragKey(e);
+                                          if (!sourceKey) return;
+                                          const zone =
+                                            moduleDropHint?.targetKey === item.mods[0].key
+                                              ? moduleDropHint.zone
+                                              : detectModuleDropZone(
+                                                  e,
+                                                  e.currentTarget as HTMLElement,
+                                                  false
+                                                );
+                                          markModuleDropHandled();
                                           patchConfig({
-                                            modules: moveModuleToSection(
+                                            modules: moveModuleInSectionLayout(
                                               config.modules,
                                               config.sections,
-                                              key,
+                                              sourceKey,
                                               section.id,
-                                              itemIndex,
-                                              true
+                                              item.mods[0].key,
+                                              zone === "pair" ? "after" : zone
                                             ),
                                           });
                                           endModuleDrag();
@@ -641,7 +713,9 @@ export function ClientAppEditor() {
                                   }
 
                                   const mod = item.mod;
-                                  const modIndex = sectionMods.findIndex((m) => m.key === mod.key);
+                                  const canPair =
+                                    !!dragKey &&
+                                    canPairModules(config.modules, dragKey, mod.key);
                                   return (
                                     <ModuleRow
                                       key={mod.key}
@@ -655,30 +729,33 @@ export function ClientAppEditor() {
                                       }
                                       canMoveUp={itemIndex > 0}
                                       canMoveDown={itemIndex < layoutItems.length - 1}
+                                      isDragSource={dragKey === mod.key}
+                                      allowPairDrop={canPair}
+                                      dropZone={
+                                        moduleDropHint?.targetKey === mod.key &&
+                                        moduleDropHint.sectionId === section.id
+                                          ? moduleDropHint.zone
+                                          : null
+                                      }
+                                      onDropZoneChange={(zone) => {
+                                        if (!zone || !dragKey) {
+                                          setModuleDropHint((prev) =>
+                                            prev?.targetKey === mod.key ? null : prev
+                                          );
+                                          return;
+                                        }
+                                        setModuleDropHint({
+                                          sectionId: section.id,
+                                          targetKey: mod.key,
+                                          zone,
+                                        });
+                                      }}
+                                      onDropRow={(e, zone) =>
+                                        handleModuleRowDrop(e, section.id, mod, zone)
+                                      }
                                       onSelect={() => setSelectedKey(mod.key)}
                                       onDragStart={() => startModuleDrag(mod.key)}
                                       onDragEnd={scheduleEndModuleDrag}
-                                      onDragOver={(e) => {
-                                        if (dragSectionId) return;
-                                        allowModuleDrop(e);
-                                      }}
-                                      onDrop={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        const key = resolveDragKey(e);
-                                        if (!key || dragSectionId) return;
-                                        patchConfig({
-                                          modules: moveModuleToSection(
-                                            config.modules,
-                                            config.sections,
-                                            key,
-                                            section.id,
-                                            modIndex,
-                                            true
-                                          ),
-                                        });
-                                        endModuleDrag();
-                                      }}
                                       onMoveUp={() =>
                                         patchConfig({
                                           modules: moveSectionLayoutItem(
@@ -710,20 +787,6 @@ export function ClientAppEditor() {
                                           ),
                                         })
                                       }
-                                      showPairStrip={
-                                        !!dragKey &&
-                                        canPairModules(config.modules, dragKey, mod.key)
-                                      }
-                                      pairStripActive={pairDropTarget === mod.key}
-                                      pairDraggedLabel={draggedModule?.label}
-                                      onPairDragEnter={() => setPairDropTarget(mod.key)}
-                                      onPairDragLeave={() =>
-                                        setPairDropTarget((prev) =>
-                                          prev === mod.key ? null : prev
-                                        )
-                                      }
-                                      onPairDrop={(e) => pairDraggedWithTarget(mod.key, e)}
-                                      onPairClick={() => pairDraggedWithTarget(mod.key)}
                                     />
                                   );
                                 })
@@ -766,6 +829,7 @@ export function ClientAppEditor() {
                       e.preventDefault();
                       const key = resolveDragKey(e);
                       if (!key) return;
+                      markModuleDropHandled();
                       patchConfig({
                         modules: hideModule(config.modules, config.sections, key),
                       });
@@ -1076,6 +1140,7 @@ export function ClientAppEditor() {
                     onDropAt={(index, dropKey) => {
                       const key = dropKey ?? resolveDragKey();
                       if (!key) return;
+                      markModuleDropHandled();
                       const dragged = config.modules.find((m) => m.key === key);
                       if (!dragged || isWidgetModule(dragged)) return;
                       patchConfig({

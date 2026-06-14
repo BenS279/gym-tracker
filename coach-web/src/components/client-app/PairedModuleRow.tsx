@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
-import { allowModuleDrop } from "../../lib/moduleDragUtils";
+import { allowModuleDrop, type ModuleDropZone } from "../../lib/moduleDragUtils";
 import { ModuleRow } from "./ModuleRow";
 
 type PairedModuleRowProps = {
@@ -8,6 +8,8 @@ type PairedModuleRowProps = {
   selectedKey: ClientAppModuleKey | null;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  dragKey: ClientAppModuleKey | null;
+  dropZone?: ModuleDropZone | null;
   onSelect: (key: ClientAppModuleKey) => void;
   onDragStart: (key: ClientAppModuleKey, e: DragEvent) => void;
   onDragEnd: () => void;
@@ -16,6 +18,7 @@ type PairedModuleRowProps = {
   onHide: (key: ClientAppModuleKey) => void;
   onUnpair: () => void;
   onDragOver?: (e: DragEvent) => void;
+  onDragLeave?: (e: DragEvent) => void;
   onDrop?: (e: DragEvent) => void;
 };
 
@@ -24,6 +27,8 @@ export function PairedModuleRow({
   selectedKey,
   canMoveUp,
   canMoveDown,
+  dragKey,
+  dropZone = null,
   onSelect,
   onDragStart,
   onDragEnd,
@@ -32,17 +37,28 @@ export function PairedModuleRow({
   onHide,
   onUnpair,
   onDragOver,
+  onDragLeave,
   onDrop,
 }: PairedModuleRowProps) {
   return (
     <li
-      className="client-app-module-pair-row"
+      className={[
+        "client-app-module-pair-row",
+        dropZone === "before" ? "drop-before" : "",
+        dropZone === "after" ? "drop-after" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       onDragOver={(e) => {
         allowModuleDrop(e);
         onDragOver?.(e);
       }}
+      onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
+      {dropZone === "before" ? (
+        <div className="client-app-drop-line client-app-drop-line-before" aria-hidden />
+      ) : null}
       <div className="client-app-module-pair-grid">
         {mods.map((mod) => (
           <div key={mod.key} className="client-app-module-pair-cell">
@@ -51,6 +67,7 @@ export function PairedModuleRow({
               compact
               embedded
               selected={selectedKey === mod.key}
+              isDragSource={dragKey === mod.key}
               canMoveUp={false}
               canMoveDown={false}
               onSelect={() => onSelect(mod.key)}
@@ -73,6 +90,9 @@ export function PairedModuleRow({
           </div>
         ))}
       </div>
+      {dropZone === "after" ? (
+        <div className="client-app-drop-line client-app-drop-line-after" aria-hidden />
+      ) : null}
       <div className="client-app-module-pair-controls">
         <span className="client-app-module-pair-label">
           Side by side on home screen — drag either handle to reorder, or separate below.

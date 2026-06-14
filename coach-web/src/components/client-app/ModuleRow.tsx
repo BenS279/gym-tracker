@@ -1,7 +1,12 @@
 import type { CSSProperties, DragEvent, MouseEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
 import { isWidgetModule } from "../../types/clientApp";
-import { allowModuleDrop, setModuleDragData } from "../../lib/moduleDragUtils";
+import {
+  allowModuleDrop,
+  detectModuleDropZone,
+  setModuleDragData,
+  type ModuleDropZone,
+} from "../../lib/moduleDragUtils";
 import {
   NAV_ICON_BACKGROUNDS,
   NAV_ICON_COLORS,
@@ -23,18 +28,15 @@ type ModuleRowProps = {
   onMoveDown: () => void;
   onHide?: () => void;
   onShow?: () => void;
-  onDragOver?: (e: DragEvent) => void;
-  onDrop?: (e: DragEvent) => void;
-  showPairStrip?: boolean;
-  pairStripActive?: boolean;
-  pairDraggedLabel?: string;
   previewOnly?: boolean;
   nestBadge?: string;
-  onPairDragEnter?: () => void;
-  onPairDragLeave?: () => void;
-  onPairDrop?: (e: DragEvent) => void;
-  onPairClick?: (e: MouseEvent) => void;
   onDragEnd?: () => void;
+  /** Drop target feedback */
+  dropZone?: ModuleDropZone | null;
+  allowPairDrop?: boolean;
+  isDragSource?: boolean;
+  onDropZoneChange?: (zone: ModuleDropZone | null) => void;
+  onDropRow?: (e: DragEvent, zone: ModuleDropZone) => void;
 };
 
 function stopDragFromButton(e: MouseEvent) {
@@ -55,18 +57,14 @@ export function ModuleRow({
   onMoveDown,
   onHide,
   onShow,
-  onDragOver,
-  onDrop,
-  showPairStrip = false,
-  pairStripActive = false,
-  pairDraggedLabel,
-  onPairDrop,
-  onPairClick,
   previewOnly = false,
   nestBadge,
-  onPairDragEnter,
-  onPairDragLeave,
   onDragEnd,
+  dropZone = null,
+  allowPairDrop = false,
+  isDragSource = false,
+  onDropZoneChange,
+  onDropRow,
 }: ModuleRowProps) {
   const widget = isWidgetModule(mod);
   const iconColor = resolveNavIconColor(mod.iconColor);
@@ -81,15 +79,31 @@ export function ModuleRow({
     onDragStart(e);
   };
 
-  const handleDragOver = (e: DragEvent) => {
+  const handleWrapDragOver = (e: DragEvent) => {
+    if (isDragSource) return;
     allowModuleDrop(e);
-    onDragOver?.(e);
+    const zone = detectModuleDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
+    onDropZoneChange?.(zone);
+  };
+
+  const handleWrapDragLeave = (e: DragEvent) => {
+    const related = e.relatedTarget as Node | null;
+    if (related && e.currentTarget.contains(related)) return;
+    onDropZoneChange?.(null);
+  };
+
+  const handleWrapDrop = (e: DragEvent) => {
+    if (isDragSource) return;
+    allowModuleDrop(e);
+    const zone = detectModuleDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
+    onDropRow?.(e, zone);
+    onDropZoneChange?.(null);
   };
 
   const rowInner = (
     <>
       {!previewOnly ? (
-        <span className="client-app-drag" aria-hidden title="Drag to reorder">
+        <span className="client-app-drag" aria-hidden title="Drag to reorder or pair">
           ⋮⋮
         </span>
       ) : null}
@@ -177,19 +191,22 @@ export function ModuleRow({
     </>
   );
 
+  const rowClasses = [
+    "client-app-module-row",
+    selected ? "selected" : "",
+    dimmed ? "dimmed" : "",
+    compact ? "compact" : "",
+    widget ? "widget-module" : "",
+    isDragSource ? "drag-source" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   if (embedded || previewOnly) {
     const RowTag = embedded ? "div" : "li";
     return (
       <RowTag
-        className={[
-          "client-app-module-row",
-          selected ? "selected" : "",
-          dimmed ? "dimmed" : "",
-          compact ? "compact" : "",
-          widget ? "widget-module" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
+        className={rowClasses}
         draggable={!previewOnly}
         onDragStart={previewOnly ? undefined : handleDragStart}
         onDragEnd={onDragEnd}
@@ -201,82 +218,68 @@ export function ModuleRow({
     );
   }
 
+  const wrapClasses = [
+    "client-app-module-row-wrap",
+    selected ? "selected" : "",
+    dropZone === "before" ? "drop-before" : "",
+    dropZone === "after" ? "drop-after" : "",
+    dropZone === "pair" ? "drop-pair" : "",
+    isDragSource ? "drag-source-wrap" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <li
-      className={[
-        "client-app-module-row-wrap",
-        showPairStrip ? "pairing-open" : "",
-        selected ? "selected" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      onDragOver={handleDragOver}
-      onDrop={onDrop}
+      className={wrapClasses}
+      onDragOver={handleWrapDragOver}
+      onDragLeave={handleWrapDragLeave}
+      onDrop={handleWrapDrop}
     >
-      <div
-        className={[
-          "client-app-module-row",
-          selected ? "selected" : "",
-          dimmed ? "dimmed" : "",
-          compact ? "compact" : "",
-          widget ? "widget-module" : "",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-        draggable
-        onDragStart={handleDragStart}
-        onDragEnd={onDragEnd}
-        onClick={onSelect}
-        style={iconStyle}
-      >
-        {rowInner}
-      </div>
+      {dropZone === "before" ? (
+        <div className="client-app-drop-line client-app-drop-line-before" aria-hidden />
+      ) : null}
 
-      {showPairStrip ? (
-        <div
-          className={[
-            "client-app-pair-strip",
-            pairStripActive ? "active" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          onDragEnter={(e) => {
-            allowModuleDrop(e);
-            onPairDragEnter?.();
-          }}
-          onDragLeave={(e) => {
-            e.stopPropagation();
-            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-            onPairDragLeave?.();
-          }}
-          onDragOver={(e) => {
-            allowModuleDrop(e);
-            onPairDragEnter?.();
-          }}
-          onDrop={(e) => {
-            allowModuleDrop(e);
-            onPairDrop?.(e);
-          }}
-        >
-          <span className="client-app-pair-strip-text">
-            Pair {pairDraggedLabel ? `"${pairDraggedLabel}"` : "module"} side by side with{" "}
-            <strong>{mod.label}</strong>
-          </span>
-          <button
-            type="button"
-            className="btn btn-sm client-app-pair-strip-btn"
-            onMouseDown={stopDragFromButton}
-            onClick={(e) => {
-              e.stopPropagation();
-              onPairClick?.(e);
-            }}
+      {dropZone === "pair" ? (
+        <div className="client-app-module-pair-drop-layout">
+          <div
+            className={rowClasses}
+            draggable
+            onDragStart={handleDragStart}
+            onDragEnd={onDragEnd}
+            onClick={onSelect}
+            style={iconStyle}
           >
-            Pair here
-          </button>
+            {rowInner}
+          </div>
+          <div className="client-app-module-drop-slot">
+            <span className="client-app-module-drop-slot-label">Drop to pair side by side</span>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={rowClasses}
+          draggable
+          onDragStart={handleDragStart}
+          onDragEnd={onDragEnd}
+          onClick={onSelect}
+          style={iconStyle}
+        >
+          {rowInner}
+        </div>
+      )}
+
+      {dropZone === "after" ? (
+        <div className="client-app-drop-line client-app-drop-line-after" aria-hidden />
+      ) : null}
+
+      {!isDragSource && allowPairDrop && dropZone !== "pair" ? (
+        <div className="client-app-pair-edge-hint" aria-hidden>
+          Pair →
         </div>
       ) : null}
     </li>
   );
 }
 
-export type { ClientAppModuleKey };
+export type { ClientAppModuleKey, ModuleDropZone };

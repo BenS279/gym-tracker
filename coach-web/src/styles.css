@@ -3222,6 +3222,103 @@ textarea {
   gap: 0.35rem;
   border: 1px solid transparent;
   border-radius: 18px;
+  position: relative;
+}
+
+.client-app-module-row-wrap.drop-before,
+.client-app-module-row-wrap.drop-after {
+  padding-top: 0.15rem;
+  padding-bottom: 0.15rem;
+}
+
+.client-app-module-row-wrap.drop-pair {
+  padding: 0.25rem;
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent-light) 55%, transparent);
+}
+
+.client-app-module-list.module-drag-active .client-app-module-row-wrap:not(.drag-source-wrap) {
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.client-app-module-row.drag-source,
+.client-app-module-row-wrap.drag-source-wrap {
+  opacity: 0.45;
+}
+
+.client-app-drop-line {
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
+  margin: 0 0.5rem;
+  flex-shrink: 0;
+}
+
+.client-app-drop-line-before {
+  margin-bottom: 0.15rem;
+}
+
+.client-app-drop-line-after {
+  margin-top: 0.15rem;
+}
+
+.client-app-module-pair-drop-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.client-app-module-pair-drop-layout .client-app-module-row {
+  min-width: 0;
+}
+
+.client-app-module-drop-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 4.5rem;
+  padding: 0.75rem;
+  border: 2px dashed var(--accent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent-light) 70%, var(--surface));
+}
+
+.client-app-module-drop-slot-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--accent);
+  text-align: center;
+  line-height: 1.35;
+}
+
+.client-app-pair-edge-hint {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.client-app-module-list.module-drag-active
+  .client-app-module-row-wrap:not(.drag-source-wrap):not(.drop-pair):hover
+  .client-app-pair-edge-hint,
+.client-app-module-row-wrap.drop-pair .client-app-pair-edge-hint {
+  opacity: 0;
+}
+
+.client-app-module-list.module-drag-active
+  .client-app-module-row-wrap:not(.drag-source-wrap):not(.drop-before):not(.drop-after):not(.drop-pair)
+  .client-app-pair-edge-hint {
+  opacity: 0.85;
 }
 
 .client-app-module-row-wrap.selected {
@@ -3482,6 +3579,12 @@ textarea {
   border: 1px dashed var(--border);
   border-radius: 18px;
   background: color-mix(in srgb, var(--accent-light) 35%, transparent);
+  position: relative;
+}
+
+.client-app-module-pair-row.drop-before,
+.client-app-module-pair-row.drop-after {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
 
 .client-app-module-pair-grid {

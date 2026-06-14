@@ -330,7 +330,7 @@ export function moveModuleToSection(
 
   const orderInSection = new Map(targetMods.map((m, i) => [m.key, i]));
   patched = patched.map((m) => {
-    if (m.key === key) return item;
+    if (m.key === key) return { ...item, order: orderInSection.get(key) ?? item.order };
     if (m.sectionId === sectionId && m.enabled) {
       const idx = orderInSection.get(m.key);
       if (idx != null) return { ...m, order: idx };
@@ -339,6 +339,86 @@ export function moveModuleToSection(
   });
 
   return normalizeModuleOrders(patched, sections);
+}
+
+function flattenLayoutItemKeys(item: SectionLayoutItem): ClientAppModuleKey[] {
+  return item.type === "pair" ? [item.mods[0].key, item.mods[1].key] : [item.mod.key];
+}
+
+function findLayoutItemForKey(
+  items: SectionLayoutItem[],
+  key: ClientAppModuleKey
+): { item: SectionLayoutItem; index: number } | null {
+  for (let index = 0; index < items.length; index++) {
+    const item = items[index];
+    if (item.type === "pair") {
+      if (item.mods.some((m) => m.key === key)) return { item, index };
+    } else if (item.mod.key === key) {
+      return { item, index };
+    }
+  }
+  return null;
+}
+
+/** Move a module before/after another layout row (handles pairs correctly). */
+export function moveModuleInSectionLayout(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[],
+  sourceKey: ClientAppModuleKey,
+  sectionId: string,
+  targetKey: ClientAppModuleKey,
+  placement: "before" | "after"
+): ClientAppModule[] {
+  if (sourceKey === targetKey) return modules;
+
+  let patched = clearRowGroup(modules, sourceKey);
+  patched = patched.map((m) =>
+    m.key === sourceKey
+      ? { ...m, enabled: true, sectionId, tabBarOrder: null, rowGroup: null }
+      : m
+  );
+
+  const sectionMods = modulesForSection(patched, sectionId, true);
+  const items = layoutSectionModules(sectionMods);
+  const target = findLayoutItemForKey(items, targetKey);
+  if (!target) {
+    return moveModuleToSection(patched, sections, sourceKey, sectionId, sectionMods.length, true);
+  }
+
+  let keys: ClientAppModuleKey[] = [];
+  for (const item of items) {
+    keys.push(...flattenLayoutItemKeys(item));
+  }
+  keys = keys.filter((k) => k !== sourceKey);
+
+  const targetKeys = flattenLayoutItemKeys(target.item);
+  const anchorKey = placement === "before" ? targetKeys[0] : targetKeys[targetKeys.length - 1];
+  let insertAt = keys.indexOf(anchorKey);
+  if (insertAt < 0) {
+    return moveModuleToSection(patched, sections, sourceKey, sectionId, sectionMods.length, true);
+  }
+  if (placement === "after") insertAt += 1;
+  keys.splice(insertAt, 0, sourceKey);
+
+  const orderMap = new Map(keys.map((k, index) => [k, index]));
+  patched = patched.map((m) => {
+    if (m.sectionId !== sectionId || !m.enabled) return m;
+    const idx = orderMap.get(m.key);
+    return idx != null ? { ...m, order: idx } : m;
+  });
+
+  return normalizeModuleOrders(patched, sections);
+}
+
+/** Append module to the end of a section's layout list. */
+export function appendModuleToSection(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[],
+  sourceKey: ClientAppModuleKey,
+  sectionId: string
+): ClientAppModule[] {
+  const sectionMods = modulesForSection(modules, sectionId, true).filter((m) => m.key !== sourceKey);
+  return moveModuleToSection(modules, sections, sourceKey, sectionId, sectionMods.length, true);
 }
 
 export function moveModuleWithinSection(
