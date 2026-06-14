@@ -22,6 +22,7 @@ import { adminExercisesRoutes } from "./exercises.js";
 import { adminIngredientSubmissionsRoutes } from "./ingredient-submissions.js";
 import { adminIngredientsRoutes } from "./ingredients.js";
 import { adminUsersRoutes } from "./users.js";
+import { adminLoadTestRoutes } from "./load-test.js";
 
 const REQUIRED_TABLES = [
   "users",
@@ -159,4 +160,5 @@ protectedAdmin.route("/exercises", adminExercisesRoutes);
 protectedAdmin.route("/exercise-submissions", adminExerciseSubmissionsRoutes);
 protectedAdmin.route("/activity", adminActivityRoutes);
 protectedAdmin.route("/billing", adminBillingRoutes);
+protectedAdmin.route("/load-test", adminLoadTestRoutes);
 adminRoutes.route("/", protectedAdmin);

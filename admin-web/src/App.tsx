@@ -6,6 +6,7 @@ import { ExercisesPage } from "./pages/ExercisesPage";
 import { FoodPage } from "./pages/FoodPage";
 import { LoginPage } from "./pages/LoginPage";
 import { SystemPage } from "./pages/SystemPage";
+import { LoadTestPage } from "./pages/LoadTestPage";
 import { BillingPage } from "./pages/BillingPage";
 import { UserDetailPage } from "./pages/UserDetailPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -35,6 +36,7 @@ function ProtectedRoutes() {
         <Route path="exercises" element={<ExercisesPage />} />
         <Route path="billing" element={<BillingPage />} />
         <Route path="system" element={<SystemPage />} />
+        <Route path="load-test" element={<LoadTestPage />} />
       </Route>
     </Routes>
   );

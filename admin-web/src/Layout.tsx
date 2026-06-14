@@ -8,6 +8,7 @@ const NAV = [
   { to: "/food", label: "Food DB" },
   { to: "/exercises", label: "Exercises" },
   { to: "/system", label: "System" },
+  { to: "/load-test", label: "Load test" },
 ];
 
 export function Layout() {
