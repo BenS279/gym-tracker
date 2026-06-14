@@ -158,14 +158,14 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   useEffect(() => {
-    if (Platform.OS !== "web") return;
-    const branding = config?.branding;
-    const theme = config?.theme;
+    if (Platform.OS !== "web" || !config) return;
+    const branding = config.branding;
+    const theme = config.theme;
     applyWebHomeScreenBranding({
-      appName: branding?.appName ?? "YourPT.app",
-      homeScreenName: branding?.homeScreen?.name ?? branding?.appName ?? "YourPT",
-      homeScreenIconDataUrl: branding?.homeScreen?.iconDataUrl ?? null,
-      logoDataUrl: branding?.logoDataUrl ?? null,
+      appName: branding.appName ?? "YourPT.app",
+      homeScreenName: branding.homeScreen?.name ?? branding.appName ?? "YourPT",
+      homeScreenIconDataUrl: branding.homeScreen?.iconDataUrl ?? null,
+      logoDataUrl: branding.logoDataUrl ?? null,
       themeColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
       backgroundColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
     });

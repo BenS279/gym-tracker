@@ -2,8 +2,60 @@ import { ScrollViewStyleReset } from "expo-router/html";
 import type { PropsWithChildren } from "react";
 
 /** Matches EXPO_BASE_PATH at build time (DigitalOcean subpath hosting). */
-const basePath = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
-const prefix = basePath ? (basePath.startsWith("/") ? basePath : `/${basePath}`) : "";
+const portalRoot =
+  (process.env.EXPO_PUBLIC_PORTAL_ROOT_DOMAIN as string | undefined)?.trim().toLowerCase() ||
+  "yourpt.app";
+
+const bootstrapScript = `
+(function () {
+  try {
+    var host = location.hostname.toLowerCase();
+    var root = ${JSON.stringify(portalRoot)};
+    var slug = null;
+    var rootSuffix = "." + root;
+    if (host.endsWith(rootSuffix) && host.length > rootSuffix.length) {
+      var candidate = host.slice(0, -rootSuffix.length);
+      if (candidate.indexOf(".") === -1) slug = candidate;
+    } else if (host.endsWith(".localhost")) {
+      var localSlug = host.slice(0, -".localhost".length);
+      if (localSlug && localSlug.indexOf(".") === -1) slug = localSlug;
+    } else if (host === "localhost" || host === "127.0.0.1") {
+      slug = new URLSearchParams(location.search).get("portalSlug");
+    }
+    if (!slug) return;
+
+    var query =
+      host === "localhost" || host === "127.0.0.1"
+        ? "?slug=" + encodeURIComponent(slug)
+        : "";
+    var apiBase = location.origin.replace(/\\/$/, "") + "/api";
+    var portalUrl = apiBase + "/public/portal" + query;
+    var iconUrl = apiBase + "/public/portal/apple-touch-icon" + query;
+    var manifestUrl = apiBase + "/public/portal/manifest.webmanifest" + query;
+
+    fetch(portalUrl, { credentials: "include" })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        var branding = data && data.config && data.config.branding;
+        if (!branding) return;
+        var custom = branding.homeScreen && branding.homeScreen.name;
+        var name = (custom && String(custom).trim()) || String(branding.appName || "YourPT").trim();
+        name = name.slice(0, 12) || "YourPT";
+
+        var titleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (titleMeta) titleMeta.setAttribute("content", name);
+        if (branding.appName) document.title = branding.appName;
+
+        var iconLink = document.querySelector('link[rel="apple-touch-icon"]');
+        if (iconLink) iconLink.setAttribute("href", iconUrl);
+
+        var manifestLink = document.querySelector('link[rel="manifest"]');
+        if (manifestLink) manifestLink.setAttribute("href", manifestUrl);
+      })
+      .catch(function () {});
+  } catch (e) {}
+})();
+`.trim();
 
 export default function Root({ children }: PropsWithChildren) {
   return (
@@ -20,8 +72,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="YourPT" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="theme-color" content="#0b0f19" />
-        <link rel="manifest" href={`${prefix}/manifest.json`} />
-        <link rel="apple-touch-icon" href={`${prefix}/favicon.ico`} />
+        <link rel="manifest" href="/api/public/portal/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/api/public/portal/apple-touch-icon" />
+        <script dangerouslySetInnerHTML={{ __html: bootstrapScript }} />
         <ScrollViewStyleReset />
       </head>
       <body>{children}</body>

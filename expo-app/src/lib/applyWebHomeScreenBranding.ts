@@ -1,4 +1,8 @@
-let manifestObjectUrl: string | null = null;
+import {
+  isCoachPortalWebHost,
+  portalAppleTouchIconUrl,
+  portalManifestUrl,
+} from "./portalBrandingUrls";
 
 function setMeta(name: string, content: string) {
   let el = document.querySelector(`meta[name="${name}"]`) as HTMLMetaElement | null;
@@ -39,42 +43,21 @@ export function applyWebHomeScreenBranding(opts: WebHomeScreenBranding): void {
   if (typeof document === "undefined") return;
 
   const shortName = opts.homeScreenName.trim() || opts.appName.trim() || "YourPT";
-  const iconHref =
-    opts.homeScreenIconDataUrl || opts.logoDataUrl || defaultIconHref();
+  const onCoachPortal = isCoachPortalWebHost();
+  const iconHref = onCoachPortal
+    ? portalAppleTouchIconUrl()
+    : opts.homeScreenIconDataUrl || opts.logoDataUrl || defaultIconHref();
+  const manifestHref = onCoachPortal ? portalManifestUrl() : defaultManifestHref();
 
   document.title = opts.appName.trim() || "YourPT.app";
   setMeta("apple-mobile-web-app-title", shortName);
   setMeta("theme-color", opts.themeColor);
   setLink("apple-touch-icon", iconHref);
+  setLink("manifest", manifestHref);
+}
 
-  if (manifestObjectUrl) {
-    URL.revokeObjectURL(manifestObjectUrl);
-    manifestObjectUrl = null;
-  }
-
-  const iconType = iconHref.startsWith("data:") ? "image/png" : "image/x-icon";
-  const manifest = {
-    name: opts.appName.trim() || "YourPT.app",
-    short_name: shortName,
-    description: "Track workouts, nutrition, and progress.",
-    display: "standalone",
-    orientation: "portrait",
-    theme_color: opts.themeColor,
-    background_color: opts.backgroundColor,
-    start_url: ".",
-    scope: ".",
-    icons: [
-      {
-        src: iconHref,
-        sizes: "180x180",
-        type: iconType,
-        purpose: "any",
-      },
-    ],
-  };
-
-  manifestObjectUrl = URL.createObjectURL(
-    new Blob([JSON.stringify(manifest)], { type: "application/json" })
-  );
-  setLink("manifest", manifestObjectUrl);
+function defaultManifestHref(): string {
+  const base = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
+  const prefix = base ? (base.startsWith("/") ? base : `/${base}`) : "";
+  return `${prefix}/manifest.json`;
 }

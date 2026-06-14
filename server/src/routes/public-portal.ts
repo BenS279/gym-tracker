@@ -8,6 +8,11 @@ import {
   defaultCoachClientAppConfig,
   type CoachClientAppConfig,
 } from "../lib/client-app-config.js";
+import {
+  buildWebAppManifest,
+  parseImageDataUrl,
+  resolveHomeScreenIconDataUrl,
+} from "../lib/web-app-manifest.js";
 import { getCoachClientAppConfig } from "../services/coach-client-app-config.js";
 import { getCoachPortalBySubdomain } from "../services/coach-portals.js";
 import { query } from "../db.js";
@@ -27,37 +32,103 @@ function publicPortalConfig(config: CoachClientAppConfig) {
   };
 }
 
+async function resolvePortalContext(c: {
+  req: {
+    header: (name: string) => string | undefined;
+    query: (name: string) => string | undefined;
+  };
+}) {
+  const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
+  const slug = readPortalSlugFromRequest(host, c.req.query("slug"));
+  if (!slug) return null;
+
+  const portal = await getCoachPortalBySubdomain(slug);
+  if (!portal) return null;
+
+  const config = await getCoachClientAppConfig(portal.coachId);
+  return { slug, portal, config: config ?? defaultCoachClientAppConfig() };
+}
+
+function portalAssetQuery(c: {
+  req: { query: (name: string) => string | undefined };
+}): string {
+  const slug = c.req.query("slug")?.trim();
+  return slug ? `?slug=${encodeURIComponent(slug)}` : "";
+}
+
 publicPortalRoutes.get("/", async (c) => {
   try {
-    const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
-    const slug = readPortalSlugFromRequest(host, c.req.query("slug"));
-    if (!slug) {
-      return c.json({ error: "Coach portal not found." }, 404);
-    }
-
-    const portal = await getCoachPortalBySubdomain(slug);
-    if (!portal) {
+    const ctx = await resolvePortalContext(c);
+    if (!ctx) {
       return c.json({ error: "Coach portal not found." }, 404);
     }
 
     const coachRes = await query<{ display_name: string }>(
       `SELECT display_name FROM users WHERE id = $1 LIMIT 1`,
-      [portal.coachId]
+      [ctx.portal.coachId]
     );
     const coachDisplayName = coachRes.rows[0]?.display_name ?? null;
-    const config = await getCoachClientAppConfig(portal.coachId);
 
     return c.json({
       portal: {
-        subdomain: portal.subdomain,
-        portalUrl: portal.portalUrl,
+        subdomain: ctx.portal.subdomain,
+        portalUrl: ctx.portal.portalUrl,
         coachDisplayName,
       },
-      config: publicPortalConfig(config ?? defaultCoachClientAppConfig()),
+      config: publicPortalConfig(ctx.config),
     });
   } catch (err) {
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
 
+publicPortalRoutes.get("/manifest.webmanifest", async (c) => {
+  try {
+    const ctx = await resolvePortalContext(c);
+    if (!ctx) {
+      return c.json({ error: "Coach portal not found." }, 404);
+    }
+
+    const apiPrefix = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
+    const iconUrl = `${apiPrefix}/public/portal/apple-touch-icon${portalAssetQuery(c)}`;
+    const manifest = buildWebAppManifest(ctx.config, { iconUrl });
+    c.header("Cache-Control", "public, max-age=60");
+    return c.json(manifest, 200, {
+      "Content-Type": "application/manifest+json; charset=utf-8",
+    });
+  } catch (err) {
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+publicPortalRoutes.get("/apple-touch-icon", async (c) => {
+  try {
+    const ctx = await resolvePortalContext(c);
+    if (!ctx) {
+      return c.body(null, 404);
+    }
+
+    const dataUrl = resolveHomeScreenIconDataUrl(ctx.config.branding);
+    if (!dataUrl) {
+      return c.body(null, 404);
+    }
+
+    const parsed = parseImageDataUrl(dataUrl);
+    if (!parsed) {
+      return c.body(null, 404);
+    }
+
+    c.header("Cache-Control", "public, max-age=300");
+    return c.body(new Uint8Array(parsed.buffer), 200, {
+      "Content-Type": parsed.contentType,
+    });
+  } catch {
+    return c.body(null, 404);
+  }
+});
+
 publicPortalRoutes.all("/", (c) => c.json({ error: "Method not allowed." }, 405));
+publicPortalRoutes.all("/manifest.webmanifest", (c) =>
+  c.json({ error: "Method not allowed." }, 405)
+);
+publicPortalRoutes.all("/apple-touch-icon", (c) => c.json({ error: "Method not allowed." }, 405));
