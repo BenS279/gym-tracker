@@ -3,6 +3,9 @@ export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_comp
 /** Per-module display style; inherit uses the home screen default layout. */
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 
+/** Per-module width and scale on the home screen. */
+export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -41,6 +44,8 @@ export interface ClientAppModule {
   nestedIn: ClientAppModuleKey | null;
   /** Overrides the home screen default layout for this module. */
   moduleLayout: ClientAppModuleLayout;
+  /** Width and scale: half width, compact, or large. */
+  moduleSize: ClientAppModuleSize;
 }
 
 export interface ClientAppSection {

@@ -5,6 +5,7 @@ import type {
   CoachClientAppConfig,
 } from "../types/clientApp";
 import { isWidgetModule } from "../types/clientApp";
+import { canPairModules } from "./moduleDragUtils";
 
 export const TAB_BAR_MAX = 5;
 
@@ -106,11 +107,11 @@ export function layoutSectionModules(modules: ClientAppModule[]): SectionLayoutI
 
   for (const mod of sectionMods) {
     if (used.has(mod.key)) continue;
-    if (mod.rowGroup && mod.kind === "nav") {
+    if (mod.rowGroup) {
       const partner = sectionMods.find(
         (m) => m.key !== mod.key && m.rowGroup === mod.rowGroup
       );
-      if (partner) {
+      if (partner && canPairModules(sectionMods, mod.key, partner.key)) {
         items.push({ type: "pair", mods: [mod, partner] });
         used.add(mod.key);
         used.add(partner.key);
@@ -172,9 +173,7 @@ export function pairModules(
   if (keyA === keyB) return modules;
   const a = modules.find((m) => m.key === keyA);
   const b = modules.find((m) => m.key === keyB);
-  if (!a || !b || a.kind !== "nav" || b.kind !== "nav") return modules;
-  if (a.tabBarOrder != null || b.tabBarOrder != null) return modules;
-  if (a.sectionId !== b.sectionId || !a.enabled || !b.enabled) return modules;
+  if (!a || !b || !canPairModules(modules, keyA, keyB)) return modules;
 
   const groupId = `row-${Date.now().toString(36)}`;
   let patched = clearRowGroup(modules, keyA);

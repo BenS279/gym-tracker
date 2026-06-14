@@ -9,7 +9,6 @@ import { checkInCtaBackground, streakCardBackground } from "../../theme/legacySt
 import { MutedText } from "../MutedText";
 
 const RING_RADIUS = 36;
-const RING_CIRC = 2 * Math.PI * RING_RADIUS;
 
 interface DailyCheckInWidgetProps {
   title?: string;
@@ -20,7 +19,12 @@ interface DailyCheckInWidgetProps {
   weeklyButton?: {
     label: string;
   };
+  compact?: boolean;
+  large?: boolean;
 }
+
+const COMPACT_RING_RADIUS = 28;
+const LARGE_RING_RADIUS = 42;
 
 export function DailyCheckInWidget({
   title = "Daily Check-in",
@@ -29,10 +33,16 @@ export function DailyCheckInWidget({
   loading,
   error,
   weeklyButton,
+  compact = false,
+  large = false,
 }: DailyCheckInWidgetProps) {
   const { colors, settings } = useTheme();
+  const ringRadius = compact ? COMPACT_RING_RADIUS : large ? LARGE_RING_RADIUS : RING_RADIUS;
+  const ringCirc = 2 * Math.PI * ringRadius;
+  const ringSize = compact ? 68 : large ? 100 : 88;
+  const ringCenter = ringSize / 2;
   const pct = ringProgress(streak);
-  const offset = RING_CIRC * (1 - pct / 100);
+  const offset = ringCirc * (1 - pct / 100);
   const heading = streak > 0 ? "Keep it up! 💪" : "Start your streak";
   const message = loading
     ? "Loading your streak…"
@@ -44,6 +54,8 @@ export function DailyCheckInWidget({
     <View
       style={[
         styles.card,
+        compact ? styles.cardCompact : null,
+        large ? styles.cardLarge : null,
         streakCardBackground({
           accent: colors.streakAccent,
           gradientStart: colors.gradientStart,
@@ -52,47 +64,75 @@ export function DailyCheckInWidget({
         { shadowColor: colors.shadow },
       ]}
     >
-      <Text style={[styles.widgetTitle, { color: colors.text }]}>{title}</Text>
-      <View style={styles.top}>
-        <View style={styles.ringWrap}>
-          <Svg width={88} height={88} viewBox="0 0 88 88" style={styles.ring}>
+      <Text
+        style={[
+          styles.widgetTitle,
+          compact ? styles.widgetTitleCompact : null,
+          { color: colors.text },
+        ]}
+      >
+        {title}
+      </Text>
+      <View style={[styles.top, compact ? styles.topCompact : null]}>
+        <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+          <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} style={styles.ring}>
             <Circle
-              cx={44}
-              cy={44}
-              r={RING_RADIUS}
+              cx={ringCenter}
+              cy={ringCenter}
+              r={ringRadius}
               stroke={colors.streakRingTrack}
-              strokeWidth={7}
+              strokeWidth={compact ? 5 : 7}
               fill="none"
             />
             <Circle
-              cx={44}
-              cy={44}
-              r={RING_RADIUS}
+              cx={ringCenter}
+              cy={ringCenter}
+              r={ringRadius}
               stroke={colors.streakAccent}
-              strokeWidth={7}
+              strokeWidth={compact ? 5 : 7}
               fill="none"
-              strokeDasharray={`${RING_CIRC} ${RING_CIRC}`}
+              strokeDasharray={`${ringCirc} ${ringCirc}`}
               strokeDashoffset={offset}
               strokeLinecap="round"
               rotation={-90}
-              origin="44, 44"
+              origin={`${ringCenter}, ${ringCenter}`}
             />
           </Svg>
           <View style={styles.ringCenter}>
-            <Text style={[styles.count, { color: colors.text }]}>{streak}</Text>
-            <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
+            <Text
+              style={[
+                styles.count,
+                compact ? styles.countCompact : null,
+                large ? styles.countLarge : null,
+                { color: colors.text },
+              ]}
+            >
+              {streak}
+            </Text>
+            {!compact ? (
+              <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
+            ) : null}
           </View>
-          <Text style={styles.flame}>🔥</Text>
+          {!compact ? <Text style={styles.flame}>🔥</Text> : null}
         </View>
+        {!compact ? (
         <View style={styles.copy}>
-          <Text style={[styles.heading, { color: colors.text }]}>{heading}</Text>
+          <Text style={[styles.heading, large ? styles.headingLarge : null, { color: colors.text }]}>
+            {heading}
+          </Text>
           <MutedText style={styles.message}>{message}</MutedText>
         </View>
+        ) : (
+        <View style={styles.copy}>
+          <Text style={[styles.heading, styles.headingCompact, { color: colors.text }]}>{heading}</Text>
+        </View>
+        )}
       </View>
       <Pressable
         onPress={() => router.push("/check-in")}
         style={({ pressed }) => [
           styles.cta,
+          compact ? styles.ctaCompact : null,
           checkInCtaBackground({
             buttonBg: colors.buttonBg,
             buttonBgActive: colors.buttonBgActive,
@@ -153,6 +193,40 @@ const styles = StyleSheet.create({
     shadowRadius: 24,
     elevation: 3,
     gap: 14,
+  },
+  cardCompact: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 16,
+  },
+  cardLarge: {
+    padding: 22,
+    gap: 18,
+  },
+  widgetTitleCompact: {
+    fontSize: 11,
+  },
+  topCompact: {
+    gap: 10,
+  },
+  countCompact: {
+    fontSize: 20,
+    lineHeight: 20,
+  },
+  countLarge: {
+    fontSize: 30,
+    lineHeight: 30,
+  },
+  headingCompact: {
+    fontSize: 14,
+    marginBottom: 0,
+  },
+  headingLarge: {
+    fontSize: 19,
+  },
+  ctaCompact: {
+    minHeight: 44,
+    paddingVertical: 10,
   },
   widgetTitle: {
     fontSize: 13,

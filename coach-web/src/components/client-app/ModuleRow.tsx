@@ -120,6 +120,13 @@ export function ModuleRow({
             {mod.moduleLayout.charAt(0).toUpperCase() + mod.moduleLayout.slice(1)}
           </span>
         ) : null}
+        {mod.moduleSize && mod.moduleSize !== "inherit" ? (
+          <span className="client-app-module-size-badge">
+            {mod.moduleSize === "half"
+              ? "Half width"
+              : mod.moduleSize.charAt(0).toUpperCase() + mod.moduleSize.slice(1)}
+          </span>
+        ) : null}
         <div className="client-app-nav-icon">
           <ModuleIcon name={mod.icon} size={compact ? 20 : 24} />
         </div>

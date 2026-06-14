@@ -15,12 +15,16 @@ interface WaterIntakeWidgetProps {
   title?: string;
   subtitle?: string;
   goalGlasses?: number;
+  compact?: boolean;
+  large?: boolean;
 }
 
 export function WaterIntakeWidget({
   title = "Water Intake",
   subtitle = "Track glasses of water today.",
   goalGlasses = DEFAULT_WATER_GOAL_GLASSES,
+  compact = false,
+  large = false,
 }: WaterIntakeWidgetProps) {
   const { colors } = useTheme();
   const [glasses, setGlasses] = useState(0);
@@ -53,6 +57,8 @@ export function WaterIntakeWidget({
     <View
       style={[
         styles.card,
+        compact ? styles.cardCompact : null,
+        large ? styles.cardLarge : null,
         panelGradient(colors.panel, colors.panel2),
         { borderColor: colors.border, shadowColor: colors.shadow },
       ]}
@@ -68,7 +74,7 @@ export function WaterIntakeWidget({
       </View>
 
       <View style={styles.statsRow}>
-        <Text style={[styles.count, { color: colors.text }]}>
+        <Text style={[styles.count, compact ? styles.countCompact : null, large ? styles.countLarge : null, { color: colors.text }]}>
           {loading ? "—" : glasses}
           <Text style={[styles.countSuffix, { color: colors.muted }]}> / {goalGlasses}</Text>
         </Text>
@@ -127,6 +133,15 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     elevation: 2,
   },
+  cardCompact: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 16,
+  },
+  cardLarge: {
+    padding: 22,
+    gap: 18,
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -160,6 +175,12 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: "800",
     letterSpacing: -0.03,
+  },
+  countCompact: {
+    fontSize: 26,
+  },
+  countLarge: {
+    fontSize: 40,
   },
   countSuffix: {
     fontSize: 20,

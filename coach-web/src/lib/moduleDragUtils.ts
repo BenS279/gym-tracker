@@ -60,11 +60,14 @@ export function canPairModules(
   const a = modules.find((m) => m.key === keyA);
   const b = modules.find((m) => m.key === keyB);
   if (!a || !b || !a.enabled || !b.enabled) return false;
-  if (isWidgetModule(a) || isWidgetModule(b)) return false;
-  if (a.kind !== "nav" || b.kind !== "nav") return false;
+  if (a.nestedIn || b.nestedIn) return false;
   if (a.tabBarOrder != null || b.tabBarOrder != null) return false;
   if (a.rowGroup || b.rowGroup) return false;
-  return a.sectionId === b.sectionId;
+  if (a.sectionId !== b.sectionId) return false;
+  const aWidget = isWidgetModule(a);
+  const bWidget = isWidgetModule(b);
+  if (aWidget && bWidget) return false;
+  return true;
 }
 
 export function allowModuleDrop(e: DragEvent): void {

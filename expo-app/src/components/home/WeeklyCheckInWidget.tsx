@@ -10,11 +10,15 @@ import { MutedText } from "../MutedText";
 interface WeeklyCheckInWidgetProps {
   title?: string;
   subtitle?: string;
+  compact?: boolean;
+  large?: boolean;
 }
 
 export function WeeklyCheckInWidget({
   title = "Weekly Check-in",
   subtitle = "Submit weekly photos and progress notes.",
+  compact = false,
+  large = false,
 }: WeeklyCheckInWidgetProps) {
   const { colors } = useTheme();
 
@@ -22,6 +26,8 @@ export function WeeklyCheckInWidget({
     <View
       style={[
         styles.card,
+        compact ? styles.cardCompact : null,
+        large ? styles.cardLarge : null,
         panelGradient(colors.panel, colors.panel2),
         { borderColor: colors.border, shadowColor: colors.shadow },
       ]}
@@ -60,6 +66,15 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 16,
     elevation: 2,
+  },
+  cardCompact: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 16,
+  },
+  cardLarge: {
+    padding: 22,
+    gap: 18,
   },
   header: {
     flexDirection: "row",

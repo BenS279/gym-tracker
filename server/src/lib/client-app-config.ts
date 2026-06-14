@@ -5,6 +5,7 @@ import { normalizeHex } from "./theme-utils.js";
 
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
+export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
   | "home"
@@ -44,6 +45,7 @@ export interface ClientAppModule {
   nestedIn: ClientAppModuleKey | null;
   /** Overrides the home screen default layout for this module. */
   moduleLayout: ClientAppModuleLayout;
+  moduleSize: ClientAppModuleSize;
 }
 
 export interface ClientAppSection {
@@ -131,7 +133,7 @@ const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
 
 const MODULE_DEFAULTS: Record<
   ClientAppModuleKey,
-  Omit<ClientAppModule, "key" | "order" | "nestedIn" | "moduleLayout">
+  Omit<ClientAppModule, "key" | "order" | "nestedIn" | "moduleLayout" | "moduleSize">
 > = {
   home: {
     enabled: true,
@@ -340,6 +342,7 @@ function defaultModules(): ClientAppModule[] {
     ...MODULE_DEFAULTS[key],
     nestedIn: null,
     moduleLayout: "inherit",
+    moduleSize: "inherit",
   }));
 }
 
@@ -434,7 +437,7 @@ function sanitizeRowGroup(raw: unknown, fallback: string | null): string | null 
 function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[] {
   const byGroup = new Map<string, ClientAppModule[]>();
   for (const mod of modules) {
-    if (mod.kind === "widget" || !mod.rowGroup) continue;
+    if (!mod.rowGroup) continue;
     const list = byGroup.get(mod.rowGroup) ?? [];
     list.push(mod);
     byGroup.set(mod.rowGroup, list);
@@ -442,20 +445,22 @@ function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[]
 
   const stripKeys = new Set<string>();
   for (const group of byGroup.values()) {
-    if (group.length !== 2 || group[0].sectionId !== group[1].sectionId) {
+    const validPair =
+      group.length === 2 &&
+      group[0].sectionId === group[1].sectionId &&
+      group[0].tabBarOrder == null &&
+      group[1].tabBarOrder == null &&
+      !group[0].nestedIn &&
+      !group[1].nestedIn &&
+      !(WIDGET_MODULE_KEYS.has(group[0].key) && WIDGET_MODULE_KEYS.has(group[1].key));
+    if (!validPair) {
       for (const mod of group) stripKeys.add(mod.key);
     }
   }
 
-  return modules.map((mod) => {
-    if (mod.kind === "widget" && mod.rowGroup) {
-      return { ...mod, rowGroup: null };
-    }
-    if (stripKeys.has(mod.key)) {
-      return { ...mod, rowGroup: null };
-    }
-    return mod;
-  });
+  return modules.map((mod) =>
+    stripKeys.has(mod.key) ? { ...mod, rowGroup: null } : mod
+  );
 }
 
 function repairModuleSections(
@@ -477,6 +482,13 @@ function sanitizeModuleLayout(raw: unknown): ClientAppModuleLayout {
     raw === "minimal" ||
     raw === "inherit"
   ) {
+    return raw;
+  }
+  return "inherit";
+}
+
+function sanitizeModuleSize(raw: unknown): ClientAppModuleSize {
+  if (raw === "half" || raw === "compact" || raw === "large" || raw === "inherit") {
     return raw;
   }
   return "inherit";
@@ -539,13 +551,14 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
     iconColor: String(row.iconColor ?? base.iconColor).trim().slice(0, 16) || base.iconColor,
     sectionId: String(row.sectionId ?? base.sectionId).trim().slice(0, 32) || base.sectionId,
     order: Number.isFinite(Number(row.order)) ? Math.trunc(Number(row.order)) : fallback.order,
-    rowGroup: kind === "widget" ? null : sanitizeRowGroup(row.rowGroup, base.rowGroup),
+    rowGroup: sanitizeRowGroup(row.rowGroup, fallback.rowGroup),
     tabBarOrder:
       kind === "widget"
         ? null
         : sanitizeTabBarOrder(row.tabBarOrder, base.tabBarOrder ?? null),
     nestedIn: sanitizeNestedIn(key, row.nestedIn),
     moduleLayout: sanitizeModuleLayout(row.moduleLayout ?? fallback.moduleLayout),
+    moduleSize: sanitizeModuleSize(row.moduleSize ?? fallback.moduleSize),
   };
 }
 

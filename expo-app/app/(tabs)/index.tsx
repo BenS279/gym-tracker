@@ -7,7 +7,6 @@ import { computeStreak } from "../../src/lib/homeStreak";
 import type { DailyLogEntry } from "../../src/lib/homeStreak";
 import {
   DEFAULT_HOME_SECTIONS,
-  ensureDailyCheckInModule,
   isHomeModule,
   isNavIconColor,
   isStandaloneHomeModule,
@@ -16,6 +15,8 @@ import {
   normalizeHomeModules,
   resolveHomeLayoutStyle,
   resolveModuleLayoutStyle,
+  resolveModuleDisplayScale,
+  type ModuleDisplayScale,
   weeklyNestedInDaily,
   type ClientAppLayout,
   type ClientAppModule,
@@ -42,8 +43,10 @@ function renderWidget(
     loading: boolean;
     error: boolean;
   },
-  nestedWeekly: ClientAppModule | null
+  nestedWeekly: ClientAppModule | null,
+  scale: ModuleDisplayScale
 ) {
+  const sizeProps = { compact: scale === "compact", large: scale === "large" };
   switch (mod.key) {
     case "daily_checkin":
       return (
@@ -59,6 +62,7 @@ function renderWidget(
               ? { label: nestedWeekly.label.trim() || "Weekly Check in" }
               : undefined
           }
+          {...sizeProps}
         />
       );
     case "weekly_check_in":
@@ -67,6 +71,7 @@ function renderWidget(
           key={mod.key}
           title={mod.label}
           subtitle={mod.subtitle}
+          {...sizeProps}
         />
       );
     case "daily_water_intake":
@@ -75,6 +80,7 @@ function renderWidget(
           key={mod.key}
           title={mod.label}
           subtitle={mod.subtitle}
+          {...sizeProps}
         />
       );
     default:
@@ -82,11 +88,22 @@ function renderWidget(
   }
 }
 
-function renderNavModule(
+function renderHomeModule(
   mod: ClientAppModule,
   globalLayout: ClientAppLayout | undefined,
-  options?: { halfWidth?: boolean }
+  streakState: {
+    streak: number;
+    checkedInToday: boolean;
+    loading: boolean;
+    error: boolean;
+  },
+  nestedWeekly: ClientAppModule | null,
+  halfWidth: boolean
 ) {
+  const scale = resolveModuleDisplayScale(mod);
+  if (isWidgetModule(mod)) {
+    return renderWidget(mod, streakState, nestedWeekly, scale);
+  }
   const { compact, minimal } = resolveModuleLayoutStyle(mod, globalLayout);
   const route = MODULE_ROUTES[mod.key as ClientAppModuleKey];
   if (!route) return null;
@@ -99,9 +116,57 @@ function renderNavModule(
       icon={mod.icon as keyof typeof Ionicons.glyphMap}
       iconColor={isNavIconColor(mod.iconColor) ? mod.iconColor : route.iconColor}
       compact={compact}
-      halfWidth={options?.halfWidth}
+      large={scale === "large"}
+      halfWidth={halfWidth}
     />
   );
+}
+
+function defaultHomeModules(): ClientAppModule[] {
+  return DEFAULT_HOME_SECTIONS.flatMap((section) =>
+    section.modules.map((mod, index) => ({
+      key: mod.key,
+      enabled: true,
+      label: mod.label,
+      subtitle: mod.subtitle,
+      icon: mod.icon,
+      iconColor: mod.iconColor,
+      sectionId: section.id,
+      order: index,
+      kind: isWidgetModule({ key: mod.key }) ? ("widget" as const) : ("nav" as const),
+      tabBarOrder: null,
+      rowGroup: null,
+      nestedIn: null,
+      moduleLayout: "inherit" as const,
+      moduleSize: "inherit" as const,
+    }))
+  );
+}
+
+function buildHomeSections(
+  config: { sections?: Array<{ id: string; title: string }>; modules?: ClientAppModule[] } | null
+) {
+  const sectionDefs = config?.sections?.length
+    ? config.sections
+    : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
+
+  const standaloneModules = config?.modules?.length
+    ? normalizeHomeModules(
+        config.modules.filter((m) => isHomeModule(m)),
+        sectionDefs
+      ).filter(isStandaloneHomeModule)
+    : defaultHomeModules().filter(isStandaloneHomeModule);
+
+  return sectionDefs
+    .map((section) => {
+      const sectionMods = standaloneModules.filter((m) => m.sectionId === section.id);
+      return {
+        id: section.id,
+        title: section.title,
+        items: layoutSectionModules(sectionMods),
+      };
+    })
+    .filter((section) => section.items.length > 0);
 }
 
 export default function HomeScreen() {
@@ -181,49 +246,7 @@ export default function HomeScreen() {
     return () => window.removeEventListener("pageshow", onPageShow);
   }, [loadStreak, needsStreak]);
 
-  const sections = useMemo(() => {
-    const sectionDefs = config?.sections?.length
-      ? config.sections
-      : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
-
-    const sourceModules = config?.modules?.length
-      ? ensureDailyCheckInModule(config.modules, sectionDefs).filter((m) => isHomeModule(m))
-      : [];
-
-    const modules =
-      sourceModules.length > 0
-        ? normalizeHomeModules(sourceModules, sectionDefs)
-        : DEFAULT_HOME_SECTIONS.flatMap((section) =>
-            section.modules.map((mod, index) => ({
-              key: mod.key,
-              enabled: true,
-              label: mod.label,
-              subtitle: mod.subtitle,
-              icon: mod.icon,
-              iconColor: mod.iconColor,
-              sectionId: section.id,
-              order: index,
-              kind: isWidgetModule({ key: mod.key }) ? ("widget" as const) : ("nav" as const),
-              tabBarOrder: null,
-              rowGroup: null,
-              nestedIn: null,
-              moduleLayout: "inherit" as const,
-            }))
-          );
-
-    const standaloneModules = modules.filter(isStandaloneHomeModule);
-
-    return sectionDefs
-      .map((section) => {
-        const sectionMods = standaloneModules.filter((m) => m.sectionId === section.id);
-        return {
-          id: section.id,
-          title: section.title,
-          items: layoutSectionModules(sectionMods),
-        };
-      })
-      .filter((section) => section.items.length > 0);
-  }, [config]);
+  const sections = useMemo(() => buildHomeSections(config), [config]);
 
   const nestedWeekly = useMemo(() => {
     if (!config?.modules?.length) return null;
@@ -231,7 +254,7 @@ export default function HomeScreen() {
       ? config.sections
       : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
     const mods = normalizeHomeModules(
-      ensureDailyCheckInModule(config.modules, sectionDefs).filter((m) => isHomeModule(m)),
+      config.modules.filter((m) => isHomeModule(m)),
       sectionDefs
     );
     return weeklyNestedInDaily(mods);
@@ -257,22 +280,34 @@ export default function HomeScreen() {
           ) : null}
           <View style={[styles.nav, sectionCompact ? styles.navCompact : null]}>
             {section.items.map((item) => {
-              if (item.type === "pair") {
+              if (item.type === "half-row") {
                 return (
-                  <View key={`pair-${item.mods[0].rowGroup ?? item.mods[0].key}`} style={styles.navRow}>
-                    {item.mods.map((mod) =>
-                      renderNavModule(mod, globalLayout, { halfWidth: true })
-                    )}
+                  <View
+                    key={`row-${item.mods.map((m) => m.key).join("-")}`}
+                    style={styles.navRow}
+                  >
+                    {item.mods.map((mod) => (
+                      <View key={mod.key} style={styles.halfCell}>
+                        {renderHomeModule(
+                          mod,
+                          globalLayout,
+                          streakState,
+                          nestedWeekly,
+                          true
+                        )}
+                      </View>
+                    ))}
                   </View>
                 );
               }
 
-              const mod = item.mod;
-              if (isWidgetModule(mod)) {
-                return renderWidget(mod, streakState, nestedWeekly);
-              }
-
-              return renderNavModule(mod, globalLayout);
+              return renderHomeModule(
+                item.mod,
+                globalLayout,
+                streakState,
+                nestedWeekly,
+                false
+              );
             })}
           </View>
         </View>
@@ -297,5 +332,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     alignItems: "stretch",
+  },
+  halfCell: {
+    flex: 1,
+    minWidth: 0,
   },
 });

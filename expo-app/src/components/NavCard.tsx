@@ -13,6 +13,7 @@ interface NavCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   iconColor?: NavIconColor;
   compact?: boolean;
+  large?: boolean;
   halfWidth?: boolean;
 }
 
@@ -23,6 +24,7 @@ export function NavCard({
   icon,
   iconColor = "violet",
   compact = false,
+  large = false,
   halfWidth = false,
 }: NavCardProps) {
   const colors = useColors();
@@ -35,6 +37,7 @@ export function NavCard({
       style={({ pressed }) => [
         styles.card,
         compact ? styles.cardCompact : null,
+        large ? styles.cardLarge : null,
         halfWidth ? styles.cardHalf : null,
         panelGradient(colors.panel, colors.panel2),
         {
@@ -45,12 +48,28 @@ export function NavCard({
         },
       ]}
     >
-      <View style={[styles.iconWrap, compact ? styles.iconWrapCompact : null, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={compact ? 20 : 24} color={tint} />
+      <View
+        style={[
+          styles.iconWrap,
+          compact ? styles.iconWrapCompact : null,
+          large ? styles.iconWrapLarge : null,
+          { backgroundColor: iconBg },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={compact ? 20 : large ? 28 : 24}
+          color={tint}
+        />
       </View>
       <View style={[styles.body, halfWidth ? styles.bodyHalf : null]}>
         <Text
-          style={[styles.title, compact ? styles.titleCompact : null, { color: colors.text }]}
+          style={[
+            styles.title,
+            compact ? styles.titleCompact : null,
+            large ? styles.titleLarge : null,
+            { color: colors.text },
+          ]}
           numberOfLines={halfWidth ? 2 : compact ? 1 : undefined}
         >
           {title}
@@ -92,6 +111,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 10,
   },
+  cardLarge: {
+    minHeight: 92,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+    gap: 16,
+  },
   cardHalf: {
     flex: 1,
     minWidth: 0,
@@ -113,6 +138,11 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 11,
   },
+  iconWrapLarge: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+  },
   body: {
     flex: 1,
     gap: 2,
@@ -127,6 +157,9 @@ const styles = StyleSheet.create({
   },
   titleCompact: {
     fontSize: 14,
+  },
+  titleLarge: {
+    fontSize: 18,
   },
   desc: {
     fontSize: 13,

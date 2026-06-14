@@ -6,6 +6,7 @@ import type {
   ClientAppModule,
   ClientAppModuleKey,
   ClientAppModuleLayout,
+  ClientAppModuleSize,
   CoachClientAppConfig,
 } from "../../types/clientApp";
 import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS, isTabBarModule, isWidgetModule, sectionDisplayTitle } from "../../types/clientApp";
@@ -85,6 +86,33 @@ const MODULE_LAYOUT_OPTIONS: {
   { id: "minimal", label: "Minimal", hint: "Standard height without subtitle" },
 ];
 
+const MODULE_SIZE_OPTIONS: {
+  id: ClientAppModuleSize;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "inherit",
+    label: "Use default",
+    hint: "Full width, standard scale",
+  },
+  {
+    id: "half",
+    label: "Half width",
+    hint: "Sits beside another half-width module (or use drag-to-pair)",
+  },
+  {
+    id: "compact",
+    label: "Compact",
+    hint: "Smaller card — less padding and shorter content",
+  },
+  {
+    id: "large",
+    label: "Large",
+    hint: "Bigger card with more visual emphasis",
+  },
+];
+
 const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
 const BTN_PRESETS = ["", "#8b5cf6", "#3b82f6", "#14b8a6", "#22c55e", "#f97316", "#ec4899"];
 
@@ -117,6 +145,7 @@ export function ClientAppEditor() {
           ...mod,
           nestedIn: mod.nestedIn ?? null,
           moduleLayout: mod.moduleLayout ?? "inherit",
+          moduleSize: mod.moduleSize ?? "inherit",
         })),
         branding: {
           ...data.config.branding,
@@ -447,8 +476,8 @@ export function ClientAppEditor() {
                 <p className="muted" style={{ margin: "0 0 0.75rem", fontSize: "0.875rem" }}>
                   Drag a module by the ⋮⋮ handle. Drop on the <strong>top half</strong> of another
                   row to move above it, the <strong>bottom half</strong> to move below, or the{" "}
-                  <strong>right edge</strong> of a navigation button to place it side by side (the
-                  row shrinks to make room).
+                  <strong>right edge</strong> to place side by side — navigation buttons with
+                  widgets, or two navigation buttons together (the row shrinks to make room).
                 </p>
                 <div
                   className="panel-body client-app-categories"
@@ -819,6 +848,68 @@ export function ClientAppEditor() {
 
               <section className="panel">
                 <div className="panel-header">
+                  <h2>Bottom navigation</h2>
+                </div>
+                <div className="panel-body">
+                  <TabBarEditor
+                    tabs={tabModules}
+                    selectedKey={selectedKey}
+                    dragKey={dragKey}
+                    onSelect={setSelectedKey}
+                    onDragStart={(key) => startModuleDrag(key)}
+                    onDragEnd={scheduleEndModuleDrag}
+                    onMoveUp={(key) =>
+                      patchConfig({
+                        modules: moveModuleWithinTabBar(
+                          config.modules,
+                          config.sections,
+                          key,
+                          "up"
+                        ),
+                      })
+                    }
+                    onMoveDown={(key) =>
+                      patchConfig({
+                        modules: moveModuleWithinTabBar(
+                          config.modules,
+                          config.sections,
+                          key,
+                          "down"
+                        ),
+                      })
+                    }
+                    onRemove={(key) =>
+                      patchConfig({
+                        modules: removeModuleFromTabBar(
+                          config.modules,
+                          config.sections,
+                          key,
+                          config.sections[0]?.id ?? "routine"
+                        ),
+                      })
+                    }
+                    onDropAt={(index, dropKey) => {
+                      const key = dropKey ?? resolveDragKey();
+                      if (!key) return;
+                      markModuleDropHandled();
+                      const dragged = config.modules.find((m) => m.key === key);
+                      if (!dragged || isWidgetModule(dragged)) return;
+                      patchConfig({
+                        modules: moveModuleToTabBar(
+                          config.modules,
+                          config.sections,
+                          key,
+                          index
+                        ),
+                      });
+                      endModuleDrag();
+                    }}
+                  />
+                </div>
+              </section>
+
+              <section className="panel">
+                <div className="panel-header">
                   <h2>Hidden modules</h2>
                 </div>
                 <div className="panel-body">
@@ -993,13 +1084,42 @@ export function ClientAppEditor() {
                         </button>
                       </div>
                     ) : null}
+                    <div className="field">
+                      <label>Size</label>
+                      <p className="muted client-app-field-hint">
+                        Control width and scale on the home screen. Half width modules sit
+                        side-by-side when placed next to each other (or paired by dragging).
+                      </p>
+                      <div className="client-app-module-layout-grid">
+                        {MODULE_SIZE_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            className={[
+                              "client-app-module-layout-option",
+                              (selectedModule.moduleSize ?? "inherit") === opt.id
+                                ? "active"
+                                : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            onClick={() =>
+                              patchModule(selectedModule.key, { moduleSize: opt.id })
+                            }
+                          >
+                            <strong>{opt.label}</strong>
+                            <span className="muted">{opt.hint}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                     {!isWidgetModule(selectedModule) ? (
                       <div className="field">
-                        <label>Display size</label>
+                        <label>Button style</label>
                         <p className="muted client-app-field-hint">
-                          How this navigation button looks on the home screen. Pick{" "}
-                          <strong>Use home default</strong> to follow the default under Home
-                          layout, or override just this module.
+                          Subtitle and row height for navigation buttons. Pick{" "}
+                          <strong>Use home default</strong> to follow Home layout default, or
+                          override just this module.
                         </p>
                         <div className="client-app-module-layout-grid">
                           {MODULE_LAYOUT_OPTIONS.map((opt) => (
@@ -1094,68 +1214,6 @@ export function ClientAppEditor() {
                   </div>
                 </section>
               ) : null}
-
-              <section className="panel">
-                <div className="panel-header">
-                  <h2>Bottom navigation</h2>
-                </div>
-                <div className="panel-body">
-                  <TabBarEditor
-                    tabs={tabModules}
-                    selectedKey={selectedKey}
-                    dragKey={dragKey}
-                    onSelect={setSelectedKey}
-                    onDragStart={(key) => startModuleDrag(key)}
-                    onDragEnd={scheduleEndModuleDrag}
-                    onMoveUp={(key) =>
-                      patchConfig({
-                        modules: moveModuleWithinTabBar(
-                          config.modules,
-                          config.sections,
-                          key,
-                          "up"
-                        ),
-                      })
-                    }
-                    onMoveDown={(key) =>
-                      patchConfig({
-                        modules: moveModuleWithinTabBar(
-                          config.modules,
-                          config.sections,
-                          key,
-                          "down"
-                        ),
-                      })
-                    }
-                    onRemove={(key) =>
-                      patchConfig({
-                        modules: removeModuleFromTabBar(
-                          config.modules,
-                          config.sections,
-                          key,
-                          config.sections[0]?.id ?? "routine"
-                        ),
-                      })
-                    }
-                    onDropAt={(index, dropKey) => {
-                      const key = dropKey ?? resolveDragKey();
-                      if (!key) return;
-                      markModuleDropHandled();
-                      const dragged = config.modules.find((m) => m.key === key);
-                      if (!dragged || isWidgetModule(dragged)) return;
-                      patchConfig({
-                        modules: moveModuleToTabBar(
-                          config.modules,
-                          config.sections,
-                          key,
-                          index
-                        ),
-                      });
-                      endModuleDrag();
-                    }}
-                  />
-                </div>
-              </section>
 
               <section className="panel">
                 <div className="panel-header">

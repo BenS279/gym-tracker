@@ -5,6 +5,8 @@ export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_comp
 
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 
+export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -41,6 +43,7 @@ export interface ClientAppModule {
   tabBarOrder?: number | null;
   nestedIn?: ClientAppModuleKey | null;
   moduleLayout?: ClientAppModuleLayout;
+  moduleSize?: ClientAppModuleSize;
 }
 
 export interface CoachClientAppConfig {
@@ -136,14 +139,32 @@ export function resolveHomeLayoutStyle(layout: ClientAppLayout | undefined): {
 }
 
 export function resolveModuleLayoutStyle(
-  mod: Pick<ClientAppModule, "moduleLayout">,
+  mod: Pick<ClientAppModule, "moduleLayout" | "moduleSize">,
   globalLayout: ClientAppLayout | undefined
 ): { compact: boolean; minimal: boolean } {
   const chosen =
     mod.moduleLayout && mod.moduleLayout !== "inherit"
       ? mod.moduleLayout
       : globalLayout ?? "standard";
-  return resolveHomeLayoutStyle(chosen as ClientAppLayout);
+  const fromLayout = resolveHomeLayoutStyle(chosen as ClientAppLayout);
+  if (mod.moduleSize === "compact") {
+    return { compact: true, minimal: fromLayout.minimal };
+  }
+  return fromLayout;
+}
+
+export type ModuleDisplayScale = "standard" | "compact" | "large";
+
+export function resolveModuleDisplayScale(
+  mod: Pick<ClientAppModule, "moduleSize">
+): ModuleDisplayScale {
+  if (mod.moduleSize === "compact") return "compact";
+  if (mod.moduleSize === "large") return "large";
+  return "standard";
+}
+
+export function moduleUsesHalfWidth(mod: Pick<ClientAppModule, "moduleSize">): boolean {
+  return mod.moduleSize === "half";
 }
 
 export function isStandaloneHomeModule(mod: ClientAppModule): boolean {
@@ -172,6 +193,7 @@ const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   tabBarOrder: null,
   nestedIn: null,
   moduleLayout: "inherit",
+  moduleSize: "inherit",
 };
 
 /** Keep widget modules on valid sections and force widget keys to stay widgets. */
@@ -189,9 +211,10 @@ export function normalizeHomeModules(
       kind,
       sectionId: sectionIds.has(mod.sectionId) ? mod.sectionId : fallbackSectionId,
       tabBarOrder: kind === "widget" ? null : mod.tabBarOrder ?? null,
-      rowGroup: kind === "widget" ? null : mod.rowGroup ?? null,
+      rowGroup: mod.rowGroup ?? null,
       nestedIn: mod.nestedIn ?? null,
       moduleLayout: mod.moduleLayout ?? "inherit",
+      moduleSize: mod.moduleSize ?? "inherit",
     };
   });
 }
@@ -209,7 +232,6 @@ export function ensureDailyCheckInModule(
         ...mod,
         kind: "widget",
         tabBarOrder: null,
-        rowGroup: null,
       };
     });
   }
