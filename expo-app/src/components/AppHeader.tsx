@@ -4,9 +4,9 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { HeaderElement, HeaderElementKey } from "../lib/clientAppConfig";
 import {
-  headerElementsByZone,
   layoutHeaderElements,
   sortHeaderElements,
+  type HeaderLayoutItem,
 } from "../lib/headerLayout";
 import { useClientAppBranding, useClientAppHeader } from "../theme/ClientAppContext";
 import { useColors } from "../theme/ThemeContext";
@@ -104,53 +104,65 @@ function renderHeaderElementContent(
   }
 }
 
-function HeaderLayoutSlot({
+function renderLayoutItem(
+  item: HeaderLayoutItem,
+  opts: {
+    brandTitle: string;
+    logoUrl: string | null;
+    colors: ReturnType<typeof useColors>;
+  }
+) {
+  if (item.type === "pair") {
+    return (
+      <View key={`pair-${item.els.map((el) => el.key).join("-")}`} style={styles.pairRow}>
+        {item.els.map((el) => (
+          <View key={el.key} style={styles.headerItem}>
+            {renderHeaderElementContent(el.key, { ...opts, compact: true })}
+          </View>
+        ))}
+      </View>
+    );
+  }
+
+  return (
+    <View key={item.el.key} style={styles.headerItem}>
+      {renderHeaderElementContent(item.el.key, {
+        ...opts,
+        compact: item.el.moduleSize === "half",
+      })}
+    </View>
+  );
+}
+
+function DashboardHeaderBar({
   elements,
   brandTitle,
   logoUrl,
-  zoneStyle,
 }: {
   elements: HeaderElement[];
   brandTitle: string;
   logoUrl: string | null;
-  zoneStyle: "start" | "center" | "end";
 }) {
   const colors = useColors();
-  const items = layoutHeaderElements(elements);
-  const justifyContent =
-    zoneStyle === "center" ? "center" : zoneStyle === "end" ? "flex-end" : "flex-start";
+  const items = layoutHeaderElements(sortHeaderElements(elements.filter((el) => el.enabled)));
+  const rowParts: React.ReactNode[] = [];
+  let flexSpacerAdded = false;
+
+  for (const item of items) {
+    const primary = item.type === "pair" ? item.els[0] : item.el;
+    if (
+      !flexSpacerAdded &&
+      (primary.align === "end" || primary.align === "center")
+    ) {
+      rowParts.push(<View key="header-flex-spacer" style={styles.headerSpacer} />);
+      flexSpacerAdded = true;
+    }
+    rowParts.push(renderLayoutItem(item, { brandTitle, logoUrl, colors }));
+  }
 
   return (
-    <View style={[styles.zone, { justifyContent }]}>
-      {items.map((item) => {
-        if (item.type === "pair") {
-          return (
-            <View key={`pair-${item.els.map((el) => el.key).join("-")}`} style={styles.pairRow}>
-              {item.els.map((el) => (
-                <View key={el.key} style={styles.pairCell}>
-                  {renderHeaderElementContent(el.key, {
-                    brandTitle,
-                    logoUrl,
-                    colors,
-                    compact: true,
-                  })}
-                </View>
-              ))}
-            </View>
-          );
-        }
-
-        return (
-          <View key={item.el.key} style={styles.slot}>
-            {renderHeaderElementContent(item.el.key, {
-              brandTitle,
-              logoUrl,
-              colors,
-              compact: item.el.moduleSize === "half",
-            })}
-          </View>
-        );
-      })}
+    <View style={styles.wrap}>
+      <View style={styles.dashboardBar}>{rowParts}</View>
     </View>
   );
 }
@@ -178,34 +190,12 @@ export function AppHeader({
   };
 
   if (dashboard) {
-    const elements = sortHeaderElements(header.elements.filter((el) => el.enabled));
-    const startZone = headerElementsByZone(elements, "start");
-    const centerZone = headerElementsByZone(elements, "center");
-    const endZone = headerElementsByZone(elements, "end");
-
     return (
-      <View style={styles.wrap}>
-        <View style={styles.dashboardBar}>
-          <HeaderLayoutSlot
-            elements={startZone}
-            brandTitle={brandTitle}
-            logoUrl={branding.logoDataUrl}
-            zoneStyle="start"
-          />
-          <HeaderLayoutSlot
-            elements={centerZone}
-            brandTitle={brandTitle}
-            logoUrl={branding.logoDataUrl}
-            zoneStyle="center"
-          />
-          <HeaderLayoutSlot
-            elements={endZone}
-            brandTitle={brandTitle}
-            logoUrl={branding.logoDataUrl}
-            zoneStyle="end"
-          />
-        </View>
-      </View>
+      <DashboardHeaderBar
+        elements={header.elements}
+        brandTitle={brandTitle}
+        logoUrl={branding.logoDataUrl}
+      />
     );
   }
 
@@ -269,25 +259,20 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 44,
     gap: 8,
+    width: "100%",
   },
-  zone: {
+  headerSpacer: {
     flex: 1,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: 8,
-    minWidth: 0,
+    minWidth: 4,
   },
-  slot: {
-    maxWidth: "100%",
+  headerItem: {
+    flexShrink: 0,
   },
   pairRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  pairCell: {
-    minWidth: 0,
+    flexShrink: 0,
   },
   top: {
     flexDirection: "row",

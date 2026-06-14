@@ -107,9 +107,9 @@ export function HeaderLayoutEditor({
         <h2>App header</h2>
       </div>
       <p className="muted client-app-header-intro">
-        Drag header items to reorder. Drop on the <strong>right edge</strong> to place side by
-        side. Items in the middle of the row are centered in the app — for example, move the logo
-        between other items to center it. Upload the logo under Colours &amp; branding.
+        Header modules sit in one horizontal row in the app. Drag left or right to reorder, or
+        drop below another module to pair icons side by side. Logo, notifications, and settings are
+        created automatically — upload the logo under Colours &amp; branding.
       </p>
 
       <div className="client-app-category client-app-header-category">
@@ -118,15 +118,17 @@ export function HeaderLayoutEditor({
           <span className="client-app-category-static-title">Header bar</span>
         </div>
 
-        <ul
-          className={[
-            "client-app-module-list",
-            "client-app-header-list",
-            dragKey ? "module-drag-active" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        >
+        <div className="client-app-header-bar-track">
+          <ul
+            className={[
+              "client-app-module-list",
+              "client-app-header-list",
+              "client-app-header-list-horizontal",
+              dragKey ? "module-drag-active" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          >
           {layoutItems.map((item, itemIndex) => {
             if (item.type === "pair") {
               return (
@@ -135,6 +137,7 @@ export function HeaderLayoutEditor({
                   els={item.els}
                   selectedKey={selectedKey}
                   dragKey={dragKey}
+                  horizontal
                   canMoveUp={itemIndex > 0}
                   canMoveDown={itemIndex < layoutItems.length - 1}
                   onSelect={(key) => onSelect(key)}
@@ -166,6 +169,7 @@ export function HeaderLayoutEditor({
               <HeaderElementRow
                 key={el.key}
                 el={el}
+                horizontal
                 selected={selectedKey === el.key}
                 isDragSource={dragKey === el.key}
                 allowPairDrop={canPair}
@@ -204,18 +208,20 @@ export function HeaderLayoutEditor({
               />
             );
           })}
-        </ul>
+          </ul>
+        </div>
 
         {hiddenElements.length ? (
           <div className="client-app-header-hidden">
             <p className="muted" style={{ margin: "0.5rem 0 0.35rem", fontSize: "0.8125rem" }}>
-              Hidden header items
+              Hidden header modules
             </p>
-            <ul className="client-app-module-list client-app-header-hidden-list">
+            <ul className="client-app-module-list client-app-header-list client-app-header-list-horizontal client-app-header-hidden-list">
               {hiddenElements.map((el) => (
                 <HeaderElementRow
                   key={el.key}
                   el={el}
+                  horizontal
                   selected={selectedKey === el.key}
                   canMoveUp={false}
                   canMoveDown={false}

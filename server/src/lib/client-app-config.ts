@@ -402,7 +402,7 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
       title: "",
       elements: [
         {
-          key: "title",
+          key: "logo",
           enabled: true,
           order: 0,
           align: "start",
@@ -410,15 +410,15 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
           moduleSize: "inherit",
         },
         {
-          key: "notifications",
-          enabled: true,
+          key: "title",
+          enabled: false,
           order: 1,
-          align: "end",
+          align: "start",
           rowGroup: null,
           moduleSize: "inherit",
         },
         {
-          key: "settings",
+          key: "notifications",
           enabled: true,
           order: 2,
           align: "end",
@@ -426,10 +426,10 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
           moduleSize: "inherit",
         },
         {
-          key: "logo",
-          enabled: false,
+          key: "settings",
+          enabled: true,
           order: 3,
-          align: "start",
+          align: "end",
           rowGroup: null,
           moduleSize: "inherit",
         },

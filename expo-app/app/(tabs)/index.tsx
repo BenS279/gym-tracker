@@ -31,7 +31,6 @@ import { Screen } from "../../src/components/Screen";
 import { DailyCheckInWidget } from "../../src/components/home/DailyCheckInWidget";
 import { CheckInButton, CheckInButtonStack } from "../../src/components/home/CheckInButton";
 import { WaterIntakeWidget } from "../../src/components/home/WaterIntakeWidget";
-import { WeeklyCheckInWidget } from "../../src/components/home/WeeklyCheckInWidget";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
@@ -53,7 +52,8 @@ function renderWidget(
   },
   nestedWeekly: ClientAppModule | null,
   scale: ModuleDisplayScale,
-  sideBySide: boolean
+  sideBySide: boolean,
+  globalLayout: ClientAppLayout | undefined
 ) {
   const sizeProps = {
     compact: scale === "compact",
@@ -98,18 +98,6 @@ function renderWidget(
         />
       );
     case "weekly_check_in":
-      if ((mod.widgetDisplay ?? "full") === "minimal") {
-        return (
-          <CheckInButton
-            key={mod.key}
-            href="/weekly-check-in"
-            icon="calendar-outline"
-            label={mod.label.trim() || "Weekly Check in"}
-            variant="minimal"
-            compact={buttonCompact}
-          />
-        );
-      }
       if ((mod.widgetDisplay ?? "full") === "button") {
         return (
           <CheckInButton
@@ -121,14 +109,22 @@ function renderWidget(
           />
         );
       }
-      return (
-        <WeeklyCheckInWidget
-          key={mod.key}
-          title={mod.label}
-          subtitle={mod.subtitle}
-          {...sizeProps}
-        />
-      );
+      {
+        const { compact, minimal } = resolveModuleLayoutStyle(mod, globalLayout);
+        return (
+          <NavCard
+            key={mod.key}
+            href="/weekly-check-in"
+            title={mod.label.trim() || "Weekly Check-in"}
+            description={minimal ? "" : mod.subtitle}
+            icon={mod.icon as keyof typeof Ionicons.glyphMap}
+            iconColor={isNavIconColor(mod.iconColor) ? mod.iconColor : "violet"}
+            compact={compact}
+            large={scale === "large"}
+            halfWidth={sideBySide}
+          />
+        );
+      }
     case "daily_water_intake":
       return (
         <WaterIntakeWidget
@@ -160,7 +156,7 @@ function renderHomeModule(
     scale = "compact";
   }
   if (isWidgetModule(mod)) {
-    return renderWidget(mod, streakState, nestedWeekly, scale, halfWidth);
+    return renderWidget(mod, streakState, nestedWeekly, scale, halfWidth, globalLayout);
   }
   const { compact, minimal } = resolveModuleLayoutStyle(mod, globalLayout);
   const route = MODULE_ROUTES[mod.key as ClientAppModuleKey];

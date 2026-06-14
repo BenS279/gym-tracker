@@ -72,6 +72,21 @@ export function allowModuleDrop(e: DragEvent): void {
   e.dataTransfer.dropEffect = "move";
 }
 
+/** Left/right halves reorder; bottom edge pairs side-by-side (horizontal header bar). */
+export function detectHorizontalDropZone(
+  e: DragEvent,
+  rowEl: HTMLElement,
+  allowPair: boolean
+): ModuleDropZone {
+  const rect = rowEl.getBoundingClientRect();
+  const relX = (e.clientX - rect.left) / Math.max(rect.width, 1);
+  const relY = (e.clientY - rect.top) / Math.max(rect.height, 1);
+
+  if (allowPair && relY >= 0.62) {
+    return "pair";
+  }
+  return relX < 0.5 ? "before" : "after";
+}
 /** Top/bottom halves reorder; right edge pairs side-by-side. */
 export function detectModuleDropZone(
   e: DragEvent,

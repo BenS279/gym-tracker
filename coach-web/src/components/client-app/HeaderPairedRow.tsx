@@ -10,6 +10,7 @@ type HeaderPairedRowProps = {
   canMoveDown: boolean;
   dragKey: HeaderElementKey | null;
   dropZone?: ModuleDropZone | null;
+  horizontal?: boolean;
   onSelect: (key: HeaderElementKey) => void;
   onDragStart: (key: HeaderElementKey, e: DragEvent) => void;
   onDragEnd: () => void;
@@ -26,6 +27,7 @@ export function HeaderPairedRow({
   canMoveDown,
   dragKey,
   dropZone = null,
+  horizontal = false,
   onSelect,
   onDragStart,
   onDragEnd,
@@ -39,6 +41,7 @@ export function HeaderPairedRow({
       className={[
         "client-app-module-pair-row",
         "header-pair-row",
+        horizontal ? "header-pair-row-horizontal" : "",
         dropZone === "before" ? "drop-before" : "",
         dropZone === "after" ? "drop-after" : "",
       ]
@@ -47,26 +50,26 @@ export function HeaderPairedRow({
     >
       <div className="client-app-module-pair-controls client-app-module-pair-controls-top">
         <span className="client-app-module-pair-label">
-          Paired header items — shown side by side in the app bar.
+          Paired header modules — shown side by side in the app bar.
         </span>
         <div className="client-app-module-actions">
           <button
             type="button"
             className="btn btn-secondary btn-sm client-app-order-btn"
             disabled={!canMoveUp}
-            aria-label="Move pair up"
+            aria-label={horizontal ? "Move pair left" : "Move pair up"}
             onClick={onMoveUp}
           >
-            ↑
+            {horizontal ? "←" : "↑"}
           </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm client-app-order-btn"
             disabled={!canMoveDown}
-            aria-label="Move pair down"
+            aria-label={horizontal ? "Move pair right" : "Move pair down"}
             onClick={onMoveDown}
           >
-            ↓
+            {horizontal ? "→" : "↓"}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onUnpair}>
             Separate both
@@ -80,6 +83,7 @@ export function HeaderPairedRow({
               el={el}
               embedded
               paired
+              horizontal={horizontal}
               selected={selectedKey === el.key}
               isDragSource={dragKey === el.key}
               canMoveUp={false}

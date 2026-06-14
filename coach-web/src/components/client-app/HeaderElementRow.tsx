@@ -3,6 +3,7 @@ import type { HeaderElement, HeaderElementKey } from "../../types/clientApp";
 import { HEADER_ELEMENT_DEFS } from "../../lib/headerLayoutUtils";
 import {
   allowModuleDrop,
+  detectHorizontalDropZone,
   detectModuleDropZone,
   type ModuleDropZone,
 } from "../../lib/moduleDragUtils";
@@ -51,6 +52,8 @@ type HeaderElementRowProps = {
   allowPairDrop?: boolean;
   onDropZoneChange?: (zone: ModuleDropZone | null) => void;
   onDropRow?: (e: DragEvent, zone: ModuleDropZone) => void;
+  /** Header bar modules sit in a single horizontal row in the editor and app. */
+  horizontal?: boolean;
 };
 
 function stopDragFromButton(e: MouseEvent) {
@@ -82,8 +85,11 @@ export function HeaderElementRow({
   allowPairDrop = false,
   onDropZoneChange,
   onDropRow,
+  horizontal = false,
 }: HeaderElementRowProps) {
   const def = HEADER_ELEMENT_DEFS[el.key];
+
+  const detectDropZone = horizontal ? detectHorizontalDropZone : detectModuleDropZone;
 
   const handleDragStart = (e: DragEvent) => {
     e.stopPropagation();
@@ -94,7 +100,7 @@ export function HeaderElementRow({
   const handleWrapDragOver = (e: DragEvent) => {
     if (isDragSource || !el.enabled) return;
     allowModuleDrop(e);
-    const zone = detectModuleDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
+    const zone = detectDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
     onDropZoneChange?.(zone);
   };
 
@@ -107,7 +113,7 @@ export function HeaderElementRow({
   const handleWrapDrop = (e: DragEvent) => {
     if (isDragSource) return;
     allowModuleDrop(e);
-    const zone = detectModuleDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
+    const zone = detectDropZone(e, e.currentTarget as HTMLElement, allowPairDrop);
     onDropRow?.(e, zone);
     onDropZoneChange?.(null);
   };
@@ -120,46 +126,66 @@ export function HeaderElementRow({
         </span>
       ) : null}
 
-      <div className="client-app-nav-card-preview header-element-preview">
+      <div
+        className={[
+          "client-app-nav-card-preview",
+          "header-element-preview",
+          horizontal ? "header-element-preview-horizontal" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
         <span className="client-app-module-kind-badge">Header</span>
-        <span className="client-app-module-layout-badge">{alignLabel(el.align)}</span>
+        {!horizontal ? (
+          <span className="client-app-module-layout-badge">{alignLabel(el.align)}</span>
+        ) : null}
         {el.moduleSize === "half" ? (
           <span className="client-app-module-size-badge">Half</span>
         ) : null}
         <div className="client-app-nav-icon header-element-icon">
-          <ModuleIcon name={def.icon} size={20} />
+          <ModuleIcon name={def.icon} size={horizontal ? 18 : 20} />
         </div>
         <div className="client-app-nav-body">
           <span className="client-app-nav-title">{def.label}</span>
-          <span className="client-app-nav-subtitle">{def.hint}</span>
+          {!horizontal ? (
+            <span className="client-app-nav-subtitle">{def.hint}</span>
+          ) : null}
         </div>
       </div>
 
       {!paired ? (
-        <div className="client-app-module-actions" onMouseDown={stopDragFromButton}>
+        <div
+          className={[
+            "client-app-module-actions",
+            horizontal ? "client-app-module-actions-horizontal" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+          onMouseDown={stopDragFromButton}
+        >
           <button
             type="button"
             className="btn btn-secondary btn-sm client-app-order-btn"
             disabled={!canMoveUp}
-            aria-label={`Move ${def.label} up`}
+            aria-label={`Move ${def.label} ${horizontal ? "left" : "up"}`}
             onClick={(e) => {
               e.stopPropagation();
               onMoveUp();
             }}
           >
-            ↑
+            {horizontal ? "←" : "↑"}
           </button>
           <button
             type="button"
             className="btn btn-secondary btn-sm client-app-order-btn"
             disabled={!canMoveDown}
-            aria-label={`Move ${def.label} down`}
+            aria-label={`Move ${def.label} ${horizontal ? "right" : "down"}`}
             onClick={(e) => {
               e.stopPropagation();
               onMoveDown();
             }}
           >
-            ↓
+            {horizontal ? "→" : "↓"}
           </button>
           {onHide ? (
             <button
@@ -193,6 +219,7 @@ export function HeaderElementRow({
   const rowClasses = [
     "client-app-module-row",
     "header-element-row",
+    horizontal ? "header-element-row-horizontal" : "",
     selected ? "selected" : "",
     !el.enabled ? "dimmed" : "",
     isDragSource ? "drag-source" : "",
@@ -217,6 +244,7 @@ export function HeaderElementRow({
 
   const wrapClasses = [
     "client-app-module-row-wrap",
+    horizontal ? "header-element-wrap-horizontal" : "",
     selected ? "selected" : "",
     dropZone === "before" ? "drop-before" : "",
     dropZone === "after" ? "drop-after" : "",

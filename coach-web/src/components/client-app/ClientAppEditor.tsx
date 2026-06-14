@@ -135,7 +135,7 @@ const WIDGET_DISPLAY_OPTIONS: {
   {
     id: "full",
     label: "Full widget",
-    hint: "Streak ring card (daily) or header card (weekly)",
+    hint: "Streak ring card (daily) or compact row (weekly)",
   },
   {
     id: "button",
@@ -159,7 +159,14 @@ function widgetDisplayOptionsForModule(
     return WIDGET_DISPLAY_OPTIONS.filter((opt) => opt.id !== "minimal");
   }
   if (mod.key === "weekly_check_in") {
-    return WIDGET_DISPLAY_OPTIONS;
+    return [
+      {
+        id: "full",
+        label: "Compact row",
+        hint: "Icon, title, and subtitle in one tappable row — like Supplements",
+      },
+      WIDGET_DISPLAY_OPTIONS[1],
+    ];
   }
   return WIDGET_DISPLAY_OPTIONS.filter((opt) => opt.id === "full");
 }
