@@ -100,6 +100,14 @@ export type SectionLayoutItem =
   | { type: "single"; mod: ClientAppModule }
   | { type: "pair"; mods: [ClientAppModule, ClientAppModule] };
 
+export function findRowGroupPartner(
+  modules: ClientAppModule[],
+  mod: ClientAppModule
+): ClientAppModule | undefined {
+  if (!mod.rowGroup) return undefined;
+  return modules.find((m) => m.key !== mod.key && m.rowGroup === mod.rowGroup);
+}
+
 export function layoutSectionModules(modules: ClientAppModule[]): SectionLayoutItem[] {
   const sectionMods = sortModules(modules);
   const items: SectionLayoutItem[] = [];
@@ -107,16 +115,12 @@ export function layoutSectionModules(modules: ClientAppModule[]): SectionLayoutI
 
   for (const mod of sectionMods) {
     if (used.has(mod.key)) continue;
-    if (mod.rowGroup) {
-      const partner = sectionMods.find(
-        (m) => m.key !== mod.key && m.rowGroup === mod.rowGroup
-      );
-      if (partner && canPairModules(sectionMods, mod.key, partner.key)) {
-        items.push({ type: "pair", mods: [mod, partner] });
-        used.add(mod.key);
-        used.add(partner.key);
-        continue;
-      }
+    const partner = findRowGroupPartner(sectionMods, mod);
+    if (partner) {
+      items.push({ type: "pair", mods: [mod, partner] });
+      used.add(mod.key);
+      used.add(partner.key);
+      continue;
     }
     items.push({ type: "single", mod });
     used.add(mod.key);
@@ -161,7 +165,15 @@ function clearRowGroup(modules: ClientAppModule[], key: ClientAppModuleKey): Cli
   const mod = modules.find((m) => m.key === key);
   if (!mod?.rowGroup) return modules;
   const groupId = mod.rowGroup;
-  return modules.map((m) => (m.rowGroup === groupId ? { ...m, rowGroup: null } : m));
+  return modules.map((m) =>
+    m.rowGroup === groupId
+      ? {
+          ...m,
+          rowGroup: null,
+          moduleSize: m.moduleSize === "half" ? "inherit" : m.moduleSize,
+        }
+      : m
+  );
 }
 
 export function pairModules(
@@ -179,7 +191,9 @@ export function pairModules(
   let patched = clearRowGroup(modules, keyA);
   patched = clearRowGroup(patched, keyB);
   patched = patched.map((m) =>
-    m.key === keyA || m.key === keyB ? { ...m, rowGroup: groupId } : m
+    m.key === keyA || m.key === keyB
+      ? { ...m, rowGroup: groupId, moduleSize: "half" }
+      : m
   );
 
   const sectionId = a.sectionId;

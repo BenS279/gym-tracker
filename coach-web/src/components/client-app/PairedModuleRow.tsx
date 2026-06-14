@@ -77,16 +77,6 @@ export function PairedModuleRow({
               onMoveDown={() => undefined}
               onHide={() => onHide(mod.key)}
             />
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm client-app-pair-split-btn"
-              onClick={(e) => {
-                e.stopPropagation();
-                onUnpair();
-              }}
-            >
-              Separate rows
-            </button>
           </div>
         ))}
       </div>
@@ -95,7 +85,8 @@ export function PairedModuleRow({
       ) : null}
       <div className="client-app-module-pair-controls">
         <span className="client-app-module-pair-label">
-          Side by side on home screen — drag either handle to reorder, or separate below.
+          Side by side on the home screen — matches the preview. Drag to reorder the pair, or
+          separate below.
         </span>
         <div className="client-app-module-actions">
           <button
