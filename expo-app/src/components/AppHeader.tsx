@@ -2,7 +2,7 @@ import React from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { useClientAppBranding } from "../theme/ClientAppContext";
+import { useClientAppBranding, useClientAppHeader } from "../theme/ClientAppContext";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -18,14 +18,20 @@ interface AppHeaderProps {
 export function AppHeader({
   title,
   subtitle,
-  showSettings = true,
-  showNotifications = true,
+  showSettings,
+  showNotifications,
   back = false,
   dashboard = false,
 }: AppHeaderProps) {
   const colors = useColors();
   const branding = useClientAppBranding();
-  const displayTitle = title ?? branding.appName;
+  const header = useClientAppHeader();
+  const brandTitle = header.title.trim() || branding.appName;
+  const displayTitle = title ?? brandTitle;
+  const showNotificationsButton = showNotifications ?? header.showNotifications;
+  const showSettingsButton = showSettings ?? header.showSettings;
+  const showLogoInHeader =
+    dashboard && header.useLogo && Boolean(branding.logoDataUrl);
   const iconRadius = dashboard ? 14 : 12;
 
   const iconStyle = [
@@ -62,17 +68,22 @@ export function AppHeader({
             </Pressable>
           )}
           <View style={styles.titleBlock}>
-            {dashboard && branding.logoDataUrl ? (
-              <Image source={{ uri: branding.logoDataUrl }} style={styles.logo} />
-            ) : null}
-            <Text style={[styles.title, { color: colors.text }]}>{displayTitle}</Text>
+            {showLogoInHeader ? (
+              <Image
+                source={{ uri: branding.logoDataUrl! }}
+                style={styles.logoLarge}
+                accessibilityLabel={brandTitle}
+              />
+            ) : (
+              <Text style={[styles.title, { color: colors.text }]}>{displayTitle}</Text>
+            )}
             {subtitle ? (
               <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text>
             ) : null}
           </View>
         </View>
         <View style={styles.nav}>
-          {showNotifications && (
+          {showNotificationsButton ? (
             <Pressable
               style={iconStyle}
               onPress={() => router.push("/notifications")}
@@ -80,8 +91,8 @@ export function AppHeader({
             >
               <Ionicons name="notifications-outline" size={22} color={colors.text} />
             </Pressable>
-          )}
-          {showSettings && (
+          ) : null}
+          {showSettingsButton ? (
             <Pressable
               style={iconStyle}
               accessibilityLabel="Settings"
@@ -89,7 +100,7 @@ export function AppHeader({
             >
               <Ionicons name="settings-outline" size={22} color={colors.text} />
             </Pressable>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
@@ -120,14 +131,14 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 0,
   },
-  logo: {
-    width: 32,
-    height: 32,
-    borderRadius: 8,
+  logoLarge: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
   },
   title: {
     fontSize: 24,

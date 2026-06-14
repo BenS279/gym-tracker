@@ -205,3 +205,18 @@ export function useClientAppBranding(): {
     logoDataUrl: config?.branding.logoDataUrl ?? null,
   };
 }
+
+const DEFAULT_HEADER: CoachClientAppConfig["header"] = {
+  title: "",
+  useLogo: false,
+  showNotifications: true,
+  showSettings: true,
+};
+
+export function useClientAppHeader(): CoachClientAppConfig["header"] {
+  const { config } = useClientApp();
+  return {
+    ...DEFAULT_HEADER,
+    ...config?.header,
+  };
+}

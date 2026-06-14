@@ -6,6 +6,9 @@ export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minima
 /** Per-module width and scale on the home screen. */
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 
+/** Full card widget vs compact CTA button (daily / weekly check-in only). */
+export type ClientAppWidgetDisplay = "full" | "button";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -46,11 +49,22 @@ export interface ClientAppModule {
   moduleLayout: ClientAppModuleLayout;
   /** Width and scale: half width, compact, or large. */
   moduleSize: ClientAppModuleSize;
+  /** Full streak/card widget or a simple CTA button (check-in modules only). */
+  widgetDisplay: ClientAppWidgetDisplay;
 }
 
 export interface ClientAppSection {
   id: string;
   title: string;
+}
+
+export interface ClientAppHeader {
+  /** Dashboard header title. Empty uses the app name. */
+  title: string;
+  /** Show the coach logo instead of title text on the dashboard header. */
+  useLogo: boolean;
+  showNotifications: boolean;
+  showSettings: boolean;
 }
 
 export interface CoachClientAppConfig {
@@ -74,6 +88,7 @@ export interface CoachClientAppConfig {
   navigation: {
     tabs: Array<{ key: string; enabled: boolean; label: string; order: number }>;
   };
+  header: ClientAppHeader;
   login: {
     title: string;
     subtitle: string;
@@ -117,8 +132,19 @@ export const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
 
 export const TAB_BAR_MODULE_KEYS = new Set<ClientAppModuleKey>(["home", "progress", "profile"]);
 
+export const CHECK_IN_MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "daily_checkin",
+  "weekly_check_in",
+]);
+
 export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): boolean {
   return mod.kind === "widget" || WIDGET_MODULE_KEYS.has(mod.key);
+}
+
+export function isCheckInButtonModule(
+  mod: Pick<ClientAppModule, "key" | "widgetDisplay">
+): boolean {
+  return CHECK_IN_MODULE_KEYS.has(mod.key) && mod.widgetDisplay === "button";
 }
 
 export function isTabBarModule(mod: Pick<ClientAppModule, "tabBarOrder" | "enabled">): boolean {

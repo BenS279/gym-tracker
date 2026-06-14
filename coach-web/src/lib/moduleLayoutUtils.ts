@@ -58,6 +58,7 @@ export function setWeeklyNestedInDaily(
       tabBarOrder: null,
       rowGroup: null,
       kind: "widget",
+      widgetDisplay: "button",
     };
   });
 }

@@ -29,6 +29,7 @@ import { AppHeader } from "../../src/components/AppHeader";
 import { NavCard } from "../../src/components/NavCard";
 import { Screen } from "../../src/components/Screen";
 import { DailyCheckInWidget } from "../../src/components/home/DailyCheckInWidget";
+import { CheckInButton, CheckInButtonStack } from "../../src/components/home/CheckInButton";
 import { WaterIntakeWidget } from "../../src/components/home/WaterIntakeWidget";
 import { WeeklyCheckInWidget } from "../../src/components/home/WeeklyCheckInWidget";
 import { useAuth } from "../../src/theme/AuthContext";
@@ -49,6 +50,20 @@ function renderWidget(
   const sizeProps = { compact: scale === "compact", large: scale === "large" };
   switch (mod.key) {
     case "daily_checkin":
+      if ((mod.widgetDisplay ?? "full") === "button") {
+        return (
+          <CheckInButtonStack
+            key={mod.key}
+            dailyLabel={mod.label.trim() || "Daily Check in"}
+            weeklyLabel={
+              nestedWeekly
+                ? nestedWeekly.label.trim() || "Weekly Check in"
+                : undefined
+            }
+            compact={scale === "compact"}
+          />
+        );
+      }
       return (
         <DailyCheckInWidget
           key={mod.key}
@@ -66,6 +81,17 @@ function renderWidget(
         />
       );
     case "weekly_check_in":
+      if ((mod.widgetDisplay ?? "full") === "button") {
+        return (
+          <CheckInButton
+            key={mod.key}
+            href="/weekly-check-in"
+            icon="calendar-outline"
+            label={mod.label.trim() || "Weekly Check in"}
+            compact={scale === "compact"}
+          />
+        );
+      }
       return (
         <WeeklyCheckInWidget
           key={mod.key}
@@ -139,6 +165,7 @@ function defaultHomeModules(): ClientAppModule[] {
       nestedIn: null,
       moduleLayout: "inherit" as const,
       moduleSize: "inherit" as const,
+      widgetDisplay: "full" as const,
     }))
   );
 }
@@ -182,7 +209,12 @@ export default function HomeScreen() {
   const needsStreak = useMemo(() => {
     const modules = config?.modules ?? [];
     if (!modules.length) return true;
-    return modules.some((m) => m.key === "daily_checkin" && isHomeModule(m));
+    return modules.some(
+      (m) =>
+        m.key === "daily_checkin" &&
+        isHomeModule(m) &&
+        (m.widgetDisplay ?? "full") === "full"
+    );
   }, [config?.modules]);
 
   const loadStreak = useCallback(async (options?: { silent?: boolean }) => {

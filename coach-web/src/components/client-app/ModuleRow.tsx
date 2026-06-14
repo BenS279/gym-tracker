@@ -112,6 +112,9 @@ export function ModuleRow({
         {widget ? (
           <span className="client-app-module-kind-badge">Widget</span>
         ) : null}
+        {mod.widgetDisplay === "button" ? (
+          <span className="client-app-module-layout-badge">Button</span>
+        ) : null}
         {nestBadge ? (
           <span className="client-app-module-nest-badge">{nestBadge}</span>
         ) : null}

@@ -7,9 +7,17 @@ import type {
   ClientAppModuleKey,
   ClientAppModuleLayout,
   ClientAppModuleSize,
+  ClientAppWidgetDisplay,
   CoachClientAppConfig,
 } from "../../types/clientApp";
-import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS, isTabBarModule, isWidgetModule, sectionDisplayTitle } from "../../types/clientApp";
+import {
+  CHECK_IN_MODULE_KEYS,
+  MODULE_COLOR_OPTIONS,
+  MODULE_ICON_OPTIONS,
+  isTabBarModule,
+  isWidgetModule,
+  sectionDisplayTitle,
+} from "../../types/clientApp";
 import {
   NAV_ICON_BACKGROUNDS,
   NAV_ICON_COLORS,
@@ -113,6 +121,23 @@ const MODULE_SIZE_OPTIONS: {
   },
 ];
 
+const WIDGET_DISPLAY_OPTIONS: {
+  id: ClientAppWidgetDisplay;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: "full",
+    label: "Full widget",
+    hint: "Streak ring card (daily) or header card (weekly)",
+  },
+  {
+    id: "button",
+    label: "Simple button",
+    hint: "Compact CTA — pair side by side or stack weekly under daily",
+  },
+];
+
 const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
 const BTN_PRESETS = ["", "#8b5cf6", "#3b82f6", "#14b8a6", "#22c55e", "#f97316", "#ec4899"];
 
@@ -146,7 +171,14 @@ export function ClientAppEditor() {
           nestedIn: mod.nestedIn ?? null,
           moduleLayout: mod.moduleLayout ?? "inherit",
           moduleSize: mod.moduleSize ?? "inherit",
+          widgetDisplay: mod.widgetDisplay ?? "full",
         })),
+        header: {
+          title: data.config.header?.title ?? "",
+          useLogo: data.config.header?.useLogo ?? false,
+          showNotifications: data.config.header?.showNotifications ?? true,
+          showSettings: data.config.header?.showSettings ?? true,
+        },
         branding: {
           ...data.config.branding,
           homeScreen: data.config.branding.homeScreen ?? {
@@ -328,7 +360,15 @@ export function ClientAppEditor() {
         },
       };
       const data = await saveCoachClientAppConfig(payload);
-      setConfig(data.config);
+      setConfig({
+        ...data.config,
+        header: {
+          title: data.config.header?.title ?? "",
+          useLogo: data.config.header?.useLogo ?? false,
+          showNotifications: data.config.header?.showNotifications ?? true,
+          showSettings: data.config.header?.showSettings ?? true,
+        },
+      });
       setMessage("Saved. All clients on your roster will see these changes when they open the app.");
     } catch (e) {
       if (e instanceof DOMException && e.name === "TimeoutError") {
@@ -399,6 +439,19 @@ export function ClientAppEditor() {
           iconDataUrl: config.branding.homeScreen?.iconDataUrl ?? null,
           ...patch,
         },
+      },
+    });
+  }
+
+  function patchHeader(patch: Partial<CoachClientAppConfig["header"]>) {
+    if (!config) return;
+    patchConfig({
+      header: {
+        title: config.header?.title ?? "",
+        useLogo: config.header?.useLogo ?? false,
+        showNotifications: config.header?.showNotifications ?? true,
+        showSettings: config.header?.showSettings ?? true,
+        ...patch,
       },
     });
   }
@@ -1031,12 +1084,45 @@ export function ClientAppEditor() {
                         Unpair side-by-side layout
                       </button>
                     ) : null}
+                    {CHECK_IN_MODULE_KEYS.has(selectedModule.key) &&
+                    !(selectedModule.key === "weekly_check_in" &&
+                      selectedModule.nestedIn === "daily_checkin") ? (
+                      <div className="field">
+                        <label>Display on home</label>
+                        <p className="muted client-app-field-hint">
+                          Choose a full card widget or a simple button. Simple buttons can sit
+                          side by side when paired or set to half width.
+                        </p>
+                        <div className="client-app-module-layout-grid">
+                          {WIDGET_DISPLAY_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              className={[
+                                "client-app-module-layout-option",
+                                (selectedModule.widgetDisplay ?? "full") === opt.id
+                                  ? "active"
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                              onClick={() =>
+                                patchModule(selectedModule.key, { widgetDisplay: opt.id })
+                              }
+                            >
+                              <strong>{opt.label}</strong>
+                              <span className="muted">{opt.hint}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
                     {selectedModule.key === "daily_checkin" ? (
                       <div className="field client-app-nest-field">
                         <label>Weekly check-in button</label>
                         <p className="muted client-app-field-hint">
-                          Adds a second button below the daily check-in button inside this widget
-                          (same style — no extra card).
+                          Adds a second simple button below the daily check-in (inside this module
+                          when using a full widget, or stacked when using simple buttons).
                         </p>
                         <label className="client-app-toggle-row">
                           <input
@@ -1282,8 +1368,65 @@ export function ClientAppEditor() {
                       </button>
                     </div>
                   ) : (
-                    <p className="muted">PNG or JPEG, max 200 KB. Shown in the app header.</p>
+                    <p className="muted">PNG or JPEG, max 200 KB. Used in the app header and login screen.</p>
                   )}
+                </div>
+
+                <div className="field">
+                  <label>App header</label>
+                  <p className="muted client-app-field-hint" style={{ marginTop: 0 }}>
+                    Top bar on the home screen and default title on other screens when no page title
+                    is set.
+                  </p>
+                </div>
+                <div className="field">
+                  <label>Header title</label>
+                  <input
+                    value={config.header?.title ?? ""}
+                    placeholder={config.branding.appName || "YourPT.app"}
+                    onChange={(e) => patchHeader({ title: e.target.value })}
+                  />
+                  <p className="muted">
+                    Leave blank to use the app name ({config.branding.appName || "YourPT.app"}).
+                  </p>
+                </div>
+                <div className="field client-app-nest-field">
+                  <label className="client-app-toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(config.header?.useLogo)}
+                      disabled={!config.branding.logoDataUrl}
+                      onChange={(e) => patchHeader({ useLogo: e.target.checked })}
+                    />
+                    <span>Use logo instead of title text</span>
+                  </label>
+                  <p className="muted client-app-field-hint">
+                    {config.branding.logoDataUrl
+                      ? "Shows your logo in the top-left on the home screen instead of the title."
+                      : "Upload a logo above to enable this option."}
+                  </p>
+                </div>
+                <div className="field client-app-nest-field">
+                  <label className="client-app-toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={config.header?.showNotifications !== false}
+                      onChange={(e) =>
+                        patchHeader({ showNotifications: e.target.checked })
+                      }
+                    />
+                    <span>Show notifications button</span>
+                  </label>
+                </div>
+                <div className="field client-app-nest-field">
+                  <label className="client-app-toggle-row">
+                    <input
+                      type="checkbox"
+                      checked={config.header?.showSettings !== false}
+                      onChange={(e) => patchHeader({ showSettings: e.target.checked })}
+                    />
+                    <span>Show settings button</span>
+                  </label>
                 </div>
 
                 <div className="field">

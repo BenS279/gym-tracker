@@ -6,6 +6,7 @@ import { normalizeHex } from "./theme-utils.js";
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
+export type ClientAppWidgetDisplay = "full" | "button";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
   | "home"
@@ -46,6 +47,8 @@ export interface ClientAppModule {
   /** Overrides the home screen default layout for this module. */
   moduleLayout: ClientAppModuleLayout;
   moduleSize: ClientAppModuleSize;
+  /** Full card widget or simple CTA button (check-in modules only). */
+  widgetDisplay: ClientAppWidgetDisplay;
 }
 
 export interface ClientAppSection {
@@ -76,6 +79,13 @@ export interface ClientAppLogin {
   subtitle: string;
 }
 
+export interface ClientAppHeader {
+  title: string;
+  useLogo: boolean;
+  showNotifications: boolean;
+  showSettings: boolean;
+}
+
 export interface ClientAppNavigationTab {
   key: string;
   enabled: boolean;
@@ -91,6 +101,7 @@ export interface CoachClientAppConfig {
   sections: ClientAppSection[];
   modules: ClientAppModule[];
   navigation: { tabs: ClientAppNavigationTab[] };
+  header: ClientAppHeader;
   login: ClientAppLogin;
 }
 
@@ -133,7 +144,7 @@ const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
 
 const MODULE_DEFAULTS: Record<
   ClientAppModuleKey,
-  Omit<ClientAppModule, "key" | "order" | "nestedIn" | "moduleLayout" | "moduleSize">
+  Omit<ClientAppModule, "key" | "order" | "nestedIn" | "moduleLayout" | "moduleSize" | "widgetDisplay">
 > = {
   home: {
     enabled: true,
@@ -343,6 +354,7 @@ function defaultModules(): ClientAppModule[] {
     nestedIn: null,
     moduleLayout: "inherit",
     moduleSize: "inherit",
+    widgetDisplay: "full",
   }));
 }
 
@@ -374,6 +386,12 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
         { key: "progress", enabled: true, label: "Progress", order: 1 },
         { key: "profile", enabled: true, label: "Profile", order: 2 },
       ],
+    },
+    header: {
+      title: "",
+      useLogo: false,
+      showNotifications: true,
+      showSettings: true,
     },
     login: {
       title: "YourPT.app",
@@ -427,6 +445,30 @@ function sanitizeHomeScreen(
   };
 }
 
+function sanitizeHeader(raw: unknown, fallback: ClientAppHeader): ClientAppHeader {
+  const row =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  const titleRaw = row.title != null ? String(row.title).trim() : "";
+  let title = fallback.title;
+  if (titleRaw) {
+    try {
+      title = assertSafePlainText(titleRaw, { maxLength: 60, allowEmpty: false, fieldName: "Header title" });
+    } catch {
+      title = titleRaw.slice(0, 60);
+    }
+  } else if (row.title != null) {
+    title = "";
+  }
+  return {
+    title,
+    useLogo: row.useLogo === true,
+    showNotifications: row.showNotifications === false ? false : fallback.showNotifications,
+    showSettings: row.showSettings === false ? false : fallback.showSettings,
+  };
+}
+
 function sanitizeRowGroup(raw: unknown, fallback: string | null): string | null {
   if (raw == null || raw === "") return null;
   const value = String(raw).trim().slice(0, 32);
@@ -445,6 +487,8 @@ function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[]
 
   const stripKeys = new Set<string>();
   for (const group of byGroup.values()) {
+    const bothWidgets =
+      WIDGET_MODULE_KEYS.has(group[0].key) && WIDGET_MODULE_KEYS.has(group[1].key);
     const validPair =
       group.length === 2 &&
       group[0].sectionId === group[1].sectionId &&
@@ -452,7 +496,7 @@ function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[]
       group[1].tabBarOrder == null &&
       !group[0].nestedIn &&
       !group[1].nestedIn &&
-      !(WIDGET_MODULE_KEYS.has(group[0].key) && WIDGET_MODULE_KEYS.has(group[1].key));
+      (!bothWidgets || (isCheckInButtonModule(group[0]) && isCheckInButtonModule(group[1])));
     if (!validPair) {
       for (const mod of group) stripKeys.add(mod.key);
     }
@@ -492,6 +536,21 @@ function sanitizeModuleSize(raw: unknown): ClientAppModuleSize {
     return raw;
   }
   return "inherit";
+}
+
+function sanitizeWidgetDisplay(
+  key: ClientAppModuleKey,
+  raw: unknown
+): ClientAppWidgetDisplay {
+  if (key !== "daily_checkin" && key !== "weekly_check_in") return "full";
+  return raw === "button" ? "button" : "full";
+}
+
+function isCheckInButtonModule(mod: ClientAppModule): boolean {
+  return (
+    (mod.key === "daily_checkin" || mod.key === "weekly_check_in") &&
+    mod.widgetDisplay === "button"
+  );
 }
 
 function sanitizeNestedIn(
@@ -559,6 +618,10 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
     nestedIn: sanitizeNestedIn(key, row.nestedIn),
     moduleLayout: sanitizeModuleLayout(row.moduleLayout ?? fallback.moduleLayout),
     moduleSize: sanitizeModuleSize(row.moduleSize ?? fallback.moduleSize),
+    widgetDisplay: sanitizeWidgetDisplay(
+      key,
+      row.widgetDisplay ?? fallback.widgetDisplay
+    ),
   };
 }
 
@@ -719,6 +782,10 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
     body.login && typeof body.login === "object" && !Array.isArray(body.login)
       ? (body.login as Record<string, unknown>)
       : {};
+  const headerRaw =
+    body.header && typeof body.header === "object" && !Array.isArray(body.header)
+      ? (body.header as Record<string, unknown>)
+      : {};
 
   const appName = safeConfigText(brandingRaw.appName, defaults.branding.appName, 60);
 
@@ -742,6 +809,7 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
     sections: sections.length ? sections : defaults.sections,
     modules: finalModules,
     navigation: { tabs: derivedTabs.length ? derivedTabs : defaults.navigation.tabs },
+    header: sanitizeHeader(headerRaw, defaults.header),
     login: {
       title: safeConfigText(loginRaw.title, defaults.login.title, 60),
       subtitle: safeConfigText(loginRaw.subtitle, defaults.login.subtitle, 120),

@@ -1,0 +1,127 @@
+import React from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router, type Href } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "../../theme/ThemeContext";
+import { checkInCtaBackground } from "../../theme/legacyStyles";
+
+interface CheckInButtonProps {
+  href: Href;
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  compact?: boolean;
+}
+
+export function CheckInButton({
+  href,
+  icon,
+  label,
+  compact = false,
+}: CheckInButtonProps) {
+  const { colors } = useTheme();
+
+  return (
+    <Pressable
+      onPress={() => router.push(href)}
+      style={({ pressed }) => [
+        styles.cta,
+        compact ? styles.ctaCompact : null,
+        checkInCtaBackground({
+          buttonBg: colors.buttonBg,
+          buttonBgActive: colors.buttonBgActive,
+          buttonShadow: colors.buttonShadow,
+          pressed,
+        }),
+        pressed ? styles.ctaPressed : null,
+      ]}
+    >
+      <Ionicons name={icon} size={compact ? 18 : 20} color={colors.buttonText} />
+      <Text
+        style={[
+          styles.ctaText,
+          compact ? styles.ctaTextCompact : null,
+          { color: colors.buttonText },
+        ]}
+        numberOfLines={2}
+      >
+        {label}
+      </Text>
+      <Ionicons
+        name="chevron-forward"
+        size={compact ? 16 : 18}
+        color={colors.buttonText}
+        style={{ opacity: 0.9 }}
+      />
+    </Pressable>
+  );
+}
+
+interface CheckInButtonStackProps {
+  dailyLabel: string;
+  weeklyLabel?: string;
+  compact?: boolean;
+}
+
+export function CheckInButtonStack({
+  dailyLabel,
+  weeklyLabel,
+  compact = false,
+}: CheckInButtonStackProps) {
+  return (
+    <View style={[styles.stack, compact ? styles.stackCompact : null]}>
+      <CheckInButton
+        href="/check-in"
+        icon="checkbox-outline"
+        label={dailyLabel}
+        compact={compact}
+      />
+      {weeklyLabel ? (
+        <CheckInButton
+          href="/weekly-check-in"
+          icon="calendar-outline"
+          label={weeklyLabel}
+          compact={compact}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: {
+    gap: 10,
+    width: "100%",
+  },
+  stackCompact: {
+    gap: 6,
+  },
+  cta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    width: "100%",
+    minHeight: 52,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 14,
+  },
+  ctaCompact: {
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 8,
+    borderRadius: 12,
+  },
+  ctaPressed: {
+    transform: [{ translateY: 1 }],
+  },
+  ctaText: {
+    flex: 1,
+    textAlign: "center",
+    fontWeight: "700",
+    fontSize: 15,
+  },
+  ctaTextCompact: {
+    fontSize: 13,
+  },
+});

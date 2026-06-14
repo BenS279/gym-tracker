@@ -1,6 +1,6 @@
 import type { DragEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../types/clientApp";
-import { isWidgetModule } from "../types/clientApp";
+import { isCheckInButtonModule, isWidgetModule } from "../types/clientApp";
 
 export const MODULE_DRAG_MIME = "application/x-yourpt-module-key";
 
@@ -66,7 +66,9 @@ export function canPairModules(
   if (a.sectionId !== b.sectionId) return false;
   const aWidget = isWidgetModule(a);
   const bWidget = isWidgetModule(b);
-  if (aWidget && bWidget) return false;
+  if (aWidget && bWidget) {
+    return isCheckInButtonModule(a) && isCheckInButtonModule(b);
+  }
   return true;
 }
 

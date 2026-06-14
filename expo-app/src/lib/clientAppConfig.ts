@@ -7,6 +7,8 @@ export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minima
 
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 
+export type ClientAppWidgetDisplay = "full" | "button";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -44,6 +46,7 @@ export interface ClientAppModule {
   nestedIn?: ClientAppModuleKey | null;
   moduleLayout?: ClientAppModuleLayout;
   moduleSize?: ClientAppModuleSize;
+  widgetDisplay?: ClientAppWidgetDisplay;
 }
 
 export interface CoachClientAppConfig {
@@ -66,6 +69,12 @@ export interface CoachClientAppConfig {
   modules: ClientAppModule[];
   navigation: {
     tabs: Array<{ key: string; enabled: boolean; label: string; order: number }>;
+  };
+  header: {
+    title: string;
+    useLogo: boolean;
+    showNotifications: boolean;
+    showSettings: boolean;
   };
   login: {
     title: string;
@@ -163,6 +172,17 @@ export function resolveModuleDisplayScale(
   return "standard";
 }
 
+export const CHECK_IN_MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "daily_checkin",
+  "weekly_check_in",
+]);
+
+export function isCheckInButtonModule(
+  mod: Pick<ClientAppModule, "key" | "widgetDisplay">
+): boolean {
+  return CHECK_IN_MODULE_KEYS.has(mod.key) && mod.widgetDisplay === "button";
+}
+
 export function moduleUsesHalfWidth(mod: Pick<ClientAppModule, "moduleSize">): boolean {
   return mod.moduleSize === "half";
 }
@@ -194,6 +214,7 @@ const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   nestedIn: null,
   moduleLayout: "inherit",
   moduleSize: "inherit",
+  widgetDisplay: "full",
 };
 
 /** Keep widget modules on valid sections and force widget keys to stay widgets. */
@@ -215,6 +236,7 @@ export function normalizeHomeModules(
       nestedIn: mod.nestedIn ?? null,
       moduleLayout: mod.moduleLayout ?? "inherit",
       moduleSize: mod.moduleSize ?? "inherit",
+      widgetDisplay: mod.widgetDisplay ?? "full",
     };
   });
 }
