@@ -139,7 +139,7 @@ export function HeaderElementRow({
         {!horizontal ? (
           <span className="client-app-module-layout-badge">{alignLabel(el.align)}</span>
         ) : null}
-        {el.moduleSize === "half" ? (
+        {el.moduleSize === "half" && !horizontal ? (
           <span className="client-app-module-size-badge">Half</span>
         ) : null}
         <div className="client-app-nav-icon header-element-icon">

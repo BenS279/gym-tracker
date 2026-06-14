@@ -213,10 +213,11 @@ export function HeaderLayoutEditor({
 
         {hiddenElements.length ? (
           <div className="client-app-header-hidden">
-            <p className="muted" style={{ margin: "0.5rem 0 0.35rem", fontSize: "0.8125rem" }}>
+            <p className="muted" style={{ margin: "0.65rem 0 0.35rem", fontSize: "0.8125rem" }}>
               Hidden header modules
             </p>
-            <ul className="client-app-module-list client-app-header-list client-app-header-list-horizontal client-app-header-hidden-list">
+            <div className="client-app-header-bar-track client-app-header-bar-track-hidden">
+              <ul className="client-app-module-list client-app-header-list client-app-header-list-horizontal client-app-header-hidden-list">
               {hiddenElements.map((el) => (
                 <HeaderElementRow
                   key={el.key}
@@ -238,7 +239,8 @@ export function HeaderLayoutEditor({
                   }
                 />
               ))}
-            </ul>
+              </ul>
+            </div>
           </div>
         ) : null}
       </div>
