@@ -36,6 +36,13 @@ import { useAuth } from "../../src/theme/AuthContext";
 import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
 
+function weeklyButtonVariant(
+  nestedWeekly: ClientAppModule | null
+): "primary" | "minimal" {
+  if (!nestedWeekly) return "minimal";
+  return (nestedWeekly.widgetDisplay ?? "full") === "button" ? "primary" : "minimal";
+}
+
 function renderWidget(
   mod: ClientAppModule,
   streakState: {
@@ -66,6 +73,7 @@ function renderWidget(
                 ? nestedWeekly.label.trim() || "Weekly Check in"
                 : undefined
             }
+            weeklyVariant={weeklyButtonVariant(nestedWeekly)}
             compact={buttonCompact}
           />
         );
@@ -80,13 +88,28 @@ function renderWidget(
           error={streakState.error}
           weeklyButton={
             nestedWeekly
-              ? { label: nestedWeekly.label.trim() || "Weekly Check in" }
+              ? {
+                  label: nestedWeekly.label.trim() || "Weekly Check in",
+                  variant: weeklyButtonVariant(nestedWeekly),
+                }
               : undefined
           }
           {...sizeProps}
         />
       );
     case "weekly_check_in":
+      if ((mod.widgetDisplay ?? "full") === "minimal") {
+        return (
+          <CheckInButton
+            key={mod.key}
+            href="/weekly-check-in"
+            icon="calendar-outline"
+            label={mod.label.trim() || "Weekly Check in"}
+            variant="minimal"
+            compact={buttonCompact}
+          />
+        );
+      }
       if ((mod.widgetDisplay ?? "full") === "button") {
         return (
           <CheckInButton

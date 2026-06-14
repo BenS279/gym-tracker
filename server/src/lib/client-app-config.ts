@@ -6,7 +6,7 @@ import { normalizeHex } from "./theme-utils.js";
 export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
-export type ClientAppWidgetDisplay = "full" | "button";
+export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
   | "home"
@@ -79,11 +79,22 @@ export interface ClientAppLogin {
   subtitle: string;
 }
 
+export type HeaderElementKey = "logo" | "title" | "notifications" | "settings";
+
+export type HeaderElementAlign = "start" | "center" | "end";
+
+export interface HeaderElement {
+  key: HeaderElementKey;
+  enabled: boolean;
+  order: number;
+  align: HeaderElementAlign;
+  rowGroup: string | null;
+  moduleSize: ClientAppModuleSize;
+}
+
 export interface ClientAppHeader {
   title: string;
-  useLogo: boolean;
-  showNotifications: boolean;
-  showSettings: boolean;
+  elements: HeaderElement[];
 }
 
 export interface ClientAppNavigationTab {
@@ -389,9 +400,40 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
     },
     header: {
       title: "",
-      useLogo: false,
-      showNotifications: true,
-      showSettings: true,
+      elements: [
+        {
+          key: "title",
+          enabled: true,
+          order: 0,
+          align: "start",
+          rowGroup: null,
+          moduleSize: "inherit",
+        },
+        {
+          key: "notifications",
+          enabled: true,
+          order: 1,
+          align: "end",
+          rowGroup: null,
+          moduleSize: "inherit",
+        },
+        {
+          key: "settings",
+          enabled: true,
+          order: 2,
+          align: "end",
+          rowGroup: null,
+          moduleSize: "inherit",
+        },
+        {
+          key: "logo",
+          enabled: false,
+          order: 3,
+          align: "start",
+          rowGroup: null,
+          moduleSize: "inherit",
+        },
+      ],
     },
     login: {
       title: "YourPT.app",
@@ -445,6 +487,147 @@ function sanitizeHomeScreen(
   };
 }
 
+function sanitizeHeaderElementAlign(raw: unknown): HeaderElementAlign {
+  if (raw === "center" || raw === "end") return raw;
+  return "start";
+}
+
+function sanitizeHeaderElementKey(raw: unknown): HeaderElementKey | null {
+  if (raw === "logo" || raw === "title" || raw === "notifications" || raw === "settings") {
+    return raw;
+  }
+  return null;
+}
+
+function normalizeHeaderAligns(elements: HeaderElement[]): HeaderElement[] {
+  const enabled = [...elements]
+    .filter((el) => el.enabled)
+    .sort((a, b) => a.order - b.order);
+  return elements.map((el) => {
+    if (!el.enabled) return el;
+    const idx = enabled.findIndex((item) => item.key === el.key);
+    if (idx < 0) return el;
+    const count = enabled.length;
+    let align: HeaderElementAlign = "start";
+    if (count === 1) align = "center";
+    else if (idx === 0) align = "start";
+    else if (idx === count - 1) align = "end";
+    else align = "center";
+    return { ...el, align };
+  });
+}
+
+function normalizeHeaderRowGroups(elements: HeaderElement[]): HeaderElement[] {
+  const byGroup = new Map<string, HeaderElement[]>();
+  for (const el of elements) {
+    if (!el.rowGroup) continue;
+    const list = byGroup.get(el.rowGroup) ?? [];
+    list.push(el);
+    byGroup.set(el.rowGroup, list);
+  }
+
+  const stripKeys = new Set<HeaderElementKey>();
+  for (const group of byGroup.values()) {
+    const validPair = group.length === 2;
+    if (!validPair) {
+      for (const el of group) stripKeys.add(el.key);
+    }
+  }
+
+  return elements.map((el) =>
+    stripKeys.has(el.key) ? { ...el, rowGroup: null, moduleSize: "inherit" } : el
+  );
+}
+
+function defaultHeaderElementsFromLegacy(row: Record<string, unknown>): HeaderElement[] {
+  const useLogo = row.useLogo === true;
+  const showNotifications = row.showNotifications !== false;
+  const showSettings = row.showSettings !== false;
+  return normalizeHeaderAligns(
+    (
+      [
+        {
+          key: "title" as const,
+          enabled: !useLogo,
+          order: 0,
+          align: "start" as const,
+          rowGroup: null,
+          moduleSize: "inherit" as const,
+        },
+        {
+          key: "logo" as const,
+          enabled: useLogo,
+          order: useLogo ? 0 : 3,
+          align: (useLogo ? "center" : "start") as HeaderElementAlign,
+          rowGroup: null,
+          moduleSize: "inherit" as const,
+        },
+        {
+          key: "notifications" as const,
+          enabled: showNotifications,
+          order: 1,
+          align: "end" as const,
+          rowGroup: null,
+          moduleSize: "inherit" as const,
+        },
+        {
+          key: "settings" as const,
+          enabled: showSettings,
+          order: 2,
+          align: "end" as const,
+          rowGroup: null,
+          moduleSize: "inherit" as const,
+        },
+      ] satisfies HeaderElement[]
+    )
+      .sort((a, b) => a.order - b.order)
+      .map((el, index) => ({ ...el, order: index }))
+  );
+}
+
+function sanitizeHeaderElements(
+  raw: unknown,
+  fallback: HeaderElement[],
+  legacyRow: Record<string, unknown>
+): HeaderElement[] {
+  if (!Array.isArray(raw)) {
+    return defaultHeaderElementsFromLegacy(legacyRow);
+  }
+
+  const fallbackByKey = new Map(fallback.map((el) => [el.key, el]));
+  const keys = new Set<HeaderElementKey>();
+  const parsed: HeaderElement[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const key = sanitizeHeaderElementKey(row.key);
+    if (!key || keys.has(key)) continue;
+    keys.add(key);
+    const base = fallbackByKey.get(key);
+    parsed.push({
+      key,
+      enabled: row.enabled === false ? false : row.enabled === true ? true : base?.enabled ?? true,
+      order: Number.isFinite(Number(row.order))
+        ? Math.max(0, Math.min(8, Math.trunc(Number(row.order))))
+        : (base?.order ?? parsed.length),
+      align: sanitizeHeaderElementAlign(row.align ?? base?.align),
+      rowGroup: sanitizeRowGroup(row.rowGroup, base?.rowGroup ?? null),
+      moduleSize: sanitizeModuleSize(row.moduleSize ?? base?.moduleSize),
+    });
+  }
+
+  for (const key of ["title", "notifications", "settings", "logo"] as HeaderElementKey[]) {
+    if (!keys.has(key)) {
+      const base = fallbackByKey.get(key);
+      if (base) parsed.push(base);
+    }
+  }
+
+  parsed.sort((a, b) => a.order - b.order);
+  return normalizeHeaderAligns(normalizeHeaderRowGroups(parsed));
+}
+
 function sanitizeHeader(raw: unknown, fallback: ClientAppHeader): ClientAppHeader {
   const row =
     raw && typeof raw === "object" && !Array.isArray(raw)
@@ -454,18 +637,21 @@ function sanitizeHeader(raw: unknown, fallback: ClientAppHeader): ClientAppHeade
   let title = fallback.title;
   if (titleRaw) {
     try {
-      title = assertSafePlainText(titleRaw, { maxLength: 60, allowEmpty: false, fieldName: "Header title" });
+      title = assertSafePlainText(titleRaw, {
+        maxLength: 60,
+        allowEmpty: false,
+        fieldName: "Header title",
+      });
     } catch {
       title = titleRaw.slice(0, 60);
     }
   } else if (row.title != null) {
     title = "";
   }
+
   return {
     title,
-    useLogo: row.useLogo === true,
-    showNotifications: row.showNotifications === false ? false : fallback.showNotifications,
-    showSettings: row.showSettings === false ? false : fallback.showSettings,
+    elements: sanitizeHeaderElements(row.elements, fallback.elements, row),
   };
 }
 
@@ -540,7 +726,8 @@ function sanitizeWidgetDisplay(
   raw: unknown
 ): ClientAppWidgetDisplay {
   if (key !== "daily_checkin" && key !== "weekly_check_in") return "full";
-  return raw === "button" ? "button" : "full";
+  if (raw === "button" || raw === "minimal") return raw;
+  return "full";
 }
 
 function sanitizeNestedIn(
@@ -559,6 +746,8 @@ function normalizeNestedModules(modules: ClientAppModule[]): ClientAppModule[] {
       if (mod.key !== "weekly_check_in" || !daily) {
         nestedIn = null;
       } else {
+        const widgetDisplay =
+          mod.widgetDisplay === "button" ? "button" : ("minimal" as const);
         return {
           ...mod,
           nestedIn,
@@ -567,6 +756,7 @@ function normalizeNestedModules(modules: ClientAppModule[]): ClientAppModule[] {
           tabBarOrder: null,
           rowGroup: null,
           kind: "widget",
+          widgetDisplay,
         };
       }
     }

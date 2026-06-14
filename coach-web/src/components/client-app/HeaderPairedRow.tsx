@@ -1,0 +1,99 @@
+import type { DragEvent } from "react";
+import type { HeaderElement, HeaderElementKey } from "../../types/clientApp";
+import { allowModuleDrop, type ModuleDropZone } from "../../lib/moduleDragUtils";
+import { HeaderElementRow } from "./HeaderElementRow";
+
+type HeaderPairedRowProps = {
+  els: [HeaderElement, HeaderElement];
+  selectedKey: HeaderElementKey | null;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  dragKey: HeaderElementKey | null;
+  dropZone?: ModuleDropZone | null;
+  onSelect: (key: HeaderElementKey) => void;
+  onDragStart: (key: HeaderElementKey, e: DragEvent) => void;
+  onDragEnd: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  onHide: (key: HeaderElementKey) => void;
+  onUnpair: () => void;
+};
+
+export function HeaderPairedRow({
+  els,
+  selectedKey,
+  canMoveUp,
+  canMoveDown,
+  dragKey,
+  dropZone = null,
+  onSelect,
+  onDragStart,
+  onDragEnd,
+  onMoveUp,
+  onMoveDown,
+  onHide,
+  onUnpair,
+}: HeaderPairedRowProps) {
+  return (
+    <li
+      className={[
+        "client-app-module-pair-row",
+        "header-pair-row",
+        dropZone === "before" ? "drop-before" : "",
+        dropZone === "after" ? "drop-after" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <div className="client-app-module-pair-controls client-app-module-pair-controls-top">
+        <span className="client-app-module-pair-label">
+          Paired header items — shown side by side in the app bar.
+        </span>
+        <div className="client-app-module-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm client-app-order-btn"
+            disabled={!canMoveUp}
+            aria-label="Move pair up"
+            onClick={onMoveUp}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm client-app-order-btn"
+            disabled={!canMoveDown}
+            aria-label="Move pair down"
+            onClick={onMoveDown}
+          >
+            ↓
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onUnpair}>
+            Separate both
+          </button>
+        </div>
+      </div>
+      <div className="client-app-module-pair-grid">
+        {els.map((el) => (
+          <div key={el.key} className="client-app-module-pair-cell">
+            <HeaderElementRow
+              el={el}
+              embedded
+              paired
+              selected={selectedKey === el.key}
+              isDragSource={dragKey === el.key}
+              canMoveUp={false}
+              canMoveDown={false}
+              onSelect={() => onSelect(el.key)}
+              onDragStart={(e) => onDragStart(el.key, e)}
+              onDragEnd={onDragEnd}
+              onMoveUp={() => undefined}
+              onMoveDown={() => undefined}
+              onHide={() => onHide(el.key)}
+            />
+          </div>
+        ))}
+      </div>
+    </li>
+  );
+}

@@ -7,7 +7,7 @@ export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minima
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 
 /** Full card widget vs compact CTA button (daily / weekly check-in only). */
-export type ClientAppWidgetDisplay = "full" | "button";
+export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
 
 export type ClientAppModuleKind = "nav" | "widget";
 
@@ -58,13 +58,23 @@ export interface ClientAppSection {
   title: string;
 }
 
+export type HeaderElementKey = "logo" | "title" | "notifications" | "settings";
+
+export type HeaderElementAlign = "start" | "center" | "end";
+
+export interface HeaderElement {
+  key: HeaderElementKey;
+  enabled: boolean;
+  order: number;
+  align: HeaderElementAlign;
+  rowGroup: string | null;
+  moduleSize: ClientAppModuleSize;
+}
+
 export interface ClientAppHeader {
-  /** Dashboard header title. Empty uses the app name. */
+  /** Title text used by the title element (empty uses app name). */
   title: string;
-  /** Show the coach logo instead of title text on the dashboard header. */
-  useLogo: boolean;
-  showNotifications: boolean;
-  showSettings: boolean;
+  elements: HeaderElement[];
 }
 
 export interface CoachClientAppConfig {
@@ -144,7 +154,11 @@ export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): bool
 export function isCheckInButtonModule(
   mod: Pick<ClientAppModule, "key" | "widgetDisplay">
 ): boolean {
-  return CHECK_IN_MODULE_KEYS.has(mod.key) && mod.widgetDisplay === "button";
+  const display = mod.widgetDisplay ?? "full";
+  return (
+    CHECK_IN_MODULE_KEYS.has(mod.key) &&
+    (display === "button" || display === "minimal")
+  );
 }
 
 export function isTabBarModule(mod: Pick<ClientAppModule, "tabBarOrder" | "enabled">): boolean {

@@ -5,11 +5,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../theme/ThemeContext";
 import { checkInCtaBackground } from "../../theme/legacyStyles";
 
+export type CheckInButtonVariant = "primary" | "minimal";
+
 interface CheckInButtonProps {
   href: Href;
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   compact?: boolean;
+  variant?: CheckInButtonVariant;
 }
 
 export function CheckInButton({
@@ -17,8 +20,12 @@ export function CheckInButton({
   icon,
   label,
   compact = false,
+  variant = "primary",
 }: CheckInButtonProps) {
   const { colors } = useTheme();
+  const minimal = variant === "minimal";
+  const iconColor = minimal ? colors.text : colors.buttonText;
+  const textColor = minimal ? colors.text : colors.buttonText;
 
   return (
     <Pressable
@@ -26,21 +33,28 @@ export function CheckInButton({
       style={({ pressed }) => [
         styles.cta,
         compact ? styles.ctaCompact : null,
-        checkInCtaBackground({
-          buttonBg: colors.buttonBg,
-          buttonBgActive: colors.buttonBgActive,
-          buttonShadow: colors.buttonShadow,
-          pressed,
-        }),
+        minimal ? styles.ctaMinimal : null,
+        minimal
+          ? {
+              backgroundColor: colors.panel,
+              borderColor: colors.border,
+            }
+          : checkInCtaBackground({
+              buttonBg: colors.buttonBg,
+              buttonBgActive: colors.buttonBgActive,
+              buttonShadow: colors.buttonShadow,
+              pressed,
+            }),
         pressed ? styles.ctaPressed : null,
+        minimal && pressed ? styles.ctaMinimalPressed : null,
       ]}
     >
-      <Ionicons name={icon} size={compact ? 18 : 20} color={colors.buttonText} />
+      <Ionicons name={icon} size={compact ? 18 : 20} color={iconColor} />
       <Text
         style={[
           styles.ctaText,
           compact ? styles.ctaTextCompact : null,
-          { color: colors.buttonText },
+          { color: textColor },
         ]}
         numberOfLines={2}
       >
@@ -49,7 +63,7 @@ export function CheckInButton({
       <Ionicons
         name="chevron-forward"
         size={compact ? 16 : 18}
-        color={colors.buttonText}
+        color={textColor}
         style={{ opacity: 0.9 }}
       />
     </Pressable>
@@ -59,12 +73,14 @@ export function CheckInButton({
 interface CheckInButtonStackProps {
   dailyLabel: string;
   weeklyLabel?: string;
+  weeklyVariant?: CheckInButtonVariant;
   compact?: boolean;
 }
 
 export function CheckInButtonStack({
   dailyLabel,
   weeklyLabel,
+  weeklyVariant = "primary",
   compact = false,
 }: CheckInButtonStackProps) {
   return (
@@ -81,6 +97,7 @@ export function CheckInButtonStack({
           icon="calendar-outline"
           label={weeklyLabel}
           compact={compact}
+          variant={weeklyVariant}
         />
       ) : null}
     </View>
@@ -108,6 +125,14 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 14,
+  },
+  ctaMinimal: {
+    borderWidth: 1,
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  ctaMinimalPressed: {
+    opacity: 0.88,
   },
   ctaCompact: {
     minHeight: 44,

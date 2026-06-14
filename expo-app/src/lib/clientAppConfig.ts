@@ -7,7 +7,20 @@ export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minima
 
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 
-export type ClientAppWidgetDisplay = "full" | "button";
+export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
+
+export type HeaderElementKey = "logo" | "title" | "notifications" | "settings";
+
+export type HeaderElementAlign = "start" | "center" | "end";
+
+export interface HeaderElement {
+  key: HeaderElementKey;
+  enabled: boolean;
+  order: number;
+  align: HeaderElementAlign;
+  rowGroup?: string | null;
+  moduleSize?: ClientAppModuleSize;
+}
 
 export type ClientAppModuleKind = "nav" | "widget";
 
@@ -72,9 +85,7 @@ export interface CoachClientAppConfig {
   };
   header: {
     title: string;
-    useLogo: boolean;
-    showNotifications: boolean;
-    showSettings: boolean;
+    elements: HeaderElement[];
   };
   login: {
     title: string;
@@ -180,7 +191,11 @@ export const CHECK_IN_MODULE_KEYS = new Set<ClientAppModuleKey>([
 export function isCheckInButtonModule(
   mod: Pick<ClientAppModule, "key" | "widgetDisplay">
 ): boolean {
-  return CHECK_IN_MODULE_KEYS.has(mod.key) && mod.widgetDisplay === "button";
+  const display = mod.widgetDisplay ?? "full";
+  return (
+    CHECK_IN_MODULE_KEYS.has(mod.key) &&
+    (display === "button" || display === "minimal")
+  );
 }
 
 export function moduleUsesHalfWidth(mod: Pick<ClientAppModule, "moduleSize">): boolean {

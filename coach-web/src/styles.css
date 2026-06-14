@@ -3195,6 +3195,82 @@ textarea {
   min-width: 0;
 }
 
+.client-app-header-panel {
+  margin-bottom: 0;
+}
+
+.client-app-header-intro {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.client-app-header-category {
+  margin-top: 0;
+}
+
+.client-app-header-list {
+  margin-top: 0.35rem;
+}
+
+.client-app-header-hidden {
+  margin-top: 0.25rem;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--border);
+}
+
+.client-app-header-hidden-list {
+  gap: 0.5rem;
+}
+
+.client-app-header-settings {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.client-app-header-settings-title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+}
+
+.header-element-preview {
+  position: relative;
+  min-height: 3.75rem;
+  padding-top: 1.35rem;
+}
+
+.header-element-preview .client-app-module-kind-badge {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.75rem;
+}
+
+.header-element-preview .client-app-module-layout-badge,
+.header-element-preview .client-app-module-size-badge {
+  position: absolute;
+  top: 0.5rem;
+}
+
+.header-element-preview .client-app-module-layout-badge {
+  left: 4.75rem;
+}
+
+.header-element-preview .client-app-module-size-badge {
+  left: 8.5rem;
+}
+
+.header-element-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+}
+
+.client-app-category-static-title {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+}
+
 .client-app-module-list {
   list-style: none;
   margin: 0;

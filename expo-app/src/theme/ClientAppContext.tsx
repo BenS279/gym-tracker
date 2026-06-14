@@ -11,6 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch } from "../api/client";
 import { applyWebHomeScreenBranding } from "../lib/applyWebHomeScreenBranding";
 import type { CoachClientAppConfig } from "../lib/clientAppConfig";
+import { defaultHeaderElements, normalizeHeaderConfig } from "../lib/headerLayout";
 import { fetchPublicCoachPortal } from "../lib/fetchPublicPortal";
 import { getCoachPortalSlugFromHost, isCoachPortalHost } from "../lib/coachPortal";
 import { isCoachPreviewActive, readCoachPreviewConfig } from "../lib/coachPreview";
@@ -208,15 +209,11 @@ export function useClientAppBranding(): {
 
 const DEFAULT_HEADER: CoachClientAppConfig["header"] = {
   title: "",
-  useLogo: false,
-  showNotifications: true,
-  showSettings: true,
+  elements: defaultHeaderElements(),
 };
 
 export function useClientAppHeader(): CoachClientAppConfig["header"] {
   const { config } = useClientApp();
-  return {
-    ...DEFAULT_HEADER,
-    ...config?.header,
-  };
+  if (!config?.header) return DEFAULT_HEADER;
+  return normalizeHeaderConfig(config.header, config.branding.appName ?? "YourPT.app");
 }

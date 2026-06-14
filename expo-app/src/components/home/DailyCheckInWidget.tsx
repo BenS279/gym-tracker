@@ -6,6 +6,7 @@ import Svg, { Circle } from "react-native-svg";
 import { useTheme } from "../../theme/ThemeContext";
 import { ringProgress, streakMessage } from "../../lib/homeStreak";
 import { checkInCtaBackground, streakCardBackground } from "../../theme/legacyStyles";
+import { CheckInButton, type CheckInButtonVariant } from "./CheckInButton";
 import { MutedText } from "../MutedText";
 
 const RING_RADIUS = 36;
@@ -18,6 +19,7 @@ interface DailyCheckInWidgetProps {
   error?: boolean;
   weeklyButton?: {
     label: string;
+    variant?: CheckInButtonVariant;
   };
   compact?: boolean;
   large?: boolean;
@@ -197,30 +199,12 @@ export function DailyCheckInWidget({
         ) : null}
       </Pressable>
       {weeklyButton && !sideBySide ? (
-        <Pressable
-          onPress={() => router.push("/weekly-check-in")}
-          style={({ pressed }) => [
-            styles.cta,
-            checkInCtaBackground({
-              buttonBg: colors.buttonBg,
-              buttonBgActive: colors.buttonBgActive,
-              buttonShadow: colors.buttonShadow,
-              pressed,
-            }),
-            pressed ? styles.ctaPressed : null,
-          ]}
-        >
-          <Ionicons name="calendar-outline" size={20} color={colors.buttonText} />
-          <Text style={[styles.ctaText, { color: colors.buttonText }]}>
-            {weeklyButton.label}
-          </Text>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={colors.buttonText}
-            style={{ opacity: 0.9 }}
-          />
-        </Pressable>
+        <CheckInButton
+          href="/weekly-check-in"
+          icon="calendar-outline"
+          label={weeklyButton.label}
+          variant={weeklyButton.variant ?? "minimal"}
+        />
       ) : null}
     </View>
   );
