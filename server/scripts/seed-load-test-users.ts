@@ -31,11 +31,20 @@ async function main(): Promise<void> {
   const coachUsername = process.env.LOAD_TEST_COACH_USERNAME?.trim().toLowerCase();
 
   if (!password) {
-    console.error("Set LOAD_TEST_PASSWORD before seeding load test users.");
+    console.error("Set LOAD_TEST_PASSWORD in server/.env (or your shell) before seeding.");
+    console.error("");
+    console.error("Example server/.env:");
+    console.error("  LOAD_TEST_PASSWORD=change-me-load-test-only");
+    console.error("  LOAD_TEST_USER_COUNT=300");
+    console.error("");
+    console.error("Then run:");
+    console.error("  npm run db:seed-load-test-users -- 300");
+    console.error("  (note the space: -- then 300, not --300)");
     process.exit(1);
   }
   if (!Number.isFinite(count) || count < 1) {
-    console.error("Usage: npm run db:seed-load-test-users -- <count>");
+    console.error("Pass a user count or set LOAD_TEST_USER_COUNT in server/.env.");
+    console.error("Usage: npm run db:seed-load-test-users -- 300");
     process.exit(1);
   }
 
