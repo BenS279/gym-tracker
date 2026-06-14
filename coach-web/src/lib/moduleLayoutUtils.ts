@@ -109,24 +109,59 @@ export function findRowGroupPartner(
   return modules.find((m) => m.key !== mod.key && m.rowGroup === mod.rowGroup);
 }
 
+function moduleUsesHalfWidth(mod: ClientAppModule): boolean {
+  return mod.moduleSize === "half";
+}
+
+function pushHalfLayoutPair(
+  items: SectionLayoutItem[],
+  buffer: ClientAppModule[]
+): ClientAppModule[] {
+  if (buffer.length === 1) {
+    items.push({ type: "single", mod: buffer[0] });
+  } else if (buffer.length >= 2) {
+    items.push({ type: "pair", mods: [buffer[0], buffer[1]] });
+  }
+  return [];
+}
+
 export function layoutSectionModules(modules: ClientAppModule[]): SectionLayoutItem[] {
   const sectionMods = sortModules(modules);
   const items: SectionLayoutItem[] = [];
   const used = new Set<ClientAppModuleKey>();
+  let halfBuffer: ClientAppModule[] = [];
+
+  const flushHalfBuffer = () => {
+    halfBuffer = pushHalfLayoutPair(items, halfBuffer);
+  };
 
   for (const mod of sectionMods) {
     if (used.has(mod.key)) continue;
+
     const partner = findRowGroupPartner(sectionMods, mod);
     if (partner) {
+      flushHalfBuffer();
       items.push({ type: "pair", mods: [mod, partner] });
       used.add(mod.key);
       used.add(partner.key);
       continue;
     }
+
+    if (moduleUsesHalfWidth(mod)) {
+      halfBuffer.push(mod);
+      used.add(mod.key);
+      if (halfBuffer.length >= 2) {
+        flushHalfBuffer();
+      }
+      continue;
+    }
+
+    flushHalfBuffer();
     items.push({ type: "single", mod });
     used.add(mod.key);
   }
 
+  flushHalfBuffer();
   return items;
 }
 
@@ -217,7 +252,29 @@ export function unpairModule(
   sections: ClientAppSection[],
   key: ClientAppModuleKey
 ): ClientAppModule[] {
-  const patched = clearRowGroup(modules, key);
+  const mod = modules.find((m) => m.key === key);
+  if (!mod) return modules;
+
+  let patched = clearRowGroup(modules, key);
+
+  if (mod.moduleSize === "half") {
+    const sectionMods = modulesForSection(patched, mod.sectionId, true);
+    for (const item of layoutSectionModules(sectionMods)) {
+      if (item.type !== "pair" || !item.mods.some((m) => m.key === key)) continue;
+      const pairKeys = new Set(item.mods.map((m) => m.key));
+      patched = patched.map((m) =>
+        pairKeys.has(m.key)
+          ? {
+              ...m,
+              rowGroup: null,
+              moduleSize: m.moduleSize === "half" ? "inherit" : m.moduleSize,
+            }
+          : m
+      );
+      break;
+    }
+  }
+
   return normalizeModuleOrders(patched, sections);
 }
 

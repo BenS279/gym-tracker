@@ -1090,8 +1090,8 @@ export function ClientAppEditor() {
                       <div className="field">
                         <label>Display on home</label>
                         <p className="muted client-app-field-hint">
-                          Choose a full card widget or a simple button. Simple buttons can sit
-                          side by side when paired or set to half width.
+                          Choose a full card widget or a simple button. Both can sit side by side
+                          with other widgets or buttons when paired or set to side by side layout.
                         </p>
                         <div className="client-app-module-layout-grid">
                           {WIDGET_DISPLAY_OPTIONS.map((opt) => (
@@ -1170,14 +1170,60 @@ export function ClientAppEditor() {
                         </button>
                       </div>
                     ) : null}
+                    {isWidgetModule(selectedModule) && !selectedModule.nestedIn ? (
+                      <div className="field">
+                        <label>Side by side layout</label>
+                        <p className="muted client-app-field-hint">
+                          Show this widget at half width so it can sit beside another widget or
+                          button. Drag a module onto the right edge of another to pair them, or
+                          set both to side by side and place them next to each other in the list.
+                        </p>
+                        <div className="client-app-module-layout-grid">
+                          <button
+                            type="button"
+                            className={[
+                              "client-app-module-layout-option",
+                              (selectedModule.moduleSize ?? "inherit") !== "half" ? "active" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            onClick={() =>
+                              patchModule(selectedModule.key, { moduleSize: "inherit" })
+                            }
+                          >
+                            <strong>Full width</strong>
+                            <span className="muted">Single column on the home screen</span>
+                          </button>
+                          <button
+                            type="button"
+                            className={[
+                              "client-app-module-layout-option",
+                              (selectedModule.moduleSize ?? "inherit") === "half" ? "active" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            onClick={() =>
+                              patchModule(selectedModule.key, { moduleSize: "half" })
+                            }
+                          >
+                            <strong>Side by side</strong>
+                            <span className="muted">Half width — pairs with the module beside it</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                     <div className="field">
-                      <label>Size</label>
+                      <label>{isWidgetModule(selectedModule) ? "Widget scale" : "Size"}</label>
                       <p className="muted client-app-field-hint">
-                        Control width and scale on the home screen. Half width modules sit
-                        side-by-side when placed next to each other (or paired by dragging).
+                        {isWidgetModule(selectedModule)
+                          ? "Optional compact or large styling. Width is controlled above with full width or side by side."
+                          : "Control width and scale on the home screen. Half width modules sit side-by-side when placed next to each other (or paired by dragging)."}
                       </p>
                       <div className="client-app-module-layout-grid">
-                        {MODULE_SIZE_OPTIONS.map((opt) => (
+                        {(isWidgetModule(selectedModule)
+                          ? MODULE_SIZE_OPTIONS.filter((opt) => opt.id !== "half")
+                          : MODULE_SIZE_OPTIONS
+                        ).map((opt) => (
                           <button
                             key={opt.id}
                             type="button"

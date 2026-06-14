@@ -126,7 +126,10 @@ function renderHomeModule(
   nestedWeekly: ClientAppModule | null,
   halfWidth: boolean
 ) {
-  const scale = resolveModuleDisplayScale(mod);
+  let scale = resolveModuleDisplayScale(mod);
+  if (isWidgetModule(mod) && halfWidth && scale === "standard") {
+    scale = "compact";
+  }
   if (isWidgetModule(mod)) {
     return renderWidget(mod, streakState, nestedWeekly, scale);
   }

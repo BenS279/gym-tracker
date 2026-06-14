@@ -1,6 +1,5 @@
 import type { DragEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../types/clientApp";
-import { isCheckInButtonModule, isWidgetModule } from "../types/clientApp";
 
 export const MODULE_DRAG_MIME = "application/x-yourpt-module-key";
 
@@ -64,11 +63,6 @@ export function canPairModules(
   if (a.tabBarOrder != null || b.tabBarOrder != null) return false;
   if (a.rowGroup || b.rowGroup) return false;
   if (a.sectionId !== b.sectionId) return false;
-  const aWidget = isWidgetModule(a);
-  const bWidget = isWidgetModule(b);
-  if (aWidget && bWidget) {
-    return isCheckInButtonModule(a) && isCheckInButtonModule(b);
-  }
   return true;
 }
 
@@ -78,7 +72,7 @@ export function allowModuleDrop(e: DragEvent): void {
   e.dataTransfer.dropEffect = "move";
 }
 
-/** Top/bottom halves reorder; right edge pairs side-by-side (nav only). */
+/** Top/bottom halves reorder; right edge pairs side-by-side. */
 export function detectModuleDropZone(
   e: DragEvent,
   rowEl: HTMLElement,

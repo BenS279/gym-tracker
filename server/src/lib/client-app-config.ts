@@ -487,16 +487,13 @@ function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[]
 
   const stripKeys = new Set<string>();
   for (const group of byGroup.values()) {
-    const bothWidgets =
-      WIDGET_MODULE_KEYS.has(group[0].key) && WIDGET_MODULE_KEYS.has(group[1].key);
     const validPair =
       group.length === 2 &&
       group[0].sectionId === group[1].sectionId &&
       group[0].tabBarOrder == null &&
       group[1].tabBarOrder == null &&
       !group[0].nestedIn &&
-      !group[1].nestedIn &&
-      (!bothWidgets || (isCheckInButtonModule(group[0]) && isCheckInButtonModule(group[1])));
+      !group[1].nestedIn;
     if (!validPair) {
       for (const mod of group) stripKeys.add(mod.key);
     }
@@ -544,13 +541,6 @@ function sanitizeWidgetDisplay(
 ): ClientAppWidgetDisplay {
   if (key !== "daily_checkin" && key !== "weekly_check_in") return "full";
   return raw === "button" ? "button" : "full";
-}
-
-function isCheckInButtonModule(mod: ClientAppModule): boolean {
-  return (
-    (mod.key === "daily_checkin" || mod.key === "weekly_check_in") &&
-    mod.widgetDisplay === "button"
-  );
 }
 
 function sanitizeNestedIn(
