@@ -135,6 +135,17 @@ export function ModuleIcon({ name, size = 24, className }: ModuleIconProps) {
           <path d="M8 12l3 3 5-6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
+    case "water-outline":
+      return (
+        <svg {...common}>
+          <path
+            d="M12 3c3 5 6 8 6 12a6 6 0 11-12 0c0-4 3-7 6-12z"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
     default:
       return (
         <svg {...common}>

@@ -12,6 +12,8 @@ interface ScreenProps {
   contentStyle?: ViewStyle;
   /** @deprecated Tab bar is always shown; kept for compatibility */
   withTabBar?: boolean;
+  /** Hide bottom tab bar (e.g. full-screen chat). */
+  hideTabBar?: boolean;
   centered?: boolean;
   maxWidth?: number;
 }
@@ -22,6 +24,7 @@ export function Screen({
   style,
   contentStyle,
   centered = false,
+  hideTabBar = false,
   maxWidth = 560,
 }: ScreenProps) {
   const colors = useColors();
@@ -50,7 +53,7 @@ export function Screen({
     >
       <View style={styles.page}>
         {body}
-        <AppTabBar />
+        {hideTabBar ? null : <AppTabBar />}
       </View>
     </SafeAreaView>
   );

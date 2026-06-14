@@ -15,18 +15,15 @@ export function modulesForSection(
   enabled = true
 ): ClientAppModule[] {
   return sortModules(modules).filter(
-    (m) =>
-      m.key !== "daily_checkin" &&
-      m.enabled === enabled &&
-      m.sectionId === sectionId
+    (m) => m.enabled === enabled && m.sectionId === sectionId
   );
 }
 
 export function hiddenModules(modules: ClientAppModule[]): ClientAppModule[] {
-  return sortModules(modules).filter((m) => !m.enabled && m.key !== "daily_checkin");
+  return sortModules(modules).filter((m) => !m.enabled);
 }
 
-/** Keep daily check-in first, then visible modules by section order, then hidden. */
+/** Order modules by section list, then hidden. */
 export function normalizeModuleOrders(
   modules: ClientAppModule[],
   sections: ClientAppSection[]
@@ -35,15 +32,9 @@ export function normalizeModuleOrders(
   let order = 0;
   const next: ClientAppModule[] = [];
 
-  const daily = byKey.get("daily_checkin");
-  if (daily) {
-    next.push({ ...daily, order: order++ });
-    byKey.delete("daily_checkin");
-  }
-
   for (const section of sections) {
     const inSection = sortModules(modules).filter(
-      (m) => m.enabled && m.key !== "daily_checkin" && m.sectionId === section.id
+      (m) => m.enabled && m.sectionId === section.id
     );
     for (const mod of inSection) {
       const row = byKey.get(mod.key);
@@ -54,12 +45,123 @@ export function normalizeModuleOrders(
     }
   }
 
-  const remaining = sortModules([...byKey.values()]).filter((m) => m.key !== "daily_checkin");
+  const remaining = sortModules([...byKey.values()]);
   for (const mod of remaining) {
     next.push({ ...mod, order: order++ });
   }
 
   return next;
+}
+
+export type SectionLayoutItem =
+  | { type: "single"; mod: ClientAppModule }
+  | { type: "pair"; mods: [ClientAppModule, ClientAppModule] };
+
+export function layoutSectionModules(modules: ClientAppModule[]): SectionLayoutItem[] {
+  const sectionMods = sortModules(modules);
+  const items: SectionLayoutItem[] = [];
+  const used = new Set<ClientAppModuleKey>();
+
+  for (const mod of sectionMods) {
+    if (used.has(mod.key)) continue;
+    if (mod.rowGroup && mod.kind === "nav") {
+      const partner = sectionMods.find(
+        (m) => m.key !== mod.key && m.rowGroup === mod.rowGroup
+      );
+      if (partner) {
+        items.push({ type: "pair", mods: [mod, partner] });
+        used.add(mod.key);
+        used.add(partner.key);
+        continue;
+      }
+    }
+    items.push({ type: "single", mod });
+    used.add(mod.key);
+  }
+
+  return items;
+}
+
+export function moveSectionLayoutItem(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[],
+  sectionId: string,
+  itemIndex: number,
+  direction: "up" | "down"
+): ClientAppModule[] {
+  const sectionMods = modulesForSection(modules, sectionId, true);
+  const items = layoutSectionModules(sectionMods);
+  const swapIndex = direction === "up" ? itemIndex - 1 : itemIndex + 1;
+  if (swapIndex < 0 || swapIndex >= items.length) return modules;
+
+  const flattenItem = (item: SectionLayoutItem): ClientAppModuleKey[] =>
+    item.type === "pair" ? [item.mods[0].key, item.mods[1].key] : [item.mod.key];
+
+  const nextItems = [...items];
+  [nextItems[itemIndex], nextItems[swapIndex]] = [nextItems[swapIndex], nextItems[itemIndex]];
+
+  const nextKeys: ClientAppModuleKey[] = [];
+  for (const item of nextItems) {
+    nextKeys.push(...flattenItem(item));
+  }
+
+  const orderMap = new Map(nextKeys.map((key, index) => [key, index]));
+  const patched = modules.map((m) => {
+    if (m.sectionId !== sectionId || !m.enabled) return m;
+    const idx = orderMap.get(m.key);
+    return idx != null ? { ...m, order: idx } : m;
+  });
+  return normalizeModuleOrders(patched, sections);
+}
+
+function clearRowGroup(modules: ClientAppModule[], key: ClientAppModuleKey): ClientAppModule[] {
+  const mod = modules.find((m) => m.key === key);
+  if (!mod?.rowGroup) return modules;
+  const groupId = mod.rowGroup;
+  return modules.map((m) => (m.rowGroup === groupId ? { ...m, rowGroup: null } : m));
+}
+
+export function pairModules(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[],
+  keyA: ClientAppModuleKey,
+  keyB: ClientAppModuleKey
+): ClientAppModule[] {
+  if (keyA === keyB) return modules;
+  const a = modules.find((m) => m.key === keyA);
+  const b = modules.find((m) => m.key === keyB);
+  if (!a || !b || a.kind !== "nav" || b.kind !== "nav") return modules;
+  if (a.sectionId !== b.sectionId || !a.enabled || !b.enabled) return modules;
+
+  const groupId = `row-${Date.now().toString(36)}`;
+  let patched = clearRowGroup(modules, keyA);
+  patched = clearRowGroup(patched, keyB);
+  patched = patched.map((m) =>
+    m.key === keyA || m.key === keyB ? { ...m, rowGroup: groupId } : m
+  );
+
+  const sectionId = a.sectionId;
+  const ordered = modulesForSection(patched, sectionId, true).filter((m) => m.key !== keyB);
+  const indexA = ordered.findIndex((m) => m.key === keyA);
+  ordered.splice(indexA + 1, 0, patched.find((m) => m.key === keyB)!);
+
+  const orderMap = new Map(ordered.map((m, index) => [m.key, index]));
+  patched = patched.map((m) => {
+    if (m.sectionId !== sectionId || !m.enabled) return m;
+    const idx = orderMap.get(m.key);
+    return idx != null ? { ...m, order: idx } : m;
+  });
+
+  return normalizeModuleOrders(patched, sections);
+}
+
+export function unpairModule(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[],
+  key: ClientAppModuleKey
+): ClientAppModule[] {
+  const patched = clearRowGroup(modules, key);
+  return normalizeModuleOrders(patched, sections);
 }
 
 export function renameSection(
@@ -77,6 +179,65 @@ export function addSection(sections: ClientAppSection[]): ClientAppSection[] {
   return [...sections, { id, title: "New category" }];
 }
 
+export function moveSection(
+  sections: ClientAppSection[],
+  sectionId: string,
+  direction: "up" | "down"
+): ClientAppSection[] {
+  const index = sections.findIndex((s) => s.id === sectionId);
+  if (index < 0) return sections;
+  const swapIndex = direction === "up" ? index - 1 : index + 1;
+  if (swapIndex < 0 || swapIndex >= sections.length) return sections;
+  const next = [...sections];
+  [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
+  return next;
+}
+
+export function reorderSectionsByDrag(
+  sections: ClientAppSection[],
+  activeId: string,
+  insertIndex: number
+): ClientAppSection[] {
+  const fromIndex = sections.findIndex((s) => s.id === activeId);
+  if (fromIndex < 0) return sections;
+
+  let toIndex = Math.max(0, Math.min(insertIndex, sections.length));
+  if (fromIndex < toIndex) toIndex -= 1;
+  if (toIndex === fromIndex) return sections;
+
+  const next = [...sections];
+  const [item] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, item);
+  return next;
+}
+
+export function reorderSectionsWithModules(
+  config: CoachClientAppConfig,
+  activeId: string,
+  insertIndex: number
+): CoachClientAppConfig {
+  const sections = reorderSectionsByDrag(config.sections, activeId, insertIndex);
+  return {
+    ...config,
+    sections,
+    modules: normalizeModuleOrders(config.modules, sections),
+  };
+}
+
+export function moveSectionWithModules(
+  config: CoachClientAppConfig,
+  sectionId: string,
+  direction: "up" | "down"
+): CoachClientAppConfig {
+  const sections = moveSection(config.sections, sectionId, direction);
+  if (sections === config.sections) return config;
+  return {
+    ...config,
+    sections,
+    modules: normalizeModuleOrders(config.modules, sections),
+  };
+}
+
 export function removeSection(
   config: CoachClientAppConfig,
   sectionId: string
@@ -86,9 +247,10 @@ export function removeSection(
   if (!fallbackId) return config;
 
   const sections = config.sections.filter((s) => s.id !== sectionId);
-  const modules = config.modules.map((m) =>
-    m.sectionId === sectionId ? { ...m, sectionId: fallbackId } : m
-  );
+  const modules = config.modules.map((m) => {
+    if (m.sectionId !== sectionId) return m;
+    return { ...m, sectionId: fallbackId, rowGroup: null };
+  });
   return {
     ...config,
     sections,
@@ -104,20 +266,28 @@ export function moveModuleToSection(
   indexInSection: number,
   enabled = true
 ): ClientAppModule[] {
-  const list = modules.map((m) =>
-    m.key === key ? { ...m, enabled, sectionId } : m
-  );
-  const targetMods = modulesForSection(list, sectionId, true).filter((m) => m.key !== key);
-  const moving = list.find((m) => m.key === key);
+  const moving = modules.find((m) => m.key === key);
   if (!moving) return modules;
 
-  const item = { ...moving, enabled: true, sectionId };
+  const nextSection = sectionId !== moving.sectionId;
+  const list = modules.map((m) =>
+    m.key === key
+      ? {
+          ...m,
+          enabled,
+          sectionId,
+          rowGroup: nextSection ? null : m.rowGroup,
+        }
+      : m
+  );
+  const targetMods = modulesForSection(list, sectionId, true).filter((m) => m.key !== key);
+  const item = list.find((m) => m.key === key)!;
   targetMods.splice(Math.max(0, Math.min(indexInSection, targetMods.length)), 0, item);
 
   const orderInSection = new Map(targetMods.map((m, i) => [m.key, i]));
   const patched = list.map((m) => {
     if (m.key === key) return item;
-    if (m.sectionId === sectionId && m.enabled && m.key !== "daily_checkin") {
+    if (m.sectionId === sectionId && m.enabled) {
       const idx = orderInSection.get(m.key);
       if (idx != null) return { ...m, order: idx };
     }
@@ -134,7 +304,7 @@ export function moveModuleWithinSection(
   direction: "up" | "down"
 ): ClientAppModule[] {
   const mod = modules.find((m) => m.key === key);
-  if (!mod || !mod.enabled || mod.key === "daily_checkin") return modules;
+  if (!mod || !mod.enabled) return modules;
 
   const sectionMods = modulesForSection(modules, mod.sectionId, true);
   const index = sectionMods.findIndex((m) => m.key === key);
@@ -158,7 +328,15 @@ export function hideModule(
   sections: ClientAppSection[],
   key: ClientAppModuleKey
 ): ClientAppModule[] {
-  const patched = modules.map((m) => (m.key === key ? { ...m, enabled: false } : m));
+  const mod = modules.find((m) => m.key === key);
+  let patched = modules.map((m) =>
+    m.key === key ? { ...m, enabled: false, rowGroup: null } : m
+  );
+  if (mod?.rowGroup) {
+    patched = patched.map((m) =>
+      m.rowGroup === mod.rowGroup ? { ...m, rowGroup: null } : m
+    );
+  }
   return normalizeModuleOrders(patched, sections);
 }
 
@@ -168,7 +346,14 @@ export function showModuleInSection(
   key: ClientAppModuleKey,
   sectionId: string
 ): ClientAppModule[] {
-  return moveModuleToSection(modules, sections, key, sectionId, modulesForSection(modules, sectionId, true).length, true);
+  return moveModuleToSection(
+    modules,
+    sections,
+    key,
+    sectionId,
+    modulesForSection(modules, sectionId, true).length,
+    true
+  );
 }
 
 export function moveHiddenModule(

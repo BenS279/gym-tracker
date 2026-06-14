@@ -13,6 +13,7 @@ interface NavCardProps {
   icon: keyof typeof Ionicons.glyphMap;
   iconColor?: NavIconColor;
   compact?: boolean;
+  halfWidth?: boolean;
 }
 
 export function NavCard({
@@ -22,6 +23,7 @@ export function NavCard({
   icon,
   iconColor = "violet",
   compact = false,
+  halfWidth = false,
 }: NavCardProps) {
   const colors = useColors();
   const tint = NAV_ICON_COLORS[iconColor];
@@ -33,6 +35,7 @@ export function NavCard({
       style={({ pressed }) => [
         styles.card,
         compact ? styles.cardCompact : null,
+        halfWidth ? styles.cardHalf : null,
         panelGradient(colors.panel, colors.panel2),
         {
           borderColor: colors.border,
@@ -45,13 +48,20 @@ export function NavCard({
       <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
         <Ionicons name={icon} size={24} color={tint} />
       </View>
-      <View style={styles.body}>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <View style={[styles.body, halfWidth ? styles.bodyHalf : null]}>
+        <Text style={[styles.title, { color: colors.text }]} numberOfLines={halfWidth ? 2 : undefined}>
+          {title}
+        </Text>
         {description ? (
-          <Text style={[styles.desc, { color: colors.muted }]}>{description}</Text>
+          <Text
+            style={[styles.desc, { color: colors.muted }]}
+            numberOfLines={halfWidth ? 3 : undefined}
+          >
+            {description}
+          </Text>
         ) : null}
       </View>
-      <Ionicons name="chevron-forward" size={20} color={colors.muted} />
+      {!halfWidth ? <Ionicons name="chevron-forward" size={20} color={colors.muted} /> : null}
     </Pressable>
   );
 }
@@ -76,6 +86,15 @@ const styles = StyleSheet.create({
     padding: 12,
     paddingHorizontal: 14,
   },
+  cardHalf: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 88,
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: 10,
+    paddingVertical: 14,
+  },
   iconWrap: {
     width: 48,
     height: 48,
@@ -86,6 +105,9 @@ const styles = StyleSheet.create({
   body: {
     flex: 1,
     gap: 2,
+  },
+  bodyHalf: {
+    alignSelf: "stretch",
   },
   title: {
     fontSize: 16,

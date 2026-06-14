@@ -1,8 +1,12 @@
 import type { Href } from "expo-router";
 import type { NavIconColor } from "../theme/colors";
 
+export type ClientAppModuleKind = "nav" | "widget";
+
 export type ClientAppModuleKey =
   | "daily_checkin"
+  | "weekly_check_in"
+  | "daily_water_intake"
   | "daily_calorie_tracker"
   | "workout_programs"
   | "nutrition_plans"
@@ -20,12 +24,14 @@ export type ClientAppModuleKey =
 export interface ClientAppModule {
   key: ClientAppModuleKey;
   enabled: boolean;
+  kind?: ClientAppModuleKind;
   label: string;
   subtitle: string;
   icon: string;
   iconColor: string;
   sectionId: string;
   order: number;
+  rowGroup?: string | null;
 }
 
 export interface CoachClientAppConfig {
@@ -75,6 +81,21 @@ export const MODULE_ROUTES: Partial<
 
 export function sortClientAppModules(modules: ClientAppModule[]): ClientAppModule[] {
   return [...modules].sort((a, b) => a.order - b.order);
+}
+
+export const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "daily_checkin",
+  "weekly_check_in",
+  "daily_water_intake",
+]);
+
+export function resolveModuleKind(mod: Pick<ClientAppModule, "kind" | "key">): ClientAppModuleKind {
+  if (mod.kind === "widget" || mod.kind === "nav") return mod.kind;
+  return WIDGET_MODULE_KEYS.has(mod.key) ? "widget" : "nav";
+}
+
+export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): boolean {
+  return resolveModuleKind(mod) === "widget";
 }
 
 const DEFAULT_TAB_DEFS: Record<

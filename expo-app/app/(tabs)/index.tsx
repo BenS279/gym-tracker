@@ -8,18 +8,86 @@ import type { DailyLogEntry } from "../../src/lib/homeStreak";
 import {
   DEFAULT_HOME_SECTIONS,
   isNavIconColor,
+  isWidgetModule,
   MODULE_ROUTES,
   sortClientAppModules,
+  type ClientAppModule,
+  type ClientAppModuleKey,
 } from "../../src/lib/clientAppConfig";
+import { layoutSectionModules } from "../../src/lib/homeLayout";
 import { onAuthSessionChanged } from "../../src/lib/authEvents";
 import { onStreakShouldRefresh } from "../../src/lib/streakEvents";
 import { AppHeader } from "../../src/components/AppHeader";
 import { NavCard } from "../../src/components/NavCard";
 import { Screen } from "../../src/components/Screen";
-import { StreakCard } from "../../src/components/StreakCard";
+import { DailyCheckInWidget } from "../../src/components/home/DailyCheckInWidget";
+import { WaterIntakeWidget } from "../../src/components/home/WaterIntakeWidget";
+import { WeeklyCheckInWidget } from "../../src/components/home/WeeklyCheckInWidget";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
+
+function renderWidget(
+  mod: ClientAppModule,
+  streakState: {
+    streak: number;
+    checkedInToday: boolean;
+    loading: boolean;
+    error: boolean;
+  }
+) {
+  switch (mod.key) {
+    case "daily_checkin":
+      return (
+        <DailyCheckInWidget
+          key={mod.key}
+          title={mod.label}
+          streak={streakState.streak}
+          checkedInToday={streakState.checkedInToday}
+          loading={streakState.loading}
+          error={streakState.error}
+        />
+      );
+    case "weekly_check_in":
+      return (
+        <WeeklyCheckInWidget
+          key={mod.key}
+          title={mod.label}
+          subtitle={mod.subtitle}
+        />
+      );
+    case "daily_water_intake":
+      return (
+        <WaterIntakeWidget
+          key={mod.key}
+          title={mod.label}
+          subtitle={mod.subtitle}
+        />
+      );
+    default:
+      return null;
+  }
+}
+
+function renderNavModule(
+  mod: Pick<ClientAppModule, "key" | "label" | "subtitle" | "icon" | "iconColor">,
+  options: { compact: boolean; minimal: boolean; halfWidth?: boolean }
+) {
+  const route = MODULE_ROUTES[mod.key as ClientAppModuleKey];
+  if (!route) return null;
+  return (
+    <NavCard
+      key={mod.key}
+      href={route.href}
+      title={mod.label}
+      description={options.minimal ? "" : mod.subtitle}
+      icon={mod.icon as keyof typeof Ionicons.glyphMap}
+      iconColor={isNavIconColor(mod.iconColor) ? mod.iconColor : route.iconColor}
+      compact={options.compact}
+      halfWidth={options.halfWidth}
+    />
+  );
+}
 
 export default function HomeScreen() {
   const colors = useColors();
@@ -31,8 +99,13 @@ export default function HomeScreen() {
   const [loadError, setLoadError] = useState(false);
   const hasLoadedRef = useRef(false);
 
+  const needsStreak = useMemo(() => {
+    const modules = config?.modules ?? [];
+    return modules.some((m) => m.enabled !== false && m.key === "daily_checkin");
+  }, [config?.modules]);
+
   const loadStreak = useCallback(async (options?: { silent?: boolean }) => {
-    if (!user) {
+    if (!user || !needsStreak) {
       setStreak(0);
       setCheckedInToday(false);
       setLoading(false);
@@ -56,30 +129,33 @@ export default function HomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, needsStreak]);
 
   useFocusEffect(
     useCallback(() => {
-      loadStreak({ silent: hasLoadedRef.current });
-    }, [loadStreak])
+      if (needsStreak) {
+        loadStreak({ silent: hasLoadedRef.current });
+      }
+    }, [loadStreak, needsStreak])
   );
 
   useEffect(() => {
+    if (!needsStreak) return;
     return onStreakShouldRefresh(() => {
       loadStreak({ silent: true });
     });
-  }, [loadStreak]);
+  }, [loadStreak, needsStreak]);
 
   useEffect(() => {
     hasLoadedRef.current = false;
     return onAuthSessionChanged(() => {
       hasLoadedRef.current = false;
-      loadStreak();
+      if (needsStreak) loadStreak();
     });
-  }, [loadStreak]);
+  }, [loadStreak, needsStreak]);
 
   useEffect(() => {
-    if (Platform.OS !== "web" || typeof window === "undefined") {
+    if (!needsStreak || Platform.OS !== "web" || typeof window === "undefined") {
       return;
     }
     const onPageShow = () => {
@@ -87,72 +163,73 @@ export default function HomeScreen() {
     };
     window.addEventListener("pageshow", onPageShow);
     return () => window.removeEventListener("pageshow", onPageShow);
-  }, [loadStreak]);
+  }, [loadStreak, needsStreak]);
 
   const sections = useMemo(() => {
-    const modules = sortClientAppModules(config?.modules ?? []).filter(
-      (m) => m.enabled && m.key !== "daily_checkin"
-    );
+    const modules = sortClientAppModules(config?.modules ?? []).filter((m) => m.enabled !== false);
     if (!modules.length) {
-      return DEFAULT_HOME_SECTIONS;
+      return DEFAULT_HOME_SECTIONS.map((section) => ({
+        id: section.id,
+        title: section.title,
+        items: layoutSectionModules(
+          section.modules.map((mod, index) => ({
+            key: mod.key,
+            enabled: true,
+            label: mod.label,
+            subtitle: mod.subtitle,
+            icon: mod.icon,
+            iconColor: mod.iconColor,
+            sectionId: section.id,
+            order: index,
+            kind: isWidgetModule({ key: mod.key }) ? "widget" : "nav",
+          }))
+        ),
+      }));
     }
     const sectionDefs = config?.sections?.length
       ? config.sections
       : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
     return sectionDefs
-      .map((section) => ({
-        id: section.id,
-        title: section.title,
-        modules: modules
-          .filter((m) => m.sectionId === section.id)
-          .map((m) => ({
-            key: m.key,
-            label: m.label,
-            subtitle: m.subtitle,
-            icon: m.icon,
-            iconColor: isNavIconColor(m.iconColor) ? m.iconColor : "violet",
-          })),
-      }))
-      .filter((section) => section.modules.length > 0);
+      .map((section) => {
+        const sectionMods = modules.filter((m) => m.sectionId === section.id);
+        return {
+          id: section.id,
+          title: section.title,
+          items: layoutSectionModules(sectionMods),
+        };
+      })
+      .filter((section) => section.items.length > 0);
   }, [config]);
 
-  const showStreak =
-    !config?.modules?.length ||
-    config.modules.find((m) => m.key === "daily_checkin")?.enabled !== false;
   const compact = config?.layout === "compact";
   const minimal = config?.layout === "minimal";
+  const streakState = { streak, checkedInToday, loading, error: loadError };
 
   return (
     <Screen centered>
       <AppHeader dashboard />
 
-      {showStreak ? (
-        <StreakCard
-          streak={streak}
-          checkedInToday={checkedInToday}
-          loading={loading}
-          error={loadError}
-        />
-      ) : null}
-
       {sections.map((section) => (
         <View key={section.id} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
           <View style={styles.nav}>
-            {section.modules.map((mod) => {
-              const route = MODULE_ROUTES[mod.key];
-              if (!route) return null;
-              return (
-                <NavCard
-                  key={mod.key}
-                  href={route.href}
-                  title={mod.label}
-                  description={minimal ? "" : mod.subtitle}
-                  icon={mod.icon as keyof typeof Ionicons.glyphMap}
-                  iconColor={mod.iconColor}
-                  compact={compact}
-                />
-              );
+            {section.items.map((item) => {
+              if (item.type === "pair") {
+                return (
+                  <View key={`pair-${item.mods[0].rowGroup ?? item.mods[0].key}`} style={styles.navRow}>
+                    {item.mods.map((mod) =>
+                      renderNavModule(mod, { compact, minimal, halfWidth: true })
+                    )}
+                  </View>
+                );
+              }
+
+              const mod = item.mod;
+              if (isWidgetModule(mod)) {
+                return renderWidget(mod, streakState);
+              }
+
+              return renderNavModule(mod, { compact, minimal });
             })}
           </View>
         </View>
@@ -170,4 +247,9 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   nav: { gap: 10 },
+  navRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "stretch",
+  },
 });

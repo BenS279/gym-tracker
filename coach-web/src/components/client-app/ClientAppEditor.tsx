@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type CSSProperties, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { fetchCoachClientAppConfig, saveCoachClientAppConfig } from "../../api";
 import type {
@@ -7,7 +7,7 @@ import type {
   ClientAppModuleKey,
   CoachClientAppConfig,
 } from "../../types/clientApp";
-import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS } from "../../types/clientApp";
+import { MODULE_COLOR_OPTIONS, MODULE_ICON_OPTIONS, isWidgetModule } from "../../types/clientApp";
 import {
   NAV_ICON_BACKGROUNDS,
   NAV_ICON_COLORS,
@@ -22,14 +22,21 @@ import {
   addSection,
   hiddenModules,
   hideModule,
-  moveModuleToSection,
+  layoutSectionModules,
   moveHiddenModule,
-  moveModuleWithinSection,
+  moveModuleToSection,
+  moveSectionLayoutItem,
+  moveSectionWithModules,
   modulesForSection,
+  pairModules,
   removeSection,
   renameSection,
+  reorderSectionsWithModules,
   showModuleInSection,
+  unpairModule,
 } from "../../lib/moduleLayoutUtils";
+import { CategoryGhost } from "./CategoryGhost";
+import { PairedModuleRow } from "./PairedModuleRow";
 import { ClientAppPreview } from "./ClientAppPreview";
 import { ModuleRow } from "./ModuleRow";
 import { PortalUrlSection } from "./PortalUrlSection";
@@ -55,6 +62,9 @@ export function ClientAppEditor() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [dragKey, setDragKey] = useState<ClientAppModuleKey | null>(null);
+  const [dragSectionId, setDragSectionId] = useState<string | null>(null);
+  const [sectionDropIndex, setSectionDropIndex] = useState<number | null>(null);
+  const [pairDropTarget, setPairDropTarget] = useState<ClientAppModuleKey | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -93,10 +103,48 @@ export function ClientAppEditor() {
     [config, selectedKey]
   );
 
-  const dailyCheckin = config?.modules.find((m) => m.key === "daily_checkin");
-
   function patchConfig(patch: Partial<CoachClientAppConfig>) {
     setConfig((prev) => (prev ? { ...prev, ...patch } : prev));
+  }
+
+  function clearSectionDrag() {
+    setDragSectionId(null);
+    setSectionDropIndex(null);
+  }
+
+  function handleSectionDragOver(e: DragEvent<HTMLElement>, sectionIndex: number) {
+    if (!dragSectionId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const insertAfter = e.clientY >= rect.top + rect.height / 2;
+    setSectionDropIndex(insertAfter ? sectionIndex + 1 : sectionIndex);
+  }
+
+  function handleSectionDrop(e: DragEvent<HTMLElement>, insertIndex?: number) {
+    if (!dragSectionId || !config) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const targetIndex = insertIndex ?? sectionDropIndex;
+    if (targetIndex == null) return;
+    patchConfig(reorderSectionsWithModules(config, dragSectionId, targetIndex));
+    clearSectionDrag();
+  }
+
+  function handleRemoveSection(sectionId: string, title: string, moduleCount: number) {
+    if (!config) return;
+    const message =
+      moduleCount > 0
+        ? `Are you sure you want to remove "${title}"? Its ${moduleCount} module(s) will move to another category.`
+        : `Are you sure you want to remove "${title}"?`;
+    if (!window.confirm(message)) return;
+    patchConfig(removeSection(config, sectionId));
+  }
+
+  function sectionAccentIndex(sectionId: string): number {
+    if (!config) return 0;
+    const index = config.sections.findIndex((s) => s.id === sectionId);
+    return index >= 0 ? index : 0;
   }
 
   function patchModule(key: ClientAppModuleKey, patch: Partial<ClientAppModule>) {
@@ -264,24 +312,6 @@ export function ClientAppEditor() {
           {tab === "layout" ? (
             <>
               <section className="panel">
-                <div className="panel-header">
-                  <h2>Daily check-in</h2>
-                </div>
-                <div className="panel-body">
-                  <label className="client-app-toggle">
-                    <input
-                      type="checkbox"
-                      checked={dailyCheckin?.enabled !== false}
-                      onChange={(e) =>
-                        patchModule("daily_checkin", { enabled: e.target.checked })
-                      }
-                    />
-                    Show streak card and daily check-in on the home screen
-                  </label>
-                </div>
-              </section>
-
-              <section className="panel">
                 <div className="panel-header client-app-category-header">
                   <h2>Categories &amp; modules</h2>
                   <button
@@ -294,131 +324,360 @@ export function ClientAppEditor() {
                     Add category
                   </button>
                 </div>
-                <div className="panel-body client-app-categories">
-                  {config.sections.map((section, sectionIndex) => {
-                    const sectionMods = modulesForSection(config.modules, section.id, true);
-                    const accent: NavIconColor =
-                      MODULE_COLOR_OPTIONS[sectionIndex % MODULE_COLOR_OPTIONS.length];
-                    const categoryStyle = {
-                      "--category-accent": NAV_ICON_COLORS[accent],
-                      "--category-accent-bg": NAV_ICON_BACKGROUNDS[accent],
-                    } as CSSProperties;
-                    return (
-                      <div
-                        key={section.id}
-                        className="client-app-category"
-                        style={categoryStyle}
-                      >
-                        <div className="client-app-category-title-row">
-                          <span className="client-app-category-accent" aria-hidden />
-                          <input
-                            className="client-app-category-input"
-                            value={section.title}
-                            aria-label="Category name"
-                            onChange={(e) =>
-                              patchConfig({
-                                sections: renameSection(
-                                  config.sections,
-                                  section.id,
-                                  e.target.value
-                                ),
-                              })
-                            }
-                          />
-                          {config.sections.length > 1 ? (
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => patchConfig(removeSection(config, section.id))}
-                            >
-                              Remove
-                            </button>
+                <p className="muted" style={{ margin: "0 0 0.75rem", fontSize: "0.875rem" }}>
+                  Drag modules to reorder. Drop a module on &quot;Side by side&quot; to pair two
+                  nav buttons on one row. Widget modules appear inline on the home screen.
+                </p>
+                <div
+                  className="panel-body client-app-categories"
+                  onDragOver={(e) => {
+                    if (!dragSectionId) return;
+                    e.preventDefault();
+                  }}
+                  onDrop={(e) => {
+                    if (!dragSectionId || !config) return;
+                    handleSectionDrop(e, sectionDropIndex ?? config.sections.length);
+                  }}
+                >
+                  {(() => {
+                    const draggedSection = dragSectionId
+                      ? config.sections.find((s) => s.id === dragSectionId)
+                      : null;
+                    const draggedAccent: NavIconColor | null = draggedSection
+                      ? MODULE_COLOR_OPTIONS[
+                          sectionAccentIndex(draggedSection.id) % MODULE_COLOR_OPTIONS.length
+                        ]
+                      : null;
+                    const draggedModuleCount = draggedSection
+                      ? modulesForSection(config.modules, draggedSection.id, true).length
+                      : 0;
+
+                    return config.sections.map((section, sectionIndex) => {
+                      const sectionMods = modulesForSection(config.modules, section.id, true);
+                      const accent: NavIconColor =
+                        MODULE_COLOR_OPTIONS[sectionIndex % MODULE_COLOR_OPTIONS.length];
+                      const categoryStyle = {
+                        "--category-accent": NAV_ICON_COLORS[accent],
+                        "--category-accent-bg": NAV_ICON_BACKGROUNDS[accent],
+                      } as CSSProperties;
+                      const isDraggingSection = dragSectionId === section.id;
+
+                      return (
+                        <Fragment key={section.id}>
+                          {dragSectionId &&
+                          draggedSection &&
+                          draggedAccent &&
+                          sectionDropIndex === sectionIndex ? (
+                            <CategoryGhost
+                              section={draggedSection}
+                              moduleCount={draggedModuleCount}
+                              accent={draggedAccent}
+                            />
                           ) : null}
-                        </div>
-                        <ul
-                          className="client-app-module-list client-app-category-drop"
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={() => {
-                            if (!dragKey) return;
-                            patchConfig({
-                              modules: moveModuleToSection(
-                                config.modules,
-                                config.sections,
-                                dragKey,
-                                section.id,
-                                sectionMods.length,
-                                true
-                              ),
-                            });
-                            setDragKey(null);
-                          }}
-                        >
-                          {sectionMods.length === 0 ? (
-                            <li className="client-app-drop-hint">
-                              Drag modules here
-                            </li>
-                          ) : (
-                            sectionMods.map((mod, index) => (
-                              <ModuleRow
-                                key={mod.key}
-                                mod={mod}
-                                selected={selectedKey === mod.key}
-                                canMoveUp={index > 0}
-                                canMoveDown={index < sectionMods.length - 1}
-                                onSelect={() => setSelectedKey(mod.key)}
-                                onDragStart={() => setDragKey(mod.key)}
-                                onDragOver={(e) => e.preventDefault()}
-                                onDrop={(e) => {
+                          <div
+                            className={[
+                              "client-app-category",
+                              isDraggingSection ? "dragging" : "",
+                            ]
+                              .filter(Boolean)
+                              .join(" ")}
+                            style={categoryStyle}
+                            onDragOver={(e) => handleSectionDragOver(e, sectionIndex)}
+                            onDrop={handleSectionDrop}
+                          >
+                            <div className="client-app-category-title-row">
+                              <span
+                                className="client-app-category-drag"
+                                draggable
+                                title="Drag to reorder category"
+                                aria-label={`Drag to reorder ${section.title}`}
+                                onDragStart={(e) => {
                                   e.stopPropagation();
-                                  if (!dragKey) return;
-                                  patchConfig({
-                                    modules: moveModuleToSection(
-                                      config.modules,
-                                      config.sections,
-                                      dragKey,
-                                      section.id,
-                                      index,
-                                      true
-                                    ),
-                                  });
                                   setDragKey(null);
+                                  setDragSectionId(section.id);
+                                  setSectionDropIndex(sectionIndex);
+                                  e.dataTransfer.effectAllowed = "move";
                                 }}
-                                onMoveUp={() =>
+                                onDragEnd={clearSectionDrag}
+                              >
+                                ⋮⋮
+                              </span>
+                              <span className="client-app-category-accent" aria-hidden />
+                              <input
+                                className="client-app-category-input"
+                                value={section.title}
+                                aria-label="Category name"
+                                onChange={(e) =>
                                   patchConfig({
-                                    modules: moveModuleWithinSection(
-                                      config.modules,
+                                    sections: renameSection(
                                       config.sections,
-                                      mod.key,
-                                      "up"
-                                    ),
-                                  })
-                                }
-                                onMoveDown={() =>
-                                  patchConfig({
-                                    modules: moveModuleWithinSection(
-                                      config.modules,
-                                      config.sections,
-                                      mod.key,
-                                      "down"
-                                    ),
-                                  })
-                                }
-                                onHide={() =>
-                                  patchConfig({
-                                    modules: hideModule(
-                                      config.modules,
-                                      config.sections,
-                                      mod.key
+                                      section.id,
+                                      e.target.value
                                     ),
                                   })
                                 }
                               />
-                            ))
-                          )}
-                        </ul>
-                      </div>
-                    );
-                  })}
+                              {config.sections.length > 1 ? (
+                                <div className="client-app-category-actions">
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm client-app-order-btn"
+                                    disabled={sectionIndex === 0}
+                                    aria-label={`Move ${section.title} up`}
+                                    onClick={() =>
+                                      patchConfig(moveSectionWithModules(config, section.id, "up"))
+                                    }
+                                  >
+                                    ↑
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm client-app-order-btn"
+                                    disabled={sectionIndex === config.sections.length - 1}
+                                    aria-label={`Move ${section.title} down`}
+                                    onClick={() =>
+                                      patchConfig(
+                                        moveSectionWithModules(config, section.id, "down")
+                                      )
+                                    }
+                                  >
+                                    ↓
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-sm"
+                                    onClick={() =>
+                                      handleRemoveSection(
+                                        section.id,
+                                        section.title,
+                                        sectionMods.length
+                                      )
+                                    }
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ) : null}
+                            </div>
+                            <ul
+                              className="client-app-module-list client-app-category-drop"
+                              onDragOver={(e) => {
+                                if (dragSectionId) return;
+                                e.preventDefault();
+                              }}
+                              onDrop={() => {
+                                if (dragSectionId || !dragKey) return;
+                                patchConfig({
+                                  modules: moveModuleToSection(
+                                    config.modules,
+                                    config.sections,
+                                    dragKey,
+                                    section.id,
+                                    sectionMods.length,
+                                    true
+                                  ),
+                                });
+                                setDragKey(null);
+                              }}
+                            >
+                              {sectionMods.length === 0 ? (
+                                <li className="client-app-drop-hint">Drag modules here</li>
+                              ) : (
+                                layoutSectionModules(sectionMods).map((item, itemIndex) => {
+                                  const layoutItems = layoutSectionModules(sectionMods);
+                                  if (item.type === "pair") {
+                                    return (
+                                      <PairedModuleRow
+                                        key={item.mods[0].rowGroup ?? item.mods[0].key}
+                                        mods={item.mods}
+                                        selectedKey={selectedKey}
+                                        canMoveUp={itemIndex > 0}
+                                        canMoveDown={itemIndex < layoutItems.length - 1}
+                                        onSelect={setSelectedKey}
+                                        onDragStart={(key) => {
+                                          clearSectionDrag();
+                                          setDragKey(key);
+                                        }}
+                                        onMoveUp={() =>
+                                          patchConfig({
+                                            modules: moveSectionLayoutItem(
+                                              config.modules,
+                                              config.sections,
+                                              section.id,
+                                              itemIndex,
+                                              "up"
+                                            ),
+                                          })
+                                        }
+                                        onMoveDown={() =>
+                                          patchConfig({
+                                            modules: moveSectionLayoutItem(
+                                              config.modules,
+                                              config.sections,
+                                              section.id,
+                                              itemIndex,
+                                              "down"
+                                            ),
+                                          })
+                                        }
+                                        onHide={(key) =>
+                                          patchConfig({
+                                            modules: hideModule(
+                                              config.modules,
+                                              config.sections,
+                                              key
+                                            ),
+                                          })
+                                        }
+                                        onUnpair={() =>
+                                          patchConfig({
+                                            modules: unpairModule(
+                                              config.modules,
+                                              config.sections,
+                                              item.mods[0].key
+                                            ),
+                                          })
+                                        }
+                                        onDragOver={(e) => {
+                                          if (dragSectionId) return;
+                                          e.preventDefault();
+                                        }}
+                                        onDrop={(e) => {
+                                          e.stopPropagation();
+                                          if (dragSectionId || !dragKey) return;
+                                          patchConfig({
+                                            modules: moveModuleToSection(
+                                              config.modules,
+                                              config.sections,
+                                              dragKey,
+                                              section.id,
+                                              itemIndex,
+                                              true
+                                            ),
+                                          });
+                                          setDragKey(null);
+                                        }}
+                                      />
+                                    );
+                                  }
+
+                                  const mod = item.mod;
+                                  const modIndex = sectionMods.findIndex((m) => m.key === mod.key);
+                                  return (
+                                    <ModuleRow
+                                      key={mod.key}
+                                      mod={mod}
+                                      selected={selectedKey === mod.key}
+                                      canMoveUp={itemIndex > 0}
+                                      canMoveDown={itemIndex < layoutItems.length - 1}
+                                      onSelect={() => setSelectedKey(mod.key)}
+                                      onDragStart={() => {
+                                        clearSectionDrag();
+                                        setPairDropTarget(null);
+                                        setDragKey(mod.key);
+                                      }}
+                                      onDragEnd={() => {
+                                        setPairDropTarget(null);
+                                      }}
+                                      onDragOver={(e) => {
+                                        if (dragSectionId) return;
+                                        e.preventDefault();
+                                      }}
+                                      onDrop={(e) => {
+                                        e.stopPropagation();
+                                        if (dragSectionId || !dragKey) return;
+                                        patchConfig({
+                                          modules: moveModuleToSection(
+                                            config.modules,
+                                            config.sections,
+                                            dragKey,
+                                            section.id,
+                                            modIndex,
+                                            true
+                                          ),
+                                        });
+                                        setDragKey(null);
+                                        setPairDropTarget(null);
+                                      }}
+                                      onMoveUp={() =>
+                                        patchConfig({
+                                          modules: moveSectionLayoutItem(
+                                            config.modules,
+                                            config.sections,
+                                            section.id,
+                                            itemIndex,
+                                            "up"
+                                          ),
+                                        })
+                                      }
+                                      onMoveDown={() =>
+                                        patchConfig({
+                                          modules: moveSectionLayoutItem(
+                                            config.modules,
+                                            config.sections,
+                                            section.id,
+                                            itemIndex,
+                                            "down"
+                                          ),
+                                        })
+                                      }
+                                      onHide={() =>
+                                        patchConfig({
+                                          modules: hideModule(
+                                            config.modules,
+                                            config.sections,
+                                            mod.key
+                                          ),
+                                        })
+                                      }
+                                      showPairDrop={
+                                        mod.kind === "nav" &&
+                                        !mod.rowGroup &&
+                                        !!dragKey &&
+                                        dragKey !== mod.key
+                                      }
+                                      pairDropActive={pairDropTarget === mod.key}
+                                      onPairDragEnter={() => setPairDropTarget(mod.key)}
+                                      onPairDrop={() => {
+                                        if (!dragKey) return;
+                                        patchConfig({
+                                          modules: pairModules(
+                                            config.modules,
+                                            config.sections,
+                                            dragKey,
+                                            mod.key
+                                          ),
+                                        });
+                                        setDragKey(null);
+                                        setPairDropTarget(null);
+                                      }}
+                                    />
+                                  );
+                                })
+                              )}
+                            </ul>
+                          </div>
+                        </Fragment>
+                      );
+                    });
+                  })()}
+                  {dragSectionId &&
+                  sectionDropIndex === config.sections.length &&
+                  config.sections.find((s) => s.id === dragSectionId) ? (
+                    <CategoryGhost
+                      section={config.sections.find((s) => s.id === dragSectionId)!}
+                      moduleCount={modulesForSection(
+                        config.modules,
+                        dragSectionId,
+                        true
+                      ).length}
+                      accent={
+                        MODULE_COLOR_OPTIONS[
+                          sectionAccentIndex(dragSectionId) % MODULE_COLOR_OPTIONS.length
+                        ]
+                      }
+                    />
+                  ) : null}
                 </div>
               </section>
 
@@ -450,7 +709,10 @@ export function ClientAppEditor() {
                           canMoveUp={index > 0}
                           canMoveDown={index < hidden.length - 1}
                           onSelect={() => setSelectedKey(mod.key)}
-                          onDragStart={() => setDragKey(mod.key)}
+                          onDragStart={() => {
+                            clearSectionDrag();
+                            setDragKey(mod.key);
+                          }}
                           onMoveUp={() =>
                             patchConfig({
                               modules: moveHiddenModule(
@@ -498,6 +760,30 @@ export function ClientAppEditor() {
                       Customise how this module appears. Content (forms, plans, check-ins) is
                       managed elsewhere.
                     </p>
+                    <p className="muted" style={{ marginTop: 0 }}>
+                      Type:{" "}
+                      {isWidgetModule(selectedModule)
+                        ? "Home widget (inline on the home screen)"
+                        : "Navigation button"}
+                      {selectedModule.rowGroup ? " · Paired side by side with another module" : ""}
+                    </p>
+                    {selectedModule.rowGroup ? (
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() =>
+                          patchConfig({
+                            modules: unpairModule(
+                              config.modules,
+                              config.sections,
+                              selectedModule.key
+                            ),
+                          })
+                        }
+                      >
+                        Unpair side-by-side layout
+                      </button>
+                    ) : null}
                     <div className="field">
                       <label>Label</label>
                       <input

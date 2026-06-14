@@ -3321,6 +3321,108 @@ textarea {
   align-self: center;
 }
 
+.client-app-module-row.widget-module .client-app-nav-card-preview.widget-preview {
+  position: relative;
+  min-height: 4.25rem;
+}
+
+.client-app-module-kind-badge {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.625rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-light);
+  border-radius: 999px;
+  padding: 0.15rem 0.45rem;
+}
+
+.client-app-module-row.compact .client-app-nav-card-preview {
+  min-height: 3.75rem;
+  padding: 0.625rem 0.75rem;
+}
+
+.client-app-module-row.compact .client-app-nav-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 12px;
+}
+
+.client-app-module-pair-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.35rem;
+  border: 1px dashed var(--border);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--accent-light) 35%, transparent);
+}
+
+.client-app-module-pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.client-app-module-pair-grid .client-app-module-row {
+  flex-direction: column;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.client-app-module-pair-grid .client-app-module-row .client-app-nav-card-preview {
+  min-height: 5.5rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.client-app-module-pair-grid .client-app-module-row .client-app-nav-body {
+  width: 100%;
+}
+
+.client-app-module-pair-grid .client-app-module-row .client-app-nav-subtitle {
+  -webkit-line-clamp: 3;
+}
+
+.client-app-module-pair-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.35rem 0.15rem;
+}
+
+.client-app-module-pair-label {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.client-app-pair-drop {
+  align-self: center;
+  flex-shrink: 0;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--muted);
+  background: var(--surface);
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.client-app-pair-drop.active {
+  border-color: var(--accent);
+  background: var(--accent-light);
+  color: var(--accent);
+}
+
 @media (min-width: 720px) {
   .client-app-module-actions {
     flex-direction: row;
@@ -3360,6 +3462,56 @@ textarea {
     var(--surface) 100%
   );
   box-shadow: inset 3px 0 0 var(--category-accent, var(--accent));
+}
+
+.client-app-category.dragging {
+  opacity: 0.42;
+}
+
+.client-app-category-ghost {
+  opacity: 0.55;
+  pointer-events: none;
+  border-style: dashed;
+  border-width: 2px;
+  box-shadow: none;
+  min-height: 4.5rem;
+}
+
+.client-app-category-ghost-title {
+  flex: 1;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+.client-app-category-ghost-body {
+  padding: 0 0.35rem 0.35rem 2rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.client-app-category-drag {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.75rem;
+  letter-spacing: -2px;
+  user-select: none;
+  cursor: grab;
+  padding: 0.25rem 0.15rem;
+  flex-shrink: 0;
+}
+
+.client-app-category-drag:active {
+  cursor: grabbing;
+}
+
+.client-app-category-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
 }
 
 .client-app-category-title-row {

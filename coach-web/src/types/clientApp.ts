@@ -1,7 +1,11 @@
 export type ClientAppLayout = "standard" | "compact" | "minimal";
 
+export type ClientAppModuleKind = "nav" | "widget";
+
 export type ClientAppModuleKey =
   | "daily_checkin"
+  | "weekly_check_in"
+  | "daily_water_intake"
   | "daily_calorie_tracker"
   | "workout_programs"
   | "nutrition_plans"
@@ -19,12 +23,14 @@ export type ClientAppModuleKey =
 export interface ClientAppModule {
   key: ClientAppModuleKey;
   enabled: boolean;
+  kind: ClientAppModuleKind;
   label: string;
   subtitle: string;
   icon: string;
   iconColor: string;
   sectionId: string;
   order: number;
+  rowGroup: string | null;
 }
 
 export interface ClientAppSection {
@@ -44,8 +50,8 @@ export interface CoachClientAppConfig {
   };
   theme: {
     mode: "dark" | "light";
-    backgroundColor: string;
     buttonColor: string;
+    backgroundColor: string;
   };
   layout: ClientAppLayout;
   sections: ClientAppSection[];
@@ -73,6 +79,7 @@ export const MODULE_ICON_OPTIONS = [
   "scale-outline",
   "trophy-outline",
   "checkbox-outline",
+  "water-outline",
 ] as const;
 
 export const MODULE_COLOR_OPTIONS = [
@@ -83,3 +90,13 @@ export const MODULE_COLOR_OPTIONS = [
   "green",
   "pink",
 ] as const;
+
+export const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "daily_checkin",
+  "weekly_check_in",
+  "daily_water_intake",
+]);
+
+export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): boolean {
+  return mod.kind === "widget" || WIDGET_MODULE_KEYS.has(mod.key);
+}

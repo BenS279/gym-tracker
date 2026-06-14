@@ -1,17 +1,19 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { AppHeader } from "../src/components/AppHeader";
+import { router } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
-import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { apiFetch } from "../src/api/client";
 import { useAuth } from "../src/theme/AuthContext";
@@ -24,8 +26,41 @@ interface Message {
   isMine: boolean;
 }
 
+const IMESSAGE_BLUE = "#007AFF";
+
+function iMessagePalette(mode: "light" | "dark") {
+  if (mode === "light") {
+    return {
+      headerBorder: "rgba(60, 60, 67, 0.18)",
+      headerBg: "#F9F9F9",
+      threadBg: "#FFFFFF",
+      composerBar: "#F2F2F7",
+      inputBg: "#FFFFFF",
+      inputBorder: "rgba(60, 60, 67, 0.16)",
+      receivedBubble: "#E9E9EB",
+      receivedText: "#000000",
+      placeholder: "#8E8E93",
+      sendDisabled: "#C7C7CC",
+    };
+  }
+  return {
+    headerBorder: "rgba(84, 84, 88, 0.65)",
+    headerBg: "#1C1C1E",
+    threadBg: "#000000",
+    composerBar: "#1C1C1E",
+    inputBg: "#2C2C2E",
+    inputBorder: "rgba(84, 84, 88, 0.65)",
+    receivedBubble: "#3A3A3C",
+    receivedText: "#FFFFFF",
+    placeholder: "#8E8E93",
+    sendDisabled: "#48484A",
+  };
+}
+
 export default function MessagingScreen() {
-  const { colors } = useTheme();
+  const { settings } = useTheme();
+  const palette = iMessagePalette(settings.mode);
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [coachName, setCoachName] = useState("Your coach");
   const [messages, setMessages] = useState<Message[]>([]);
@@ -33,6 +68,13 @@ export default function MessagingScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const scrollRef = useRef<ScrollView>(null);
+
+  const scrollToBottom = useCallback((animated = true) => {
+    requestAnimationFrame(() => {
+      scrollRef.current?.scrollToEnd({ animated });
+    });
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -56,6 +98,12 @@ export default function MessagingScreen() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!loading && messages.length > 0) {
+      scrollToBottom(false);
+    }
+  }, [loading, messages.length, scrollToBottom]);
+
   async function send() {
     if (!draft.trim()) return;
     setSending(true);
@@ -67,6 +115,7 @@ export default function MessagingScreen() {
       });
       setMessages((prev) => [...prev, data.message]);
       setDraft("");
+      scrollToBottom(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send message.");
     } finally {
@@ -77,105 +126,323 @@ export default function MessagingScreen() {
   if (!user?.coaching?.isCoached) {
     return (
       <Screen centered>
-        <AppHeader title="Messages" subtitle="Chat with your coach." back showNotifications={false} />
+        <View style={styles.unlinkedHeader}>
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={28} color={palette.receivedText} />
+          </Pressable>
+          <Text style={[styles.unlinkedTitle, { color: palette.receivedText }]}>Messages</Text>
+          <View style={styles.headerSpacer} />
+        </View>
         <Card>
-          <MutedText>
-            Link to a coach from Profile → Coaching to use messaging.
-          </MutedText>
+          <MutedText>Link to a coach from Profile → Coaching to use messaging.</MutedText>
         </Card>
       </Screen>
     );
   }
 
+  const canSend = draft.trim().length > 0 && !sending;
+
   return (
-    <Screen>
-      <AppHeader
-        title="Messages"
-        subtitle={coachName}
-        back
-        showSettings={false}
-        showNotifications={false}
-      />
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView contentContainerStyle={styles.thread}>
-          {loading ? (
-            <MutedText>Loading…</MutedText>
-          ) : messages.length === 0 ? (
-            <MutedText>No messages yet. Say hello to your coach.</MutedText>
-          ) : (
-            messages.map((m) => (
-              <View
-                key={m.id}
-                style={[
-                  styles.bubble,
-                  m.isMine ? styles.mine : styles.theirs,
-                  {
-                    backgroundColor: m.isMine ? colors.accent : colors.panel,
-                    borderColor: colors.border,
-                  },
-                ]}
-              >
-                <Text style={{ color: m.isMine ? "#fff" : colors.text }}>{m.body}</Text>
-              </View>
-            ))
-          )}
-        </ScrollView>
-        {error ? <Text style={[styles.error, { color: colors.error }]}>{error}</Text> : null}
-        <View style={[styles.composer, { borderTopColor: colors.border }]}>
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Type a message…"
-            placeholderTextColor={colors.muted}
-            style={[
-              styles.input,
-              { color: colors.text, borderColor: colors.border, backgroundColor: colors.inputBg },
-            ]}
-            editable={!sending}
-          />
-          <PrimaryButton title={sending ? "…" : "Send"} onPress={send} disabled={sending || !draft.trim()} />
+    <Screen
+      scroll={false}
+      hideTabBar
+      contentStyle={styles.screenContent}
+      style={{ backgroundColor: palette.threadBg }}
+    >
+      <View style={[styles.chatRoot, { backgroundColor: palette.threadBg }]}>
+        <View
+          style={[
+            styles.header,
+            {
+              backgroundColor: palette.headerBg,
+              borderBottomColor: palette.headerBorder,
+              paddingTop: 8,
+            },
+          ]}
+        >
+          <Pressable
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            style={styles.headerSide}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
+            <Ionicons name="chevron-back" size={28} color={IMESSAGE_BLUE} />
+          </Pressable>
+          <View style={styles.headerCenter}>
+            <Text style={[styles.headerTitle, { color: palette.receivedText }]} numberOfLines={1}>
+              {coachName}
+            </Text>
+          </View>
+          <View style={styles.headerSide} />
         </View>
-      </KeyboardAvoidingView>
+
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
+        >
+          <ScrollView
+            ref={scrollRef}
+            style={styles.flex}
+            contentContainerStyle={[
+              styles.thread,
+              messages.length === 0 && !loading ? styles.threadEmpty : null,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={() => scrollToBottom(false)}
+          >
+            {loading ? (
+              <Text style={[styles.emptyText, { color: palette.placeholder }]}>Loading…</Text>
+            ) : messages.length === 0 ? (
+              <Text style={[styles.emptyText, { color: palette.placeholder }]}>
+                No messages yet. Say hello to your coach.
+              </Text>
+            ) : (
+              messages.map((m, index) => {
+                const prev = messages[index - 1];
+                const next = messages[index + 1];
+                const isFirstInGroup = !prev || prev.isMine !== m.isMine;
+                const isLastInGroup = !next || next.isMine !== m.isMine;
+
+                return (
+                  <View
+                    key={m.id}
+                    style={[
+                      styles.bubbleRow,
+                      m.isMine ? styles.rowMine : styles.rowTheirs,
+                      isFirstInGroup ? styles.gapLarge : styles.gapSmall,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.bubble,
+                        m.isMine ? styles.bubbleMine : styles.bubbleTheirs,
+                        m.isMine
+                          ? {
+                              backgroundColor: IMESSAGE_BLUE,
+                              borderBottomRightRadius: isLastInGroup ? 4 : 18,
+                            }
+                          : {
+                              backgroundColor: palette.receivedBubble,
+                              borderBottomLeftRadius: isLastInGroup ? 4 : 18,
+                            },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.bubbleText,
+                          { color: m.isMine ? "#FFFFFF" : palette.receivedText },
+                        ]}
+                      >
+                        {m.body}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </ScrollView>
+
+          {error ? (
+            <Text style={[styles.error, { color: "#FF3B30" }]}>{error}</Text>
+          ) : null}
+
+          <View
+            style={[
+              styles.composerBar,
+              {
+                backgroundColor: palette.composerBar,
+                borderTopColor: palette.headerBorder,
+                paddingBottom: Math.max(insets.bottom, 8),
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.inputShell,
+                {
+                  backgroundColor: palette.inputBg,
+                  borderColor: palette.inputBorder,
+                },
+              ]}
+            >
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                placeholder="iMessage"
+                placeholderTextColor={palette.placeholder}
+                style={[styles.input, { color: palette.receivedText }]}
+                editable={!sending}
+                multiline
+                maxLength={4000}
+                blurOnSubmit={false}
+                returnKeyType="default"
+                textAlignVertical="center"
+              />
+              <Pressable
+                onPress={send}
+                disabled={!canSend}
+                style={[
+                  styles.sendButton,
+                  { backgroundColor: canSend ? IMESSAGE_BLUE : palette.sendDisabled },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Send message"
+              >
+                <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  screenContent: {
+    paddingHorizontal: 0,
+    paddingTop: 0,
+    paddingBottom: 0,
+    gap: 0,
+    flex: 1,
+  },
+  chatRoot: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 10,
+    paddingHorizontal: 8,
+  },
+  headerSide: {
+    width: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: "600",
+    letterSpacing: -0.2,
+  },
+  headerSpacer: {
+    width: 44,
+  },
+  unlinkedHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    marginBottom: 8,
+  },
+  unlinkedTitle: {
+    flex: 1,
+    textAlign: "center",
+    fontSize: 17,
+    fontWeight: "600",
+  },
   thread: {
-    padding: 16,
-    gap: 10,
+    paddingHorizontal: 12,
+    paddingTop: 12,
+    paddingBottom: 8,
     flexGrow: 1,
+    justifyContent: "flex-end",
+  },
+  threadEmpty: {
+    justifyContent: "center",
+  },
+  emptyText: {
+    textAlign: "center",
+    fontSize: 15,
+  },
+  bubbleRow: {
+    width: "100%",
+  },
+  rowMine: {
+    alignItems: "flex-end",
+  },
+  rowTheirs: {
+    alignItems: "flex-start",
+  },
+  gapLarge: {
+    marginTop: 10,
+  },
+  gapSmall: {
+    marginTop: 2,
   },
   bubble: {
-    maxWidth: "85%",
+    maxWidth: "78%",
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 16,
-    borderWidth: 1,
+    paddingVertical: 8,
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
   },
-  mine: {
-    alignSelf: "flex-end",
+  bubbleMine: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
   },
-  theirs: {
-    alignSelf: "flex-start",
+  bubbleTheirs: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
   },
-  composer: {
-    padding: 12,
-    borderTopWidth: 1,
-    gap: 10,
+  bubbleText: {
+    fontSize: 17,
+    lineHeight: 22,
+  },
+  composerBar: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 10,
+    paddingTop: 8,
+  },
+  inputShell: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 22,
+    paddingLeft: 14,
+    paddingRight: 6,
+    paddingVertical: 6,
+    minHeight: 44,
   },
   input: {
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
+    flex: 1,
+    fontSize: 17,
+    lineHeight: 22,
+    maxHeight: 120,
+    paddingTop: Platform.OS === "ios" ? 6 : 4,
+    paddingBottom: Platform.OS === "ios" ? 6 : 4,
+  },
+  sendButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
   },
   error: {
     paddingHorizontal: 16,
+    paddingBottom: 4,
     fontSize: 13,
+    textAlign: "center",
   },
 });
