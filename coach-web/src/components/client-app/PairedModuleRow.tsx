@@ -8,7 +8,8 @@ type PairedModuleRowProps = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onSelect: (key: ClientAppModuleKey) => void;
-  onDragStart: (key: ClientAppModuleKey) => void;
+  onDragStart: (key: ClientAppModuleKey, e: DragEvent) => void;
+  onDragEnd: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onHide: (key: ClientAppModuleKey) => void;
@@ -24,6 +25,7 @@ export function PairedModuleRow({
   canMoveDown,
   onSelect,
   onDragStart,
+  onDragEnd,
   onMoveUp,
   onMoveDown,
   onHide,
@@ -39,24 +41,38 @@ export function PairedModuleRow({
     >
       <div className="client-app-module-pair-grid">
         {mods.map((mod) => (
-          <ModuleRow
-            key={mod.key}
-            mod={mod}
-            compact
-            embedded
-            selected={selectedKey === mod.key}
-            canMoveUp={false}
-            canMoveDown={false}
-            onSelect={() => onSelect(mod.key)}
-            onDragStart={() => onDragStart(mod.key)}
-            onMoveUp={() => undefined}
-            onMoveDown={() => undefined}
-            onHide={() => onHide(mod.key)}
-          />
+          <div key={mod.key} className="client-app-module-pair-cell">
+            <ModuleRow
+              mod={mod}
+              compact
+              embedded
+              selected={selectedKey === mod.key}
+              canMoveUp={false}
+              canMoveDown={false}
+              onSelect={() => onSelect(mod.key)}
+              onDragStart={(e) => onDragStart(mod.key, e)}
+              onDragEnd={onDragEnd}
+              onMoveUp={() => undefined}
+              onMoveDown={() => undefined}
+              onHide={() => onHide(mod.key)}
+            />
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm client-app-pair-split-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUnpair();
+              }}
+            >
+              Separate rows
+            </button>
+          </div>
         ))}
       </div>
       <div className="client-app-module-pair-controls">
-        <span className="client-app-module-pair-label">Side by side on home screen</span>
+        <span className="client-app-module-pair-label">
+          Side by side on home screen — drag either handle to reorder, or separate below.
+        </span>
         <div className="client-app-module-actions">
           <button
             type="button"
@@ -77,7 +93,7 @@ export function PairedModuleRow({
             ↓
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onUnpair}>
-            Unpair
+            Separate both
           </button>
         </div>
       </div>

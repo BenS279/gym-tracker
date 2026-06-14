@@ -1,6 +1,7 @@
-import type { CSSProperties, DragEvent } from "react";
+import type { CSSProperties, DragEvent, MouseEvent } from "react";
 import type { ClientAppModule, ClientAppModuleKey } from "../../types/clientApp";
 import { isWidgetModule } from "../../types/clientApp";
+import { setModuleDragData } from "../../lib/moduleDragUtils";
 import {
   NAV_ICON_BACKGROUNDS,
   NAV_ICON_COLORS,
@@ -17,18 +18,21 @@ type ModuleRowProps = {
   canMoveUp: boolean;
   canMoveDown: boolean;
   onSelect: () => void;
-  onDragStart: () => void;
+  onDragStart: (e: DragEvent) => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onHide?: () => void;
   onShow?: () => void;
   onDragOver?: (e: DragEvent) => void;
   onDrop?: (e: DragEvent) => void;
-  showPairDrop?: boolean;
-  pairDropActive?: boolean;
+  showPairStrip?: boolean;
+  pairStripActive?: boolean;
+  pairDraggedLabel?: string;
   previewOnly?: boolean;
   onPairDragEnter?: () => void;
-  onPairDrop?: () => void;
+  onPairDragLeave?: () => void;
+  onPairDrop?: (e: DragEvent) => void;
+  onPairClick?: (e: MouseEvent) => void;
   onDragEnd?: () => void;
 };
 
@@ -48,11 +52,14 @@ export function ModuleRow({
   onShow,
   onDragOver,
   onDrop,
-  showPairDrop = false,
-  pairDropActive = false,
+  showPairStrip = false,
+  pairStripActive = false,
+  pairDraggedLabel,
   onPairDrop,
+  onPairClick,
   previewOnly = false,
   onPairDragEnter,
+  onPairDragLeave,
   onDragEnd,
 }: ModuleRowProps) {
   const widget = isWidgetModule(mod);
@@ -62,29 +69,23 @@ export function ModuleRow({
     "--module-icon-bg": NAV_ICON_BACKGROUNDS[iconColor],
   } as CSSProperties;
 
-  const RowTag = embedded ? "div" : "li";
+  const handleDragStart = (e: DragEvent) => {
+    e.stopPropagation();
+    setModuleDragData(e, mod.key);
+    onDragStart(e);
+  };
 
-  return (
-    <RowTag
-      className={[
-        "client-app-module-row",
-        selected ? "selected" : "",
-        dimmed ? "dimmed" : "",
-        compact ? "compact" : "",
-        widget ? "widget-module" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      draggable={!previewOnly}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onClick={onSelect}
-      style={iconStyle}
-    >
+  const rowInner = (
+    <>
       {!previewOnly ? (
-        <span className="client-app-drag" aria-hidden title="Drag to reorder">
+        <span
+          className="client-app-drag"
+          draggable
+          aria-hidden
+          title="Drag to reorder"
+          onDragStart={handleDragStart}
+          onDragEnd={onDragEnd}
+        >
           ⋮⋮
         </span>
       ) : null}
@@ -109,86 +110,157 @@ export function ModuleRow({
         ) : null}
       </div>
 
-      {showPairDrop && !previewOnly ? (
+      {!previewOnly ? (
+        <div className="client-app-module-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm client-app-order-btn"
+            disabled={!canMoveUp}
+            aria-label={`Move ${mod.label} up`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveUp();
+            }}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm client-app-order-btn"
+            disabled={!canMoveDown}
+            aria-label={`Move ${mod.label} down`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMoveDown();
+            }}
+          >
+            ↓
+          </button>
+          {onHide ? (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onHide();
+              }}
+            >
+              Hide
+            </button>
+          ) : null}
+          {onShow ? (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                onShow();
+              }}
+            >
+              Show
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+
+  if (embedded || previewOnly) {
+    const RowTag = embedded ? "div" : "li";
+    return (
+      <RowTag
+        className={[
+          "client-app-module-row",
+          selected ? "selected" : "",
+          dimmed ? "dimmed" : "",
+          compact ? "compact" : "",
+          widget ? "widget-module" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        onClick={onSelect}
+        style={iconStyle}
+      >
+        {rowInner}
+      </RowTag>
+    );
+  }
+
+  return (
+    <li
+      className={[
+        "client-app-module-row-wrap",
+        showPairStrip ? "pairing-open" : "",
+        selected ? "selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
+      <div
+        className={[
+          "client-app-module-row",
+          selected ? "selected" : "",
+          dimmed ? "dimmed" : "",
+          compact ? "compact" : "",
+          widget ? "widget-module" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        onClick={onSelect}
+        style={iconStyle}
+      >
+        {rowInner}
+      </div>
+
+      {showPairStrip ? (
         <div
           className={[
-            "client-app-pair-drop",
-            pairDropActive ? "active" : "",
+            "client-app-pair-strip",
+            pairStripActive ? "active" : "",
           ]
             .filter(Boolean)
             .join(" ")}
           onDragEnter={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             onPairDragEnter?.();
+          }}
+          onDragLeave={(e) => {
+            e.stopPropagation();
+            if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+            onPairDragLeave?.();
           }}
           onDragOver={(e) => {
             e.preventDefault();
             e.stopPropagation();
+            e.dataTransfer.dropEffect = "move";
             onPairDragEnter?.();
           }}
           onDrop={(e) => {
             e.preventDefault();
             e.stopPropagation();
-            onPairDrop?.();
+            onPairDrop?.(e);
           }}
         >
-          Side by side
+          <span className="client-app-pair-strip-text">
+            Pair {pairDraggedLabel ? `"${pairDraggedLabel}"` : "module"} side by side with{" "}
+            <strong>{mod.label}</strong>
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm client-app-pair-strip-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onPairClick?.(e);
+            }}
+          >
+            Pair here
+          </button>
         </div>
       ) : null}
-
-      {!previewOnly ? (
-        <div className="client-app-module-actions">
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm client-app-order-btn"
-          disabled={!canMoveUp}
-          aria-label={`Move ${mod.label} up`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMoveUp();
-          }}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm client-app-order-btn"
-          disabled={!canMoveDown}
-          aria-label={`Move ${mod.label} down`}
-          onClick={(e) => {
-            e.stopPropagation();
-            onMoveDown();
-          }}
-        >
-          ↓
-        </button>
-        {onHide ? (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onHide();
-            }}
-          >
-            Hide
-          </button>
-        ) : null}
-        {onShow ? (
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={(e) => {
-              e.stopPropagation();
-              onShow();
-            }}
-          >
-            Show
-          </button>
-        ) : null}
-      </div>
-      ) : null}
-    </RowTag>
+    </li>
   );
 }
 

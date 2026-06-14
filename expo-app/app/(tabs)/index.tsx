@@ -7,10 +7,13 @@ import { computeStreak } from "../../src/lib/homeStreak";
 import type { DailyLogEntry } from "../../src/lib/homeStreak";
 import {
   DEFAULT_HOME_SECTIONS,
+  ensureDailyCheckInModule,
+  isHomeModule,
   isNavIconColor,
   isWidgetModule,
   MODULE_ROUTES,
-  sortClientAppModules,
+  normalizeHomeModules,
+  resolveHomeLayoutStyle,
   type ClientAppModule,
   type ClientAppModuleKey,
 } from "../../src/lib/clientAppConfig";
@@ -101,7 +104,8 @@ export default function HomeScreen() {
 
   const needsStreak = useMemo(() => {
     const modules = config?.modules ?? [];
-    return modules.some((m) => m.enabled !== false && m.key === "daily_checkin");
+    if (!modules.length) return true;
+    return modules.some((m) => m.key === "daily_checkin" && isHomeModule(m));
   }, [config?.modules]);
 
   const loadStreak = useCallback(async (options?: { silent?: boolean }) => {
@@ -166,29 +170,33 @@ export default function HomeScreen() {
   }, [loadStreak, needsStreak]);
 
   const sections = useMemo(() => {
-    const modules = sortClientAppModules(config?.modules ?? []).filter((m) => m.enabled !== false);
-    if (!modules.length) {
-      return DEFAULT_HOME_SECTIONS.map((section) => ({
-        id: section.id,
-        title: section.title,
-        items: layoutSectionModules(
-          section.modules.map((mod, index) => ({
-            key: mod.key,
-            enabled: true,
-            label: mod.label,
-            subtitle: mod.subtitle,
-            icon: mod.icon,
-            iconColor: mod.iconColor,
-            sectionId: section.id,
-            order: index,
-            kind: isWidgetModule({ key: mod.key }) ? "widget" : "nav",
-          }))
-        ),
-      }));
-    }
     const sectionDefs = config?.sections?.length
       ? config.sections
       : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
+
+    const sourceModules = config?.modules?.length
+      ? ensureDailyCheckInModule(config.modules, sectionDefs).filter((m) => isHomeModule(m))
+      : [];
+
+    const modules =
+      sourceModules.length > 0
+        ? normalizeHomeModules(sourceModules, sectionDefs)
+        : DEFAULT_HOME_SECTIONS.flatMap((section) =>
+            section.modules.map((mod, index) => ({
+              key: mod.key,
+              enabled: true,
+              label: mod.label,
+              subtitle: mod.subtitle,
+              icon: mod.icon,
+              iconColor: mod.iconColor,
+              sectionId: section.id,
+              order: index,
+              kind: isWidgetModule({ key: mod.key }) ? ("widget" as const) : ("nav" as const),
+              tabBarOrder: null,
+              rowGroup: null,
+            }))
+          );
+
     return sectionDefs
       .map((section) => {
         const sectionMods = modules.filter((m) => m.sectionId === section.id);
@@ -201,18 +209,24 @@ export default function HomeScreen() {
       .filter((section) => section.items.length > 0);
   }, [config]);
 
-  const compact = config?.layout === "compact";
-  const minimal = config?.layout === "minimal";
+  const { compact, minimal } = resolveHomeLayoutStyle(config?.layout);
   const streakState = { streak, checkedInToday, loading, error: loadError };
 
   return (
     <Screen centered>
       <AppHeader dashboard />
 
-      {sections.map((section) => (
-        <View key={section.id} style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
-          <View style={styles.nav}>
+      {sections.map((section) => {
+        const hasTitle = section.title.trim().length > 0;
+        return (
+        <View
+          key={section.id}
+          style={[styles.section, !hasTitle ? styles.sectionUntitled : null]}
+        >
+          {hasTitle ? (
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
+          ) : null}
+          <View style={[styles.nav, compact ? styles.navCompact : null]}>
             {section.items.map((item) => {
               if (item.type === "pair") {
                 return (
@@ -233,13 +247,15 @@ export default function HomeScreen() {
             })}
           </View>
         </View>
-      ))}
+        );
+      })}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   section: { gap: 12 },
+  sectionUntitled: { gap: 8, marginTop: -2 },
   sectionTitle: {
     fontSize: 18,
     fontWeight: "700",
@@ -247,6 +263,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   nav: { gap: 10 },
+  navCompact: { gap: 6 },
   navRow: {
     flexDirection: "row",
     gap: 10,

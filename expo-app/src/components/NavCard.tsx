@@ -45,11 +45,14 @@ export function NavCard({
         },
       ]}
     >
-      <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
-        <Ionicons name={icon} size={24} color={tint} />
+      <View style={[styles.iconWrap, compact ? styles.iconWrapCompact : null, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={compact ? 20 : 24} color={tint} />
       </View>
       <View style={[styles.body, halfWidth ? styles.bodyHalf : null]}>
-        <Text style={[styles.title, { color: colors.text }]} numberOfLines={halfWidth ? 2 : undefined}>
+        <Text
+          style={[styles.title, compact ? styles.titleCompact : null, { color: colors.text }]}
+          numberOfLines={halfWidth ? 2 : compact ? 1 : undefined}
+        >
           {title}
         </Text>
         {description ? (
@@ -61,7 +64,9 @@ export function NavCard({
           </Text>
         ) : null}
       </View>
-      {!halfWidth ? <Ionicons name="chevron-forward" size={20} color={colors.muted} /> : null}
+      {!halfWidth ? (
+        <Ionicons name="chevron-forward" size={compact ? 18 : 20} color={colors.muted} />
+      ) : null}
     </Pressable>
   );
 }
@@ -82,18 +87,19 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   cardCompact: {
-    minHeight: 64,
-    padding: 12,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    gap: 10,
   },
   cardHalf: {
     flex: 1,
     minWidth: 0,
-    minHeight: 88,
+    minHeight: 72,
     flexDirection: "column",
     alignItems: "flex-start",
-    gap: 10,
-    paddingVertical: 14,
+    gap: 8,
+    paddingVertical: 12,
   },
   iconWrap: {
     width: 48,
@@ -101,6 +107,11 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+  },
+  iconWrapCompact: {
+    width: 36,
+    height: 36,
+    borderRadius: 11,
   },
   body: {
     flex: 1,
@@ -113,6 +124,9 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "700",
     letterSpacing: -0.02,
+  },
+  titleCompact: {
+    fontSize: 14,
   },
   desc: {
     fontSize: 13,

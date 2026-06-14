@@ -1,9 +1,13 @@
 import type { Href } from "expo-router";
 import type { NavIconColor } from "../theme/colors";
 
+export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
+  | "home"
+  | "profile"
   | "daily_checkin"
   | "weekly_check_in"
   | "daily_water_intake"
@@ -32,6 +36,7 @@ export interface ClientAppModule {
   sectionId: string;
   order: number;
   rowGroup?: string | null;
+  tabBarOrder?: number | null;
 }
 
 export interface CoachClientAppConfig {
@@ -49,7 +54,7 @@ export interface CoachClientAppConfig {
     backgroundColor: string;
     buttonColor: string;
   };
-  layout: "standard" | "compact" | "minimal";
+  layout: ClientAppLayout;
   sections: Array<{ id: string; title: string }>;
   modules: ClientAppModule[];
   navigation: {
@@ -64,6 +69,8 @@ export interface CoachClientAppConfig {
 export const MODULE_ROUTES: Partial<
   Record<ClientAppModuleKey, { href: Href; iconColor: NavIconColor }>
 > = {
+  home: { href: "/", iconColor: "violet" },
+  profile: { href: "/profile", iconColor: "violet" },
   workout_programs: { href: "/workout-programs", iconColor: "orange" },
   daily_calorie_tracker: { href: "/daily-calorie-tracker", iconColor: "orange" },
   nutrition_plans: { href: "/nutrition-plans", iconColor: "blue" },
@@ -79,6 +86,11 @@ export const MODULE_ROUTES: Partial<
   challenges: { href: "/challenges", iconColor: "orange" },
 };
 
+export function moduleHref(key: ClientAppModuleKey): string {
+  const route = MODULE_ROUTES[key];
+  return route ? String(route.href) : "/";
+}
+
 export function sortClientAppModules(modules: ClientAppModule[]): ClientAppModule[] {
   return [...modules].sort((a, b) => a.order - b.order);
 }
@@ -90,47 +102,113 @@ export const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
 ]);
 
 export function resolveModuleKind(mod: Pick<ClientAppModule, "kind" | "key">): ClientAppModuleKind {
+  if (WIDGET_MODULE_KEYS.has(mod.key)) return "widget";
   if (mod.kind === "widget" || mod.kind === "nav") return mod.kind;
-  return WIDGET_MODULE_KEYS.has(mod.key) ? "widget" : "nav";
+  return "nav";
 }
 
 export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): boolean {
   return resolveModuleKind(mod) === "widget";
 }
 
-const DEFAULT_TAB_DEFS: Record<
-  string,
-  { label: string; icon: string; route: "/" | "/progress" | "/profile" }
-> = {
-  home: { label: "Home", icon: "home", route: "/" },
-  progress: { label: "Progress", icon: "stats-chart", route: "/progress" },
-  profile: { label: "Profile", icon: "person", route: "/profile" },
+export function isHomeModule(mod: ClientAppModule): boolean {
+  return mod.enabled !== false && (mod.tabBarOrder == null || mod.tabBarOrder === undefined);
+}
+
+export function tabBarModules(modules: ClientAppModule[]): ClientAppModule[] {
+  return sortClientAppModules(modules)
+    .filter((m) => m.enabled !== false && resolveModuleKind(m) === "nav" && m.tabBarOrder != null)
+    .sort((a, b) => (a.tabBarOrder ?? 0) - (b.tabBarOrder ?? 0));
+}
+
+export function resolveHomeLayoutStyle(layout: ClientAppLayout | undefined): {
+  compact: boolean;
+  minimal: boolean;
+} {
+  return {
+    compact: layout === "compact" || layout === "minimal_compact",
+    minimal: layout === "minimal" || layout === "minimal_compact",
+  };
+}
+
+const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
+  key: "daily_checkin",
+  enabled: true,
+  kind: "widget",
+  label: "Daily Check-in",
+  subtitle: "Your streak and daily check-in.",
+  icon: "checkbox-outline",
+  iconColor: "violet",
+  sectionId: "routine",
+  order: 0,
+  rowGroup: null,
+  tabBarOrder: null,
 };
+
+/** Keep widget modules on valid sections and force widget keys to stay widgets. */
+export function normalizeHomeModules(
+  modules: ClientAppModule[],
+  sections: Array<{ id: string; title: string }>
+): ClientAppModule[] {
+  const sectionIds = new Set(sections.map((section) => section.id));
+  const fallbackSectionId = sections[0]?.id ?? "routine";
+
+  return modules.map((mod) => {
+    const kind = resolveModuleKind(mod);
+    return {
+      ...mod,
+      kind,
+      sectionId: sectionIds.has(mod.sectionId) ? mod.sectionId : fallbackSectionId,
+      tabBarOrder: kind === "widget" ? null : mod.tabBarOrder ?? null,
+      rowGroup: kind === "widget" ? null : mod.rowGroup ?? null,
+    };
+  });
+}
+
+/** Ensure the daily check-in widget exists for coached layouts (server adds it too). */
+export function ensureDailyCheckInModule(
+  modules: ClientAppModule[],
+  sections: Array<{ id: string; title: string }>
+): ClientAppModule[] {
+  const normalized = normalizeHomeModules(modules, sections);
+  if (normalized.some((mod) => mod.key === "daily_checkin")) {
+    return normalized.map((mod) => {
+      if (mod.key !== "daily_checkin" || mod.enabled === false) return mod;
+      return {
+        ...mod,
+        kind: "widget",
+        tabBarOrder: null,
+        rowGroup: null,
+      };
+    });
+  }
+  return [
+    {
+      ...DEFAULT_DAILY_CHECKIN_MODULE,
+      sectionId: sections[0]?.id ?? DEFAULT_DAILY_CHECKIN_MODULE.sectionId,
+    },
+    ...normalized,
+  ];
+}
 
 export function enabledNavigationTabs(
   config: CoachClientAppConfig | null
-): Array<{ key: string; label: string; icon: string; route: string }> {
-  const tabs = config?.navigation?.tabs?.length
-    ? [...config.navigation.tabs].sort((a, b) => a.order - b.order)
-    : [
-        { key: "home", enabled: true, label: "Home", order: 0 },
-        { key: "progress", enabled: true, label: "Progress", order: 1 },
-        { key: "profile", enabled: true, label: "Profile", order: 2 },
-      ];
+): Array<{ key: ClientAppModuleKey; label: string; icon: string; route: string }> {
+  const modules = tabBarModules(config?.modules ?? []);
+  if (modules.length) {
+    return modules.map((mod) => ({
+      key: mod.key,
+      label: mod.label,
+      icon: mod.icon,
+      route: moduleHref(mod.key),
+    }));
+  }
 
-  return tabs
-    .filter((tab) => tab.enabled !== false)
-    .map((tab) => {
-      const def = DEFAULT_TAB_DEFS[tab.key];
-      if (!def) return null;
-      return {
-        key: tab.key,
-        label: tab.label || def.label,
-        icon: def.icon,
-        route: def.route,
-      };
-    })
-    .filter((tab): tab is { key: string; label: string; icon: string; route: string } => Boolean(tab));
+  return [
+    { key: "home", label: "Home", icon: "home-outline", route: "/" },
+    { key: "progress", label: "Progress", icon: "stats-chart-outline", route: "/(tabs)/progress" },
+    { key: "profile", label: "Profile", icon: "person-outline", route: "/profile" },
+  ];
 }
 
 export function isNavIconColor(value: string): value is NavIconColor {
@@ -152,6 +230,13 @@ export const DEFAULT_HOME_SECTIONS: Array<{
     id: "routine",
     title: "Your routine",
     modules: [
+      {
+        key: "daily_checkin",
+        label: "Daily Check-in",
+        subtitle: "Your streak and daily check-in.",
+        icon: "checkbox-outline",
+        iconColor: "violet",
+      },
       {
         key: "workout_programs",
         label: "Workout Programs",

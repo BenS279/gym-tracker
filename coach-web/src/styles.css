@@ -3212,7 +3212,25 @@ textarea {
   border: 1px solid transparent;
   border-radius: 18px;
   background: transparent;
-  cursor: grab;
+  cursor: pointer;
+}
+
+.client-app-module-row-wrap {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  border: 1px solid transparent;
+  border-radius: 18px;
+}
+
+.client-app-module-row-wrap.selected {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.client-app-module-row-wrap.pairing-open {
+  gap: 0.5rem;
 }
 
 .client-app-module-row.selected {
@@ -3228,10 +3246,6 @@ textarea {
   filter: grayscale(0.35);
 }
 
-.client-app-module-row:active {
-  cursor: grabbing;
-}
-
 .client-app-drag {
   display: flex;
   align-items: center;
@@ -3240,8 +3254,14 @@ textarea {
   font-size: 0.75rem;
   letter-spacing: -2px;
   user-select: none;
-  padding: 0 0.15rem 0 0.35rem;
+  padding: 0.35rem 0.15rem 0.35rem 0.35rem;
   flex-shrink: 0;
+  cursor: grab;
+  touch-action: none;
+}
+
+.client-app-drag:active {
+  cursor: grabbing;
 }
 
 .client-app-nav-card-preview {
@@ -3364,7 +3384,22 @@ textarea {
 .client-app-module-pair-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.client-app-module-pair-cell {
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
+}
+
+.client-app-module-pair-cell .client-app-module-row {
+  cursor: pointer;
+}
+
+.client-app-pair-split-btn {
+  align-self: stretch;
+  width: 100%;
 }
 
 .client-app-module-pair-grid .client-app-module-row {
@@ -3402,25 +3437,132 @@ textarea {
   color: var(--muted);
 }
 
-.client-app-pair-drop {
-  align-self: center;
-  flex-shrink: 0;
-  min-width: 5.5rem;
-  padding: 0.5rem 0.625rem;
-  border: 1px dashed var(--border);
-  border-radius: 12px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-align: center;
-  color: var(--muted);
+.client-app-pair-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0 0.35rem 0.15rem;
+  padding: 0.75rem 0.875rem;
+  border: 2px dashed var(--border);
+  border-radius: 14px;
   background: var(--surface);
-  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
 }
 
-.client-app-pair-drop.active {
+.client-app-pair-strip.active {
   border-color: var(--accent);
   background: var(--accent-light);
-  color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.client-app-pair-strip-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.client-app-pair-strip-text strong {
+  color: var(--text);
+}
+
+.client-app-pair-strip-btn {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.client-app-pair-strip.active .client-app-pair-strip-btn {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.client-app-tab-bar-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.client-app-tab-bar-preview {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-height: 5.5rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--border);
+  border-radius: 18px;
+  background: linear-gradient(180deg, var(--surface) 0%, var(--bg-muted, #f9fafb) 100%);
+}
+
+.client-app-tab-bar-preview.drop-ready {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-light) 45%, var(--surface));
+}
+
+.client-app-tab-bar-preview.empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.client-app-tab-bar-empty {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.client-app-tab-bar-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.65rem 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.client-app-tab-bar-slot.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.client-app-tab-bar-slot.dragging {
+  opacity: 0.65;
+}
+
+.client-app-tab-bar-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--module-icon-color, var(--accent));
+  background: var(--module-icon-bg, var(--accent-light));
+}
+
+.client-app-tab-bar-label {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-align: center;
+  color: var(--text);
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.client-app-tab-bar-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  justify-content: center;
+  margin-top: 0.15rem;
 }
 
 @media (min-width: 720px) {

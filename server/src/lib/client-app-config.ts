@@ -3,9 +3,11 @@ import { assertSafePlainText } from "./input-security.js";
 import { validatePhotoDataUrl } from "./photo-validation.js";
 import { normalizeHex } from "./theme-utils.js";
 
-export type ClientAppLayout = "standard" | "compact" | "minimal";
+export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
+  | "home"
+  | "profile"
   | "daily_checkin"
   | "weekly_check_in"
   | "daily_water_intake"
@@ -35,6 +37,8 @@ export interface ClientAppModule {
   order: number;
   /** When two nav modules share a row group they render side by side on the home screen. */
   rowGroup: string | null;
+  /** When set, module appears in the bottom tab bar instead of the home screen. */
+  tabBarOrder: number | null;
 }
 
 export interface ClientAppSection {
@@ -83,7 +87,17 @@ export interface CoachClientAppConfig {
   login: ClientAppLogin;
 }
 
+const TAB_BAR_MAX = 5;
+
+const LEGACY_TAB_MODULE_KEYS: Record<string, ClientAppModuleKey> = {
+  home: "home",
+  progress: "progress",
+  profile: "profile",
+};
+
 const MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "home",
+  "profile",
   "daily_checkin",
   "weekly_check_in",
   "daily_water_intake",
@@ -104,10 +118,38 @@ const MODULE_KEYS = new Set<ClientAppModuleKey>([
 
 const LOGO_MAX_CHARS = 280_000;
 
+const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
+  "daily_checkin",
+  "weekly_check_in",
+  "daily_water_intake",
+]);
+
 const MODULE_DEFAULTS: Record<
   ClientAppModuleKey,
   Omit<ClientAppModule, "key" | "order">
 > = {
+  home: {
+    enabled: true,
+    kind: "nav",
+    label: "Home",
+    subtitle: "Your dashboard.",
+    icon: "home-outline",
+    iconColor: "violet",
+    sectionId: "routine",
+    rowGroup: null,
+    tabBarOrder: 0,
+  },
+  profile: {
+    enabled: true,
+    kind: "nav",
+    label: "Profile",
+    subtitle: "Account and settings.",
+    icon: "person-outline",
+    iconColor: "violet",
+    sectionId: "routine",
+    rowGroup: null,
+    tabBarOrder: 2,
+  },
   daily_checkin: {
     enabled: true,
     kind: "widget",
@@ -117,6 +159,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "violet",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   weekly_check_in: {
     enabled: true,
@@ -127,6 +170,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "violet",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   daily_water_intake: {
     enabled: false,
@@ -137,6 +181,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "blue",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   workout_programs: {
     enabled: true,
@@ -147,6 +192,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "orange",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   nutrition_plans: {
     enabled: true,
@@ -157,6 +203,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "blue",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   daily_calorie_tracker: {
     enabled: true,
@@ -167,6 +214,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "orange",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   supplements: {
     enabled: true,
@@ -177,6 +225,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "teal",
     sectionId: "routine",
     rowGroup: null,
+    tabBarOrder: null,
   },
   weekly_habits: {
     enabled: true,
@@ -187,6 +236,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "violet",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   coaching_roadmap: {
     enabled: true,
@@ -197,6 +247,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "green",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   cardio_steps: {
     enabled: true,
@@ -207,9 +258,10 @@ const MODULE_DEFAULTS: Record<
     iconColor: "pink",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   progress: {
-    enabled: false,
+    enabled: true,
     kind: "nav",
     label: "Progress",
     subtitle: "Review trends and milestones.",
@@ -217,6 +269,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "blue",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: 1,
   },
   messaging: {
     enabled: false,
@@ -227,6 +280,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "violet",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   resources: {
     enabled: false,
@@ -237,6 +291,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "orange",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   body_measurements: {
     enabled: false,
@@ -247,6 +302,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "teal",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   weigh_ins: {
     enabled: false,
@@ -257,6 +313,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "pink",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
   challenges: {
     enabled: false,
@@ -267,6 +324,7 @@ const MODULE_DEFAULTS: Record<
     iconColor: "orange",
     sectionId: "weekly",
     rowGroup: null,
+    tabBarOrder: null,
   },
 };
 
@@ -393,14 +451,27 @@ function normalizeModuleRowGroups(modules: ClientAppModule[]): ClientAppModule[]
   });
 }
 
+function repairModuleSections(
+  modules: ClientAppModule[],
+  sections: ClientAppSection[]
+): ClientAppModule[] {
+  const sectionIds = new Set(sections.map((section) => section.id));
+  const fallbackSectionId = sections[0]?.id ?? "routine";
+  return modules.map((mod) => ({
+    ...mod,
+    sectionId: sectionIds.has(mod.sectionId) ? mod.sectionId : fallbackSectionId,
+  }));
+}
+
 function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModule {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return fallback;
   const row = raw as Record<string, unknown>;
   const key = String(row.key ?? fallback.key) as ClientAppModuleKey;
   if (!MODULE_KEYS.has(key)) return fallback;
   const base = MODULE_DEFAULTS[key];
-  const kind: ClientAppModuleKind =
-    row.kind === "widget" || base.kind === "widget"
+  const kind: ClientAppModuleKind = WIDGET_MODULE_KEYS.has(key)
+    ? "widget"
+    : row.kind === "widget" || base.kind === "widget"
       ? "widget"
       : row.kind === "nav"
         ? "nav"
@@ -416,7 +487,71 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
     sectionId: String(row.sectionId ?? base.sectionId).trim().slice(0, 32) || base.sectionId,
     order: Number.isFinite(Number(row.order)) ? Math.trunc(Number(row.order)) : fallback.order,
     rowGroup: kind === "widget" ? null : sanitizeRowGroup(row.rowGroup, base.rowGroup),
+    tabBarOrder:
+      kind === "widget"
+        ? null
+        : sanitizeTabBarOrder(row.tabBarOrder, base.tabBarOrder ?? null),
   };
+}
+
+function sanitizeTabBarOrder(raw: unknown, fallback: number | null): number | null {
+  if (raw == null || raw === "") return fallback;
+  if (!Number.isFinite(Number(raw))) return fallback;
+  return Math.max(0, Math.min(TAB_BAR_MAX - 1, Math.trunc(Number(raw))));
+}
+
+function tabBarModulesFromList(modules: ClientAppModule[]): ClientAppModule[] {
+  return modules
+    .filter((m) => m.enabled && m.kind === "nav" && m.tabBarOrder != null)
+    .sort((a, b) => (a.tabBarOrder ?? 0) - (b.tabBarOrder ?? 0));
+}
+
+function normalizeTabBarOrders(modules: ClientAppModule[]): ClientAppModule[] {
+  const tabs = tabBarModulesFromList(modules);
+  const orderMap = new Map(tabs.map((m, index) => [m.key, index]));
+  return modules.map((m) => {
+    if (m.tabBarOrder == null) return m;
+    const next = orderMap.get(m.key);
+    if (next == null) return { ...m, tabBarOrder: null };
+    return { ...m, tabBarOrder: next };
+  });
+}
+
+function migrateLegacyNavigationTabs(
+  modules: ClientAppModule[],
+  tabs: ClientAppNavigationTab[]
+): ClientAppModule[] {
+  if (modules.some((m) => m.tabBarOrder != null)) {
+    return normalizeTabBarOrders(modules);
+  }
+
+  let patched = [...modules];
+  for (const tab of [...tabs].sort((a, b) => a.order - b.order)) {
+    const moduleKey = LEGACY_TAB_MODULE_KEYS[tab.key];
+    if (!moduleKey || tab.enabled === false) continue;
+    patched = patched.map((m) =>
+      m.key === moduleKey
+        ? { ...m, enabled: true, tabBarOrder: tab.order, rowGroup: null }
+        : m
+    );
+  }
+  return normalizeTabBarOrders(patched);
+}
+
+function deriveNavigationTabs(modules: ClientAppModule[]): ClientAppNavigationTab[] {
+  const reverseKey: Partial<Record<ClientAppModuleKey, string>> = {
+    home: "home",
+    progress: "progress",
+    profile: "profile",
+  };
+  return tabBarModulesFromList(modules)
+    .filter((m) => reverseKey[m.key])
+    .map((m) => ({
+      key: reverseKey[m.key]!,
+      enabled: true,
+      label: m.label,
+      order: m.tabBarOrder ?? 0,
+    }));
 }
 
 export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig {
@@ -448,7 +583,11 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
   }
 
   const layout =
-    body.layout === "compact" || body.layout === "minimal" ? body.layout : "standard";
+    body.layout === "compact" ||
+    body.layout === "minimal" ||
+    body.layout === "minimal_compact"
+      ? body.layout
+      : "standard";
 
   const sections = Array.isArray(body.sections)
     ? body.sections
@@ -456,36 +595,12 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
           if (!section || typeof section !== "object" || Array.isArray(section)) return null;
           const row = section as Record<string, unknown>;
           const id = String(row.id ?? `section-${index}`).trim().slice(0, 32);
-          const title = String(row.title ?? "Section").trim().slice(0, 60);
-          if (!id || !title) return null;
+          const title = String(row.title ?? "").trim().slice(0, 60);
+          if (!id) return null;
           return { id, title };
         })
         .filter((s): s is ClientAppSection => Boolean(s))
     : defaults.sections;
-
-  const defaultByKey = new Map(defaults.modules.map((m) => [m.key, m]));
-  const modules = Array.isArray(body.modules)
-    ? body.modules
-        .map((mod) => {
-          const key = String((mod as { key?: string })?.key ?? "") as ClientAppModuleKey;
-          const fallback = defaultByKey.get(key);
-          if (!fallback) return null;
-          return sanitizeModule(mod, fallback);
-        })
-        .filter((m): m is ClientAppModule => Boolean(m))
-    : defaults.modules;
-
-  const seen = new Set(modules.map((m) => m.key));
-  for (const fallback of defaults.modules) {
-    if (!seen.has(fallback.key)) modules.push(fallback);
-  }
-  modules.sort((a, b) => a.order - b.order);
-  const normalizedModules = normalizeModuleRowGroups(modules);
-
-  const loginRaw =
-    body.login && typeof body.login === "object" && !Array.isArray(body.login)
-      ? (body.login as Record<string, unknown>)
-      : {};
 
   const navRaw =
     body.navigation && typeof body.navigation === "object" && !Array.isArray(body.navigation)
@@ -508,6 +623,34 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
         .filter((t): t is ClientAppNavigationTab => Boolean(t))
     : defaults.navigation.tabs;
 
+  const defaultByKey = new Map(defaults.modules.map((m) => [m.key, m]));
+  const modules = Array.isArray(body.modules)
+    ? body.modules
+        .map((mod) => {
+          const key = String((mod as { key?: string })?.key ?? "") as ClientAppModuleKey;
+          const fallback = defaultByKey.get(key);
+          if (!fallback) return null;
+          return sanitizeModule(mod, fallback);
+        })
+        .filter((m): m is ClientAppModule => Boolean(m))
+    : defaults.modules;
+
+  const seen = new Set(modules.map((m) => m.key));
+  for (const fallback of defaults.modules) {
+    if (!seen.has(fallback.key)) modules.push(fallback);
+  }
+  modules.sort((a, b) => a.order - b.order);
+  const normalizedModules = normalizeModuleRowGroups(modules);
+  const repairedModules = repairModuleSections(normalizedModules, sections);
+  const migratedModules = migrateLegacyNavigationTabs(repairedModules, tabs);
+  const finalModules = normalizeTabBarOrders(migratedModules);
+  const derivedTabs = deriveNavigationTabs(finalModules);
+
+  const loginRaw =
+    body.login && typeof body.login === "object" && !Array.isArray(body.login)
+      ? (body.login as Record<string, unknown>)
+      : {};
+
   const appName = safeConfigText(brandingRaw.appName, defaults.branding.appName, 60);
 
   return {
@@ -528,8 +671,8 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
     },
     layout,
     sections: sections.length ? sections : defaults.sections,
-    modules: normalizedModules,
-    navigation: { tabs: tabs.length ? tabs : defaults.navigation.tabs },
+    modules: finalModules,
+    navigation: { tabs: derivedTabs.length ? derivedTabs : defaults.navigation.tabs },
     login: {
       title: safeConfigText(loginRaw.title, defaults.login.title, 60),
       subtitle: safeConfigText(loginRaw.subtitle, defaults.login.subtitle, 120),

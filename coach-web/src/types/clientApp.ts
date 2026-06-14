@@ -1,8 +1,10 @@
-export type ClientAppLayout = "standard" | "compact" | "minimal";
+export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_compact";
 
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
+  | "home"
+  | "profile"
   | "daily_checkin"
   | "weekly_check_in"
   | "daily_water_intake"
@@ -31,6 +33,7 @@ export interface ClientAppModule {
   sectionId: string;
   order: number;
   rowGroup: string | null;
+  tabBarOrder: number | null;
 }
 
 export interface ClientAppSection {
@@ -66,6 +69,8 @@ export interface CoachClientAppConfig {
 }
 
 export const MODULE_ICON_OPTIONS = [
+  "home-outline",
+  "person-outline",
   "barbell-outline",
   "nutrition-outline",
   "medkit-outline",
@@ -80,6 +85,7 @@ export const MODULE_ICON_OPTIONS = [
   "trophy-outline",
   "checkbox-outline",
   "water-outline",
+  "restaurant-outline",
 ] as const;
 
 export const MODULE_COLOR_OPTIONS = [
@@ -97,6 +103,16 @@ export const WIDGET_MODULE_KEYS = new Set<ClientAppModuleKey>([
   "daily_water_intake",
 ]);
 
+export const TAB_BAR_MODULE_KEYS = new Set<ClientAppModuleKey>(["home", "progress", "profile"]);
+
 export function isWidgetModule(mod: Pick<ClientAppModule, "kind" | "key">): boolean {
   return mod.kind === "widget" || WIDGET_MODULE_KEYS.has(mod.key);
+}
+
+export function isTabBarModule(mod: Pick<ClientAppModule, "tabBarOrder" | "enabled">): boolean {
+  return mod.enabled && mod.tabBarOrder != null;
+}
+
+export function sectionDisplayTitle(section: ClientAppSection): string {
+  return section.title.trim() || "Untitled category";
 }

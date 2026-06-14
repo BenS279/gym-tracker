@@ -1,37 +1,47 @@
 import React, { useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter, useSegments } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { enabledNavigationTabs } from "../lib/clientAppConfig";
+import { enabledNavigationTabs, moduleHref } from "../lib/clientAppConfig";
+import type { ClientAppModuleKey } from "../lib/clientAppConfig";
 import { useClientApp } from "../theme/ClientAppContext";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
-const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  home: "home",
-  progress: "stats-chart",
-  profile: "person",
-};
+function normalizePath(pathname: string): string {
+  if (!pathname || pathname === "/") return "/";
+  return pathname.replace(/\/$/, "");
+}
 
-function activeTabFromSegments(
-  segments: string[],
-  tabs: Array<{ key: string }>
-): string | null {
-  if (segments[0] !== "(tabs)") return null;
-  const tabKey = segments[1] ?? "index";
-  if (tabKey === "index") return tabs.find((t) => t.key === "home")?.key ?? "home";
-  return tabs.find((t) => t.key === tabKey)?.key ?? tabKey;
+function activeTabKey(
+  pathname: string,
+  tabs: Array<{ key: ClientAppModuleKey; route: string }>
+): ClientAppModuleKey | null {
+  const current = normalizePath(pathname);
+  for (const tab of tabs) {
+    const route = normalizePath(tab.route);
+    if (tab.key === "home") {
+      if (current === "/" || current === "/(tabs)" || current.endsWith("/index")) {
+        return tab.key;
+      }
+      continue;
+    }
+    if (current === route || current.startsWith(`${route}/`)) {
+      return tab.key;
+    }
+  }
+  return null;
 }
 
 export function AppTabBar() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const segments = useSegments();
+  const pathname = usePathname();
   const { config } = useClientApp();
   const tabs = useMemo(() => enabledNavigationTabs(config), [config]);
-  const active = activeTabFromSegments(segments as string[], tabs);
+  const active = activeTabKey(pathname, tabs);
   const bottomPad = Math.max(insets.bottom, 8);
 
   if (tabs.length === 0) return null;
@@ -51,18 +61,20 @@ export function AppTabBar() {
       {tabs.map((tab) => {
         const isActive = active === tab.key;
         const tint = isActive ? colors.tabActive : colors.muted;
-        const icon = ICONS[tab.key] ?? "ellipse-outline";
+        const icon = tab.icon as keyof typeof Ionicons.glyphMap;
         return (
           <Pressable
             key={tab.key}
-            onPress={() => router.replace(tab.route as never)}
+            onPress={() => router.replace(moduleHref(tab.key) as never)}
             style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
             accessibilityRole="button"
             accessibilityLabel={tab.label}
             accessibilityState={{ selected: isActive }}
           >
             <Ionicons name={icon} size={22} color={tint} />
-            <Text style={[styles.label, { color: tint }]}>{tab.label}</Text>
+            <Text style={[styles.label, { color: tint }]} numberOfLines={1}>
+              {tab.label}
+            </Text>
           </Pressable>
         );
       })}
@@ -96,5 +108,6 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     fontWeight: "600",
+    maxWidth: "100%",
   },
 });
