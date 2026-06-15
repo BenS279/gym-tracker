@@ -9,9 +9,10 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MessageAvatar } from "../src/components/MessageAvatar";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
 import { Screen } from "../src/components/Screen";
@@ -24,9 +25,12 @@ interface Message {
   body: string;
   createdAt: string;
   isMine: boolean;
+  senderName?: string;
+  senderAvatarUrl?: string | null;
 }
 
 const IMESSAGE_BLUE = "#007AFF";
+const POLL_MS = 3_000;
 
 function iMessagePalette(mode: "light" | "dark") {
   if (mode === "light") {
@@ -63,12 +67,15 @@ export default function MessagingScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [coachName, setCoachName] = useState("Your coach");
+  const [coachAvatarUrl, setCoachAvatarUrl] = useState<string | null>(null);
+  const [clientAvatarUrl, setClientAvatarUrl] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const scrollRef = useRef<ScrollView>(null);
+  const focusedRef = useRef(true);
 
   const scrollToBottom = useCallback((animated = true) => {
     requestAnimationFrame(() => {
@@ -76,27 +83,43 @@ export default function MessagingScreen() {
     });
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError("");
     try {
       const data = await apiFetch<{
         coachName: string;
+        coachAvatarUrl?: string | null;
+        clientAvatarUrl?: string | null;
         messages: Message[];
       }>("/messages.php");
       setCoachName(data.coachName);
+      setCoachAvatarUrl(data.coachAvatarUrl ?? null);
+      setClientAvatarUrl(data.clientAvatarUrl ?? user?.avatarDataUrl ?? null);
       setMessages(data.messages);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load messages.");
-      setMessages([]);
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not load messages.");
+        setMessages([]);
+      }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, []);
+  }, [user?.avatarDataUrl]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useFocusEffect(
+    useCallback(() => {
+      focusedRef.current = true;
+      void load();
+      const timer = setInterval(() => {
+        if (focusedRef.current) void load(true);
+      }, POLL_MS);
+      return () => {
+        focusedRef.current = false;
+        clearInterval(timer);
+      };
+    }, [load])
+  );
 
   useEffect(() => {
     if (!loading && messages.length > 0) {
@@ -146,6 +169,7 @@ export default function MessagingScreen() {
   }
 
   const canSend = draft.trim().length > 0 && !sending;
+  const clientName = user.displayName?.trim() || user.username;
 
   return (
     <Screen
@@ -175,6 +199,7 @@ export default function MessagingScreen() {
             <Ionicons name="chevron-back" size={28} color={IMESSAGE_BLUE} />
           </Pressable>
           <View style={styles.headerCenter}>
+            <MessageAvatar name={coachName} photoUrl={coachAvatarUrl} size={36} />
             <Text style={[styles.headerTitle, { color: palette.receivedText }]} numberOfLines={1}>
               {coachName}
             </Text>
@@ -211,6 +236,12 @@ export default function MessagingScreen() {
                 const next = messages[index + 1];
                 const isFirstInGroup = !prev || prev.isMine !== m.isMine;
                 const isLastInGroup = !next || next.isMine !== m.isMine;
+                const avatarName = m.isMine
+                  ? clientName
+                  : m.senderName ?? coachName;
+                const avatarUrl = m.isMine
+                  ? m.senderAvatarUrl ?? clientAvatarUrl ?? user.avatarDataUrl
+                  : m.senderAvatarUrl ?? coachAvatarUrl;
 
                 return (
                   <View
@@ -221,6 +252,11 @@ export default function MessagingScreen() {
                       isFirstInGroup ? styles.gapLarge : styles.gapSmall,
                     ]}
                   >
+                    {!m.isMine ? (
+                      <MessageAvatar name={avatarName} photoUrl={avatarUrl} size={28} />
+                    ) : (
+                      <View style={styles.avatarSpacer} />
+                    )}
                     <View
                       style={[
                         styles.bubble,
@@ -245,6 +281,11 @@ export default function MessagingScreen() {
                         {m.body}
                       </Text>
                     </View>
+                    {m.isMine ? (
+                      <MessageAvatar name={avatarName} photoUrl={avatarUrl} size={28} />
+                    ) : (
+                      <View style={styles.avatarSpacer} />
+                    )}
                   </View>
                 );
               })
@@ -277,7 +318,7 @@ export default function MessagingScreen() {
               <TextInput
                 value={draft}
                 onChangeText={setDraft}
-                placeholder="iMessage"
+                placeholder=""
                 placeholderTextColor={palette.placeholder}
                 style={[styles.input, { color: palette.receivedText }]}
                 editable={!sending}
@@ -297,7 +338,7 @@ export default function MessagingScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Send message"
               >
-                <Ionicons name="arrow-up" size={18} color="#FFFFFF" />
+                <Text style={styles.sendButtonText}>Send</Text>
               </Pressable>
             </View>
           </View>
@@ -338,6 +379,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 8,
+    gap: 4,
   },
   headerTitle: {
     fontSize: 17,
@@ -375,12 +417,18 @@ const styles = StyleSheet.create({
   },
   bubbleRow: {
     width: "100%",
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
   },
   rowMine: {
-    alignItems: "flex-end",
+    justifyContent: "flex-end",
   },
   rowTheirs: {
-    alignItems: "flex-start",
+    justifyContent: "flex-start",
+  },
+  avatarSpacer: {
+    width: 28,
   },
   gapLarge: {
     marginTop: 10,
@@ -389,7 +437,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   bubble: {
-    maxWidth: "78%",
+    maxWidth: "68%",
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderTopLeftRadius: 18,
@@ -432,12 +480,18 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === "ios" ? 6 : 4,
   },
   sendButton: {
-    width: 32,
+    minWidth: 56,
     height: 32,
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+    paddingHorizontal: 12,
     marginBottom: 2,
+  },
+  sendButtonText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "600",
   },
   error: {
     paddingHorizontal: 16,

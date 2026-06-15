@@ -28,6 +28,8 @@ export interface CoachMessageRow {
   readAt: string | null;
   createdAt: string;
   isMine: boolean;
+  senderName: string;
+  senderAvatarUrl: string | null;
 }
 
 function mapMessage(
@@ -39,6 +41,9 @@ function mapMessage(
     body: string;
     read_at: Date | null;
     created_at: Date;
+    sender_display_name: string | null;
+    sender_username: string;
+    sender_avatar_data_url: string | null;
   },
   viewerId: string
 ): CoachMessageRow {
@@ -51,6 +56,8 @@ function mapMessage(
     readAt: row.read_at?.toISOString() ?? null,
     createdAt: row.created_at.toISOString(),
     isMine: row.sender_id === viewerId,
+    senderName: row.sender_display_name?.trim() || row.sender_username,
+    senderAvatarUrl: sanitizeAvatarSrc(row.sender_avatar_data_url),
   };
 }
 
@@ -112,7 +119,7 @@ export async function listCoachConversations(
      ) unread ON TRUE
      WHERE cc.status = 'active'
        AND cc.coach_id = $1
-     ORDER BY lm.created_at DESC NULLS LAST, u.display_name ASC`,
+     ORDER BY (COALESCE(unread.c, '0')::int > 0) DESC, lm.created_at DESC NULLS LAST, u.display_name ASC`,
     [coachId]
   );
 
@@ -133,7 +140,7 @@ export async function listThreadMessages(
   viewerId: string,
   isAdmin: boolean,
   limit = 50
-): Promise<{ messages: CoachMessageRow[]; clientName: string }> {
+): Promise<{ messages: CoachMessageRow[]; clientName: string; coachAvatarUrl: string | null }> {
   if (!(await coachMessagesTableExists())) {
     jsonError(503, "Messaging is not set up yet. Run database migrations.");
   }
@@ -150,25 +157,39 @@ export async function listThreadMessages(
   }
 
   const capped = Math.min(100, Math.max(1, limit));
-  const res = await query<{
-    id: string;
-    coach_id: string;
-    client_id: string;
-    sender_id: string;
-    body: string;
-    read_at: Date | null;
-    created_at: Date;
-  }>(
-    `SELECT id, coach_id, client_id, sender_id, body, read_at, created_at
-     FROM coach_messages
-     WHERE coach_id = $1 AND client_id = $2
-     ORDER BY created_at ASC
-     LIMIT $3`,
-    [coachId, clientId, capped]
-  );
+  const [res, coachRes] = await Promise.all([
+    query<{
+      id: string;
+      coach_id: string;
+      client_id: string;
+      sender_id: string;
+      body: string;
+      read_at: Date | null;
+      created_at: Date;
+      sender_display_name: string | null;
+      sender_username: string;
+      sender_avatar_data_url: string | null;
+    }>(
+      `SELECT m.id, m.coach_id, m.client_id, m.sender_id, m.body, m.read_at, m.created_at,
+              sender.display_name AS sender_display_name,
+              sender.username AS sender_username,
+              sender.avatar_data_url AS sender_avatar_data_url
+       FROM coach_messages m
+       JOIN users sender ON sender.id = m.sender_id
+       WHERE m.coach_id = $1 AND m.client_id = $2
+       ORDER BY m.created_at ASC
+       LIMIT $3`,
+      [coachId, clientId, capped]
+    ),
+    query<{ avatar_data_url: string | null }>(
+      `SELECT avatar_data_url FROM users WHERE id = $1 LIMIT 1`,
+      [coachId]
+    ),
+  ]);
 
   return {
     clientName: clientRow.display_name?.trim() || clientRow.username,
+    coachAvatarUrl: sanitizeAvatarSrc(coachRes.rows[0]?.avatar_data_url ?? null),
     messages: res.rows.map((row) => mapMessage(row, viewerId)),
   };
 }
@@ -180,6 +201,8 @@ export async function listClientThreadMessages(
   messages: CoachMessageRow[];
   coachId: string;
   coachName: string;
+  coachAvatarUrl: string | null;
+  clientAvatarUrl: string | null;
   unreadCount: number;
 }> {
   if (!(await coachMessagesTableExists())) {
@@ -193,7 +216,7 @@ export async function listClientThreadMessages(
 
   const coachId = coaching.coachId;
   const capped = Math.min(100, Math.max(1, limit));
-  const [messagesRes, unreadRes] = await Promise.all([
+  const [messagesRes, unreadRes, coachRes, clientRes] = await Promise.all([
     query<{
       id: string;
       coach_id: string;
@@ -202,11 +225,18 @@ export async function listClientThreadMessages(
       body: string;
       read_at: Date | null;
       created_at: Date;
+      sender_display_name: string | null;
+      sender_username: string;
+      sender_avatar_data_url: string | null;
     }>(
-      `SELECT id, coach_id, client_id, sender_id, body, read_at, created_at
-       FROM coach_messages
-       WHERE coach_id = $1 AND client_id = $2
-       ORDER BY created_at ASC
+      `SELECT m.id, m.coach_id, m.client_id, m.sender_id, m.body, m.read_at, m.created_at,
+              sender.display_name AS sender_display_name,
+              sender.username AS sender_username,
+              sender.avatar_data_url AS sender_avatar_data_url
+       FROM coach_messages m
+       JOIN users sender ON sender.id = m.sender_id
+       WHERE m.coach_id = $1 AND m.client_id = $2
+       ORDER BY m.created_at ASC
        LIMIT $3`,
       [coachId, clientId, capped]
     ),
@@ -216,11 +246,21 @@ export async function listClientThreadMessages(
        WHERE coach_id = $1 AND client_id = $2 AND sender_id = $1 AND read_at IS NULL`,
       [coachId, clientId]
     ),
+    query<{ avatar_data_url: string | null }>(
+      `SELECT avatar_data_url FROM users WHERE id = $1 LIMIT 1`,
+      [coachId]
+    ),
+    query<{ avatar_data_url: string | null }>(
+      `SELECT avatar_data_url FROM users WHERE id = $1 LIMIT 1`,
+      [clientId]
+    ),
   ]);
 
   return {
     coachId,
     coachName: coaching.coachDisplayName?.trim() || "Your coach",
+    coachAvatarUrl: sanitizeAvatarSrc(coachRes.rows[0]?.avatar_data_url ?? null),
+    clientAvatarUrl: sanitizeAvatarSrc(clientRes.rows[0]?.avatar_data_url ?? null),
     unreadCount: Number(unreadRes.rows[0]?.c) || 0,
     messages: messagesRes.rows.map((row) => mapMessage(row, clientId)),
   };
@@ -279,13 +319,18 @@ export async function sendCoachThreadMessage(input: {
     jsonError(500, "Could not send message.");
   }
 
-  const senderRes = await query<{ display_name: string; username: string }>(
-    `SELECT display_name, username FROM users WHERE id = $1 LIMIT 1`,
+  const senderRes = await query<{
+    display_name: string;
+    username: string;
+    avatar_data_url: string | null;
+  }>(
+    `SELECT display_name, username, avatar_data_url FROM users WHERE id = $1 LIMIT 1`,
     [input.senderId]
   );
+  const senderRow = senderRes.rows[0];
   const senderName =
-    senderRes.rows[0]?.display_name?.trim() ||
-    senderRes.rows[0]?.username ||
+    senderRow?.display_name?.trim() ||
+    senderRow?.username ||
     "Someone";
 
   const recipientId = input.senderId === input.clientId ? input.coachId : input.clientId;
@@ -298,7 +343,15 @@ export async function sendCoachThreadMessage(input: {
     linkPath,
   });
 
-  return mapMessage(row, input.senderId);
+  return mapMessage(
+    {
+      ...row,
+      sender_display_name: senderRow?.display_name ?? null,
+      sender_username: senderRow?.username ?? "",
+      sender_avatar_data_url: senderRow?.avatar_data_url ?? null,
+    },
+    input.senderId
+  );
 }
 
 export async function markCoachThreadRead(input: {

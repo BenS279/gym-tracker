@@ -1,5 +1,6 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useAuth } from "../auth";
 import { Avatar } from "../components/Avatar";
 import { avatarHueFromId } from "../lib/avatarHue";
 import {
@@ -10,56 +11,75 @@ import {
   type CoachMessage,
 } from "../api";
 
+const POLL_MS = 3_000;
+
+function notifyMessagesRefresh() {
+  window.dispatchEvent(new CustomEvent("coach-messages-refresh"));
+}
+
 export function MessagingPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const clientFromQuery = searchParams.get("client") ?? "";
   const [conversations, setConversations] = useState<CoachConversation[]>([]);
   const [activeId, setActiveId] = useState("");
   const [messages, setMessages] = useState<CoachMessage[]>([]);
   const [activeName, setActiveName] = useState("");
+  const [coachAvatarUrl, setCoachAvatarUrl] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [loadingThread, setLoadingThread] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
+  const activeIdRef = useRef(activeId);
+  activeIdRef.current = activeId;
 
-  const loadConversations = useCallback(async () => {
-    setLoadingList(true);
-    setError("");
+  const loadConversations = useCallback(async (silent = false) => {
+    if (!silent) setLoadingList(true);
     try {
       const data = await fetchMessageConversations();
       setConversations(data.conversations);
-      if (!activeId && data.conversations.length > 0) {
+      if (!activeIdRef.current && data.conversations.length > 0) {
         const preferred = clientFromQuery
           ? data.conversations.find((c) => c.clientId === clientFromQuery)?.clientId
           : data.conversations[0]?.clientId;
         if (preferred) setActiveId(preferred);
       }
+      notifyMessagesRefresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load conversations.");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not load conversations.");
+      }
     } finally {
-      setLoadingList(false);
+      if (!silent) setLoadingList(false);
     }
-  }, [activeId, clientFromQuery]);
+  }, [clientFromQuery]);
 
-  const loadThread = useCallback(async (clientId: string) => {
+  const loadThread = useCallback(async (clientId: string, silent = false) => {
     if (!clientId) {
       setMessages([]);
       setActiveName("");
+      setCoachAvatarUrl(null);
       return;
     }
-    setLoadingThread(true);
-    setError("");
+    if (!silent) setLoadingThread(true);
     try {
       const data = await fetchClientMessages(clientId);
       setMessages(data.messages);
       setActiveName(data.clientName);
-      await loadConversations();
+      setCoachAvatarUrl(data.coachAvatarUrl ?? null);
+      if (silent) {
+        await loadConversations(true);
+      } else {
+        await loadConversations(false);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load messages.");
-      setMessages([]);
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Could not load messages.");
+        setMessages([]);
+      }
     } finally {
-      setLoadingThread(false);
+      if (!silent) setLoadingThread(false);
     }
   }, [loadConversations]);
 
@@ -75,6 +95,21 @@ export function MessagingPage() {
     void loadThread(activeId);
   }, [activeId, loadThread]);
 
+  useEffect(() => {
+    if (!activeId) return;
+    const timer = window.setInterval(() => {
+      void loadThread(activeId, true);
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [activeId, loadThread]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void loadConversations(true);
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [loadConversations]);
+
   async function onSend(e: FormEvent) {
     e.preventDefault();
     if (!activeId || !draft.trim()) return;
@@ -84,7 +119,8 @@ export function MessagingPage() {
       const { message } = await sendClientMessage(activeId, draft.trim());
       setMessages((prev) => [...prev, message]);
       setDraft("");
-      await loadConversations();
+      await loadConversations(true);
+      notifyMessagesRefresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not send message.");
     } finally {
@@ -93,6 +129,7 @@ export function MessagingPage() {
   }
 
   const active = conversations.find((c) => c.clientId === activeId);
+  const coachName = user?.displayName ?? "Coach";
 
   return (
     <>
@@ -130,9 +167,14 @@ export function MessagingPage() {
                   <strong>{c.clientName}</strong>
                   <p>{c.preview ?? "No messages yet"}</p>
                 </div>
-                <span className="muted" style={{ fontSize: "0.75rem", flexShrink: 0 }}>
-                  {c.timeLabel}
-                </span>
+                <div className="message-list-meta">
+                  {c.unreadCount > 0 ? (
+                    <span className="message-unread-badge">{c.unreadCount}</span>
+                  ) : null}
+                  <span className="muted" style={{ fontSize: "0.75rem", flexShrink: 0 }}>
+                    {c.timeLabel}
+                  </span>
+                </div>
               </button>
             ))
           )}
@@ -157,8 +199,27 @@ export function MessagingPage() {
                   <p className="muted">Start the conversation with {active.clientName}.</p>
                 ) : (
                   messages.map((m) => (
-                    <div key={m.id} className={`chat-bubble ${m.isMine ? "me" : "them"}`}>
-                      {m.body}
+                    <div
+                      key={m.id}
+                      className={`chat-message-row ${m.isMine ? "me" : "them"}`}
+                    >
+                      {!m.isMine ? (
+                        <Avatar
+                          name={m.senderName ?? active.clientName}
+                          hue={avatarHueFromId(active.clientId)}
+                          photoUrl={m.senderAvatarUrl ?? active.avatarDataUrl}
+                          size="sm"
+                        />
+                      ) : null}
+                      <div className={`chat-bubble ${m.isMine ? "me" : "them"}`}>{m.body}</div>
+                      {m.isMine ? (
+                        <Avatar
+                          name={coachName}
+                          hue={265}
+                          photoUrl={coachAvatarUrl}
+                          size="sm"
+                        />
+                      ) : null}
                     </div>
                   ))
                 )}

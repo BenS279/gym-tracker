@@ -28,10 +28,20 @@ const bootstrapScript = `
       host === "localhost" || host === "127.0.0.1"
         ? "?slug=" + encodeURIComponent(slug)
         : "";
-    var apiBase = location.origin.replace(/\\/$/, "") + "/api";
+    var apiBase = "/api";
     var portalUrl = apiBase + "/public/portal" + query;
     var iconUrl = apiBase + "/public/portal/apple-touch-icon" + query;
     var manifestUrl = apiBase + "/public/portal/manifest.webmanifest" + query;
+    var standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator && window.navigator.standalone);
+
+    if (!standalone) {
+      var manifestLink = document.querySelector('link[rel="manifest"]');
+      if (manifestLink) manifestLink.setAttribute("href", manifestUrl);
+      var iconLink = document.querySelector('link[rel="apple-touch-icon"]');
+      if (iconLink) iconLink.setAttribute("href", iconUrl);
+    }
 
     fetch(portalUrl, { credentials: "include" })
       .then(function (res) { return res.json(); })
@@ -45,12 +55,6 @@ const bootstrapScript = `
         var titleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
         if (titleMeta) titleMeta.setAttribute("content", name);
         if (branding.appName) document.title = branding.appName;
-
-        var iconLink = document.querySelector('link[rel="apple-touch-icon"]');
-        if (iconLink) iconLink.setAttribute("href", iconUrl);
-
-        var manifestLink = document.querySelector('link[rel="manifest"]');
-        if (manifestLink) manifestLink.setAttribute("href", manifestUrl);
       })
       .catch(function () {});
   } catch (e) {}
@@ -72,8 +76,8 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="apple-mobile-web-app-title" content="YourPT" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="theme-color" content="#0b0f19" />
-        <link rel="manifest" href="/api/public/portal/manifest.webmanifest" />
-        <link rel="apple-touch-icon" href="/api/public/portal/apple-touch-icon" />
+        <link rel="manifest" href="/manifest.json" />
+        <link rel="apple-touch-icon" href="/favicon.ico" />
         <script dangerouslySetInnerHTML={{ __html: bootstrapScript }} />
         <ScrollViewStyleReset />
       </head>

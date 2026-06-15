@@ -11,10 +11,9 @@ function portalQueryString(): string {
   return "";
 }
 
-/** Same-origin API base used by the client app on web. */
+/** Same-origin API path for `<link>` / manifest URLs (keep relative — iOS standalone breaks if these change to absolute URLs after launch). */
 export function resolveWebApiBase(): string {
-  if (typeof window === "undefined") return "/api";
-  return `${window.location.origin.replace(/\/$/, "")}/api`;
+  return "/api";
 }
 
 export function portalManifestUrl(): string {

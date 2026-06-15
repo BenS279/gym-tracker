@@ -1,3 +1,4 @@
+import { isStandalonePwa } from "../../../shared/ios-add-to-home/detect";
 import {
   isCoachPortalWebHost,
   portalAppleTouchIconUrl,
@@ -21,6 +22,7 @@ function setLink(rel: string, href: string) {
     el.rel = rel;
     document.head.appendChild(el);
   }
+  if (el.getAttribute("href") === href) return;
   el.href = href;
 }
 
@@ -28,6 +30,26 @@ function defaultIconHref(): string {
   const base = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
   const prefix = base ? (base.startsWith("/") ? base : `/${base}`) : "";
   return `${prefix}/favicon.ico`;
+}
+
+function defaultManifestHref(): string {
+  const base = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
+  const prefix = base ? (base.startsWith("/") ? base : `/${base}`) : "";
+  return `${prefix}/manifest.json`;
+}
+
+function resolveAppleTouchIconHref(
+  opts: WebHomeScreenBranding,
+  onCoachPortal: boolean
+): string {
+  if (onCoachPortal) {
+    return portalAppleTouchIconUrl();
+  }
+  const homeIcon = opts.homeScreenIconDataUrl?.trim();
+  if (homeIcon && !homeIcon.startsWith("data:")) {
+    return homeIcon;
+  }
+  return defaultIconHref();
 }
 
 export interface WebHomeScreenBranding {
@@ -44,20 +66,20 @@ export function applyWebHomeScreenBranding(opts: WebHomeScreenBranding): void {
 
   const shortName = opts.homeScreenName.trim() || opts.appName.trim() || "YourPT";
   const onCoachPortal = isCoachPortalWebHost();
-  const iconHref = onCoachPortal
-    ? portalAppleTouchIconUrl()
-    : opts.homeScreenIconDataUrl || opts.logoDataUrl || defaultIconHref();
-  const manifestHref = onCoachPortal ? portalManifestUrl() : defaultManifestHref();
 
   document.title = opts.appName.trim() || "YourPT.app";
+  setMeta("apple-mobile-web-app-capable", "yes");
+  setMeta("mobile-web-app-capable", "yes");
   setMeta("apple-mobile-web-app-title", shortName);
   setMeta("theme-color", opts.themeColor);
+
+  // iOS drops out of standalone if manifest / touch-icon links change after the home-screen app launches.
+  if (isStandalonePwa()) {
+    return;
+  }
+
+  const manifestHref = onCoachPortal ? portalManifestUrl() : defaultManifestHref();
+  const iconHref = resolveAppleTouchIconHref(opts, onCoachPortal);
   setLink("apple-touch-icon", iconHref);
   setLink("manifest", manifestHref);
-}
-
-function defaultManifestHref(): string {
-  const base = (process.env.EXPO_BASE_PATH ?? "").replace(/\/$/, "");
-  const prefix = base ? (base.startsWith("/") ? base : `/${base}`) : "";
-  return `${prefix}/manifest.json`;
 }

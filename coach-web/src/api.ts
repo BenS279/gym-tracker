@@ -281,10 +281,12 @@ export function fetchCoachCheckIns(opts?: {
 export function fetchClients(opts?: {
   attention?: boolean;
   q?: string;
+  status?: CoachClient["linkStatus"];
 }): Promise<{ clients: CoachClient[] }> {
   const params = new URLSearchParams();
   if (opts?.attention) params.set("attention", "1");
   if (opts?.q) params.set("q", opts.q);
+  if (opts?.status) params.set("status", opts.status);
   const qs = params.toString();
   return apiFetch(`/clients${qs ? `?${qs}` : ""}`);
 }
@@ -358,14 +360,22 @@ export interface CoachMessage {
   body: string;
   createdAt: string;
   isMine: boolean;
+  senderName?: string;
+  senderAvatarUrl?: string | null;
 }
 
 export function fetchMessageConversations(): Promise<{ conversations: CoachConversation[] }> {
   return apiFetch("/messages/conversations");
 }
 
+export async function fetchMessageUnreadTotal(): Promise<number> {
+  const data = await fetchMessageConversations();
+  return data.conversations.reduce((sum, c) => sum + (c.unreadCount ?? 0), 0);
+}
+
 export function fetchClientMessages(clientId: string): Promise<{
   clientName: string;
+  coachAvatarUrl?: string | null;
   messages: CoachMessage[];
 }> {
   return apiFetch(`/messages/${encodeURIComponent(clientId)}`);

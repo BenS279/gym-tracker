@@ -1,10 +1,10 @@
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth";
 import { isImpersonationSession } from "./lib/adminHandoff";
 import { coachBillingBlockedMessage, isCoachBillingLocked } from "./lib/billingAccess";
 import { TrialBanner } from "./components/billing/TrialBanner";
-import { fetchDashboard } from "./api";
+import { fetchDashboard, fetchMessageUnreadTotal } from "./api";
 import { AddClientModal } from "./components/AddClientModal";
 import { Avatar } from "./components/Avatar";
 import {
@@ -31,7 +31,7 @@ const NAV_BASE = [
     icon: IconClipboard,
     badgeKey: "weeklyCheckIns" as const,
   },
-  { to: "/messaging", label: "Messaging", icon: IconMessage },
+  { to: "/messaging", label: "Messaging", icon: IconMessage, badgeKey: "messaging" as const },
   { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/emails", label: "Emails", icon: IconMail },
   { to: "/app", label: "Client app", icon: IconPhone },
@@ -103,15 +103,20 @@ function CoachNavLink({
 export function Layout() {
   const { user, logout } = useAuth();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const billingLocked = isCoachBillingLocked(user);
   const [weeklyCheckInsBadge, setWeeklyCheckInsBadge] = useState<number | null>(null);
+  const [messagingBadge, setMessagingBadge] = useState<number | null>(null);
   const [addClientOpen, setAddClientOpen] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [clientSearch, setClientSearch] = useState("");
   const mobileNavRef = useRef<HTMLDivElement>(null);
 
   const refreshBadge = useCallback(() => {
     if (billingLocked) {
       setWeeklyCheckInsBadge(null);
+      setMessagingBadge(null);
       return;
     }
     fetchDashboard()
@@ -120,6 +125,9 @@ export function Layout() {
         setWeeklyCheckInsBadge(n > 0 ? n : null);
       })
       .catch(() => setWeeklyCheckInsBadge(null));
+    fetchMessageUnreadTotal()
+      .then((n) => setMessagingBadge(n > 0 ? n : null))
+      .catch(() => setMessagingBadge(null));
   }, [billingLocked]);
 
   useEffect(() => {
@@ -130,8 +138,24 @@ export function Layout() {
   useEffect(() => {
     const onRefresh = () => refreshBadge();
     window.addEventListener("coach-dashboard-refresh", onRefresh);
-    return () => window.removeEventListener("coach-dashboard-refresh", onRefresh);
+    window.addEventListener("coach-messages-refresh", onRefresh);
+    return () => {
+      window.removeEventListener("coach-dashboard-refresh", onRefresh);
+      window.removeEventListener("coach-messages-refresh", onRefresh);
+    };
   }, [refreshBadge]);
+
+  useEffect(() => {
+    if (billingLocked) return;
+    const timer = window.setInterval(() => refreshBadge(), 15_000);
+    return () => window.clearInterval(timer);
+  }, [billingLocked, refreshBadge]);
+
+  useEffect(() => {
+    if (pathname.startsWith("/clients")) {
+      setClientSearch(searchParams.get("q") ?? "");
+    }
+  }, [pathname, searchParams]);
 
   useEffect(() => {
     setMobileNavOpen(false);
@@ -155,9 +179,12 @@ export function Layout() {
       if (item.badgeKey === "weeklyCheckIns" && weeklyCheckInsBadge != null) {
         return { ...item, badge: weeklyCheckInsBadge, badgeVariant: "accent" as const };
       }
+      if (item.badgeKey === "messaging" && messagingBadge != null) {
+        return { ...item, badge: messagingBadge, badgeVariant: "danger" as const };
+      }
       return item;
     });
-  }, [billingLocked, weeklyCheckInsBadge]);
+  }, [billingLocked, weeklyCheckInsBadge, messagingBadge]);
 
   const adminSupportSession = isImpersonationSession();
   const pageKey = pathname === "/" ? "/" : `/${pathname.split("/")[1]}`;
@@ -175,6 +202,12 @@ export function Layout() {
           title: "Coach",
           subtitle: "",
         });
+
+  function submitClientSearch(e: React.FormEvent) {
+    e.preventDefault();
+    const q = clientSearch.trim();
+    navigate(q ? `/clients?q=${encodeURIComponent(q)}` : "/clients");
+  }
 
   return (
     <div className="coach-shell">
@@ -242,12 +275,18 @@ export function Layout() {
             </div>
             <div className="topbar-search">
               {billingLocked ? null : (
-                <label style={{ position: "relative", display: "block" }}>
+                <form onSubmit={submitClientSearch} style={{ position: "relative", display: "block" }}>
                   <span style={{ position: "absolute", left: 10, top: 10, color: "var(--muted)" }}>
                     <IconSearch />
                   </span>
-                  <input type="search" placeholder="Search clients…" aria-label="Search clients" />
-                </label>
+                  <input
+                    type="search"
+                    placeholder="Search clients…"
+                    aria-label="Search clients"
+                    value={clientSearch}
+                    onChange={(e) => setClientSearch(e.target.value)}
+                  />
+                </form>
               )}
             </div>
           </div>
