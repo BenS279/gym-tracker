@@ -53,8 +53,14 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       return;
     }
 
+    if (user.mustResetPassword) {
+      setActive(false);
+      setReady(true);
+      return;
+    }
+
     let cancelled = false;
-    void hasCompletedOnboarding().then((done) => {
+    void hasCompletedOnboarding(user.id).then((done) => {
       if (cancelled) return;
       setActive(!done);
       setStepIndex(0);
@@ -64,7 +70,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     return () => {
       cancelled = true;
     };
-  }, [user?.id]);
+  }, [user?.id, user?.mustResetPassword]);
 
   const navigateToStep = useCallback((step: OnboardingTourStep) => {
     router.replace(step.navigateTo as never);
@@ -76,17 +82,17 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   }, [active, currentStep?.id, finishing, navigateToStep]);
 
   const complete = useCallback(async () => {
-    if (finishing) return;
+    if (finishing || !user?.id) return;
     setFinishing(true);
     try {
-      await markOnboardingComplete();
+      await markOnboardingComplete(user.id);
       setActive(false);
       setStepIndex(0);
       router.replace("/(tabs)");
     } finally {
       setFinishing(false);
     }
-  }, [finishing]);
+  }, [finishing, user?.id]);
 
   const skip = useCallback(async () => {
     await complete();
