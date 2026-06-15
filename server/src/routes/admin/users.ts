@@ -28,7 +28,7 @@ import {
   type CoachSubscriptionStatus,
 } from "../../services/coach-subscription.js";
 import { sendCoachBillingReminderEmail } from "../../services/billing-emails.js";
-import { generateUniqueCoachCode } from "../../lib/coach-code.js";
+import { ensureCoachReferralCode } from "../../lib/coach-code.js";
 import {
   usersHasCoachCode,
   usersHasEmail,
@@ -83,12 +83,7 @@ async function getUserRow(id: string) {
   );
   const row = res.rows[0] ?? null;
   if (row?.role === "coach" && !row.coach_code && (await usersHasCoachCode())) {
-    const code = await generateUniqueCoachCode(row.display_name);
-    await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
-      row.id,
-      code,
-    ]);
-    row.coach_code = code;
+    row.coach_code = (await ensureCoachReferralCode(row.id)) ?? row.coach_code;
   }
   return row;
 }
@@ -223,11 +218,7 @@ adminUsersRoutes.patch("/:id/role", async (c) => {
           [id]
         );
         if (!codeRow.rows[0]?.coach_code) {
-          const code = await generateUniqueCoachCode(user.display_name);
-          await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
-            id,
-            code,
-          ]);
+          await ensureCoachReferralCode(id);
         }
       }
     }
@@ -297,6 +288,13 @@ adminUsersRoutes.post("/:id/coach-impersonate", async (c) => {
       displayName: state.displayName,
     });
 
+    const coachCode = await ensureCoachReferralCode(coachId);
+    const emailCol = (await usersHasEmail()) ? "email" : "NULL::varchar AS email";
+    const profile = await query<{ email: string | null }>(
+      `SELECT ${emailCol} FROM users WHERE id = $1 LIMIT 1`,
+      [coachId]
+    );
+
     await recordAdminAudit(adminId, "coach.impersonate", {
       targetType: "user",
       targetId: coachId,
@@ -311,6 +309,8 @@ adminUsersRoutes.post("/:id/coach-impersonate", async (c) => {
         username: state.username,
         displayName: state.displayName,
         role: "coach",
+        coachCode: coachCode ?? null,
+        email: profile.rows[0]?.email ?? null,
       },
     });
   } catch (err) {

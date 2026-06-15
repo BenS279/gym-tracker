@@ -35,17 +35,6 @@ interface ClientAppContextValue {
 
 const ClientAppContext = createContext<ClientAppContextValue | null>(null);
 
-async function readCachedConfig(): Promise<CoachClientAppConfig | null> {
-  try {
-    const raw = await AsyncStorage.getItem(CONFIG_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CoachClientAppConfig;
-    return parsed?.version === 1 ? parsed : null;
-  } catch {
-    return null;
-  }
-}
-
 export function ClientAppProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [coached, setCoached] = useState(false);
@@ -115,10 +104,13 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
       })();
       return;
     }
-    if (user) return;
-    void readCachedConfig().then((cached) => {
-      if (cached) setConfig(cached);
-    });
+    if (!user) {
+      setCoached(false);
+      setConfig(null);
+      setPortalError(null);
+      void AsyncStorage.removeItem(CONFIG_CACHE_KEY);
+      return;
+    }
   }, [user, applyPreviewConfig, loadPortalConfig, portalSlug]);
 
   const refresh = useCallback(async () => {
@@ -132,6 +124,8 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
     }
     if (!user) {
       setCoached(false);
+      setConfig(null);
+      setPortalError(null);
       return;
     }
     setLoading(true);
@@ -146,7 +140,6 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
       } else {
         await AsyncStorage.removeItem(CONFIG_CACHE_KEY);
       }
-      setPortalError(null);
     } catch {
       setCoached(false);
     } finally {
@@ -160,6 +153,7 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (Platform.OS !== "web" || !config) return;
+    if (!isCoachPortal && !user) return;
     const branding = config.branding;
     const theme = config.theme;
     applyWebHomeScreenBranding({
@@ -170,7 +164,7 @@ export function ClientAppProvider({ children }: { children: React.ReactNode }) {
       themeColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
       backgroundColor: theme?.backgroundColor || (theme?.mode === "light" ? "#f6f7fb" : "#0b0f19"),
     });
-  }, [config]);
+  }, [config, isCoachPortal, user]);
 
   const value = useMemo(
     () => ({

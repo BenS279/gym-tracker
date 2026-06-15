@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
 import {
+  readPortalRequestHost,
   readPortalSlugFromRequest,
-  readRequestHost,
 } from "../lib/coach-portal-host.js";
 import {
   defaultCoachClientAppConfig,
@@ -38,7 +38,7 @@ async function resolvePortalContext(c: {
     query: (name: string) => string | undefined;
   };
 }) {
-  const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
+  const host = readPortalRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
   const slug = readPortalSlugFromRequest(host, c.req.query("slug"));
   if (!slug) return null;
 
@@ -59,7 +59,7 @@ function portalAssetQuery(c: {
 function resolvePortalWebOrigin(c: {
   req: { header: (name: string) => string | undefined };
 }): string | null {
-  const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
+  const host = readPortalRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
   if (!host) return null;
   const hostname = host.split(":")[0]?.trim().toLowerCase();
   if (!hostname) return null;

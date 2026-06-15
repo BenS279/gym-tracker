@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { coachPortalRootDomain } from "../../lib/coach-portal-host.js";
 import { parseJsonBody, rethrowHttpException } from "../../lib/http.js";
-import { coachPortalAuthMiddleware, getCoachUserId } from "../../middleware/coach-auth.js";
+import { coachPortalAuthMiddleware, getCoachRole, getCoachUserId } from "../../middleware/coach-auth.js";
 import {
   checkCoachPortalAvailability,
   deleteCoachPortal,
@@ -42,6 +42,15 @@ coachPortalRoutes.get("/check", async (c) => {
 
 coachPortalRoutes.put("/", async (c) => {
   const coachId = getCoachUserId(c);
+  if (getCoachRole(c) === "admin") {
+    return c.json(
+      {
+        error:
+          "Open a coach’s dashboard from the admin site to manage that coach’s portal.",
+      },
+      403
+    );
+  }
   try {
     const body = await parseJsonBody(c);
     const subdomain = String(body.subdomain ?? "").trim();

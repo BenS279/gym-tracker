@@ -23,7 +23,7 @@ import {
   setStoredRefreshToken,
 } from "../src/lib/authStorage";
 import { notifyAuthSessionChanged } from "../src/lib/authEvents";
-import { isCoachPortalHost } from "../src/lib/coachPortal";
+import { getCoachPortalSlugFromHost, isCoachPortalHost } from "../src/lib/coachPortal";
 
 export default function SignupScreen() {
   const colors = useColors();
@@ -52,6 +52,7 @@ export default function SignupScreen() {
     setSubmitting(true);
     setError("");
     try {
+      const portalSlug = getCoachPortalSlugFromHost();
       const data = await apiFetch<LoginResponse & { coachCode?: string | null }>(
         "/auth/register",
         {
@@ -65,6 +66,7 @@ export default function SignupScreen() {
             coachCode: coachCode.trim() || undefined,
             acceptTerms: true,
             client: "native",
+            ...(portalSlug ? { portalSlug } : {}),
           },
         }
       );

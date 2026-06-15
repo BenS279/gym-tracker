@@ -64,6 +64,15 @@ coachClientsRoutes.get("/", async (c) => {
 coachClientsRoutes.post("/", async (c) => {
   const coachId = getCoachUserId(c);
   const isAdmin = getCoachRole(c) === "admin";
+  if (isAdmin) {
+    return c.json(
+      {
+        error:
+          "Open a coach’s dashboard from the admin site to add clients to that coach.",
+      },
+      403
+    );
+  }
   try {
     const body = await parseJsonBody(c);
     const result = await linkOrCreateCoachClient(coachId, isAdmin, body);

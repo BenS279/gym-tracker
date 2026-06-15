@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiFetch, setAuthTokenGetter } from "../api/client";
 import { notifyAuthSessionChanged } from "../lib/authEvents";
 import {
@@ -18,8 +19,11 @@ import { logoutApiSession } from "../api/client";
 import type { AuthUser, LoginResponse, MeResponse } from "../lib/authTypes";
 import { startActivityPing } from "../lib/activityPing";
 import { applyDevCoachingOverlay, loadDevCoaching } from "../lib/devCoaching";
+import { getCoachPortalSlugFromHost } from "../lib/coachPortal";
 import { isCoachPreviewActive } from "../lib/coachPreview";
 import { COACH_PREVIEW_DEMO_USER } from "../lib/coachPreviewMock";
+
+const MEMBER_CONFIG_CACHE_KEY = "gymTracker.clientAppConfig.v1";
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -100,9 +104,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id, user?.mustResetPassword]);
 
   const login = useCallback(async (username: string, password: string) => {
+    const portalSlug = getCoachPortalSlugFromHost();
     const data = await apiFetch<LoginResponse>("/auth/login", {
       method: "POST",
-      body: { username, password, client: "native" },
+      body: {
+        username,
+        password,
+        client: "native",
+        ...(portalSlug ? { portalSlug } : {}),
+      },
     });
     await setStoredAuthToken(data.token);
     if (data.refreshToken) {
@@ -117,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     await logoutApiSession();
+    await AsyncStorage.removeItem(MEMBER_CONFIG_CACHE_KEY);
     setUser(null);
     notifyAuthSessionChanged();
   }, []);

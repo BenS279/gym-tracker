@@ -11,6 +11,8 @@ export interface AdminHandoffSession {
     username: string;
     displayName: string;
     role: string;
+    coachCode?: string | null;
+    email?: string | null;
   };
 }
 

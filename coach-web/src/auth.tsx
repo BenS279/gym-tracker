@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { authLogin, authMe, getToken, setToken } from "./api";
 import { consumeAdminHandoff } from "./lib/adminHandoff";
 import {
@@ -50,6 +50,7 @@ function toCoachUser(u: {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<CoachUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const coachCodeRetryRef = useRef(false);
 
   const refreshUser = useCallback(async () => {
     if (!getToken()) {
@@ -97,6 +98,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (handoff) {
           setToken(handoff.token);
           setUser(toCoachUser(handoff.user));
+          await refreshUser();
           return;
         }
         await refreshUser();
@@ -106,13 +108,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
   }, [refreshUser]);
 
+  useEffect(() => {
+    if (loading || !user || user.role !== "coach" || user.coachCode || coachCodeRetryRef.current) {
+      return;
+    }
+    coachCodeRetryRef.current = true;
+    void refreshUser();
+  }, [loading, user, refreshUser]);
+
   const login = useCallback(async (username: string, password: string) => {
     const data = await authLogin(username, password);
     setToken(data.token);
-    setUser(toCoachUser(data.user));
-  }, []);
+    await refreshUser();
+  }, [refreshUser]);
 
   const logout = useCallback(() => {
+    coachCodeRetryRef.current = false;
     void logoutSession();
     setToken(null);
     setUser(null);

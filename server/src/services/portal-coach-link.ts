@@ -1,7 +1,20 @@
 import { query } from "../db.js";
-import { coachClientsTableExists } from "../lib/db-schema.js";
+import { coachClientLinkRequestsTableExists, coachClientsTableExists } from "../lib/db-schema.js";
+import { getCoachPortalBySubdomain } from "./coach-portals.js";
 
 export type MemberPortalLoginResult = "allowed" | "wrong_coach";
+
+async function reactivateCoachClientLink(
+  clientId: string,
+  coachId: string
+): Promise<void> {
+  await query(
+    `UPDATE coach_clients
+     SET status = 'active', coach_manages_plans = COALESCE(coach_manages_plans, TRUE)
+     WHERE client_id = $1 AND coach_id = $2`,
+    [clientId, coachId]
+  );
+}
 
 /**
  * Resolve whether a member may sign in on a coach-branded portal host.
@@ -9,38 +22,63 @@ export type MemberPortalLoginResult = "allowed" | "wrong_coach";
  */
 export async function resolveMemberPortalLogin(
   clientId: string,
-  portalCoachId: string
+  portalCoachId: string,
+  portalSlug?: string | null
 ): Promise<MemberPortalLoginResult> {
   if (!(await coachClientsTableExists())) {
     return "wrong_coach";
   }
 
-  const direct = await query<{ status: string }>(
-    `SELECT status FROM coach_clients
-     WHERE client_id = $1 AND coach_id = $2
-     LIMIT 1`,
-    [clientId, portalCoachId]
+  let effectivePortalCoachId = portalCoachId;
+  if (portalSlug?.trim()) {
+    const portal = await getCoachPortalBySubdomain(portalSlug);
+    if (portal) {
+      effectivePortalCoachId = portal.coachId;
+    }
+  }
+
+  const assigned = await query<{ coach_id: string; status: string }>(
+    `SELECT coach_id, status FROM coach_clients WHERE client_id = $1 LIMIT 1`,
+    [clientId]
   );
-  const directRow = direct.rows[0];
-  if (directRow) {
-    if (directRow.status !== "active") {
-      await query(
-        `UPDATE coach_clients
-         SET status = 'active', coach_manages_plans = COALESCE(coach_manages_plans, TRUE)
-         WHERE client_id = $1 AND coach_id = $2`,
-        [clientId, portalCoachId]
-      );
+  const assignedRow = assigned.rows[0];
+  if (assignedRow?.coach_id === effectivePortalCoachId) {
+    if (assignedRow.status !== "active") {
+      await reactivateCoachClientLink(clientId, effectivePortalCoachId);
     }
     return "allowed";
   }
 
-  const otherCoach = await query<{ coach_id: string }>(
-    `SELECT coach_id FROM coach_clients
-     WHERE client_id = $1 AND status = 'active'
-     LIMIT 1`,
-    [clientId]
-  );
-  if (otherCoach.rows[0] && otherCoach.rows[0].coach_id !== portalCoachId) {
+  if (
+    assignedRow &&
+    assignedRow.coach_id !== effectivePortalCoachId &&
+    assignedRow.status === "active"
+  ) {
+    return "wrong_coach";
+  }
+
+  if (await coachClientLinkRequestsTableExists()) {
+    const accepted = await query<{ coach_id: string }>(
+      `SELECT coach_id FROM coach_client_link_requests
+       WHERE client_id = $1 AND coach_id = $2 AND status = 'accepted'
+       LIMIT 1`,
+      [clientId, effectivePortalCoachId]
+    );
+    if (accepted.rows[0]) {
+      await query(
+        `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+         VALUES ($1, $2, 'active', TRUE)
+         ON CONFLICT (client_id) DO UPDATE SET
+           coach_id = EXCLUDED.coach_id,
+           status = 'active',
+           coach_manages_plans = EXCLUDED.coach_manages_plans`,
+        [effectivePortalCoachId, clientId]
+      );
+      return "allowed";
+    }
+  }
+
+  if (assignedRow && assignedRow.status === "active") {
     return "wrong_coach";
   }
 
@@ -51,7 +89,7 @@ export async function resolveMemberPortalLogin(
        coach_id = EXCLUDED.coach_id,
        status = 'active',
        coach_manages_plans = EXCLUDED.coach_manages_plans`,
-    [portalCoachId, clientId]
+    [effectivePortalCoachId, clientId]
   );
 
   return "allowed";
@@ -75,13 +113,12 @@ export async function linkMemberToPortalCoach(
     return;
   }
 
-  const otherCoach = await query<{ coach_id: string }>(
-    `SELECT coach_id FROM coach_clients
-     WHERE client_id = $1 AND status = 'active'
-     LIMIT 1`,
+  const assigned = await query<{ coach_id: string; status: string }>(
+    `SELECT coach_id, status FROM coach_clients WHERE client_id = $1 LIMIT 1`,
     [clientId]
   );
-  if (otherCoach.rows[0] && otherCoach.rows[0].coach_id !== portalCoachId) {
+  const assignedRow = assigned.rows[0];
+  if (assignedRow?.status === "active" && assignedRow.coach_id !== portalCoachId) {
     return;
   }
 

@@ -87,3 +87,26 @@ export function readRequestHost(
 ): string | undefined {
   return forwardedHost?.trim() || hostHeader?.trim() || undefined;
 }
+
+/** Prefer the host that identifies a coach portal when proxy headers disagree. */
+export function readPortalRequestHost(
+  hostHeader: string | undefined,
+  forwardedHost: string | undefined
+): string | undefined {
+  const host = hostHeader?.trim();
+  const forwarded = forwardedHost?.trim();
+  if (host && forwarded && host !== forwarded) {
+    if (parseCoachPortalSlugFromHost(forwarded)) return forwarded;
+    if (parseCoachPortalSlugFromHost(host)) return host;
+  }
+  return readRequestHost(hostHeader, forwardedHost);
+}
+
+export function parseHostFromUrl(value: string | undefined): string | undefined {
+  if (!value?.trim()) return undefined;
+  try {
+    return new URL(value).host;
+  } catch {
+    return undefined;
+  }
+}

@@ -34,7 +34,7 @@ import {
   previewCoachClientLinkRequest,
 } from "../services/coach-client-link-request.js";
 import { updateUserProfile } from "../services/user-profile.js";
-import { generateUniqueCoachCode } from "../lib/coach-code.js";
+import { ensureCoachReferralCode } from "../lib/coach-code.js";
 import { linkMemberToCoachByCode } from "../services/member-coach-link.js";
 import {
   getMemberBillingAccess,
@@ -174,13 +174,8 @@ async function loadAuthUserRow(userId: string) {
     [userId]
   );
   const row = res.rows[0] ?? null;
-  if (row?.role === "coach" && !row.coach_code && (await usersHasCoachCode())) {
-    const code = await generateUniqueCoachCode(row.display_name);
-    await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
-      row.id,
-      code,
-    ]);
-    row.coach_code = code;
+  if (row?.role === "coach") {
+    row.coach_code = (await ensureCoachReferralCode(row.id)) ?? row.coach_code;
   }
   return row;
 }
@@ -190,26 +185,31 @@ export const authRoutes = new Hono();
 authRoutes.post("/login", async (c) => {
   try {
     const body = await parseJsonBody(c);
-    const result = await attemptLogin(c, body.username, body.password);
+    const result = await attemptLogin(c, body.username, body.password, {
+      portalSlug: String(body.portalSlug ?? "").trim() || null,
+    });
 
     if (!result.ok) {
       return c.json({ error: result.message }, result.status as 400 | 401 | 403 | 429);
     }
 
-    const user = result.user;
+    const row = await loadAuthUserRow(result.user.id);
+    if (!row) {
+      return c.json({ error: "User not found." }, 404);
+    }
 
     if (await usersHasLastLoginAt()) {
-      await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
+      await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [row.id]);
     }
-    await touchUserActive(user.id);
+    await touchUserActive(row.id);
 
     const includeRefreshInBody = body.client === "native" || body.client === "mobile";
     const session = await issueAuthSession(
       c,
       {
-        id: user.id,
-        username: user.username,
-        displayName: user.display_name,
+        id: row.id,
+        username: row.username,
+        displayName: row.display_name,
       },
       { includeRefreshInBody }
     );
@@ -218,8 +218,8 @@ authRoutes.post("/login", async (c) => {
       token: session.token,
       expiresIn: session.expiresIn,
       refreshToken: session.refreshToken,
-      user: await publicAuthUserWithCoaching(user),
-      mustResetPassword: user.must_reset_password,
+      user: await publicAuthUserWithCoaching(row),
+      mustResetPassword: row.must_reset_password,
     });
   } catch (err) {
     rethrowHttpException(err);
@@ -325,7 +325,10 @@ authRoutes.post("/register", async (c) => {
       return c.json({ error: "Too many sign-up attempts. Try again later." }, 429);
     }
 
-    const portalCoachId = await resolvePortalCoachIdFromRequest(c);
+    const portalCoachId = await resolvePortalCoachIdFromRequest(
+      c,
+      String(body.portalSlug ?? "").trim() || null
+    );
 
     const registered = await registerUser({
       role: role === "coach" ? "coach" : "user",

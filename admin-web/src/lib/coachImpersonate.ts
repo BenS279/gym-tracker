@@ -10,6 +10,8 @@ interface CoachHandoffPayload {
     username: string;
     displayName: string;
     role: "coach";
+    coachCode?: string | null;
+    email?: string | null;
   };
   at: number;
 }

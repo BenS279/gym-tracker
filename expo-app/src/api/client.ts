@@ -2,6 +2,7 @@ import { Platform } from "react-native";
 import { resolveApiBaseUrl } from "../config/env";
 import { isCoachPreviewActive } from "../lib/coachPreview";
 import { coachPreviewApiFetch } from "../lib/coachPreviewMock";
+import { getCoachPortalSlugFromHost } from "../lib/coachPortal";
 import { withFetchHeaders } from "../lib/devDate";
 import type { RefreshResponse } from "../lib/authTypes";
 import {
@@ -84,6 +85,11 @@ export async function apiFetch<T = unknown>(
     ...devHeaders,
     ...(options.headers as Record<string, string> | undefined),
   };
+
+  const portalSlug = getCoachPortalSlugFromHost();
+  if (portalSlug && !headers["X-Coach-Portal-Slug"] && !headers["x-coach-portal-slug"]) {
+    headers["X-Coach-Portal-Slug"] = portalSlug;
+  }
 
   if (authToken) {
     headers.Authorization = `Bearer ${authToken}`;

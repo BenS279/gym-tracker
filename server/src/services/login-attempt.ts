@@ -75,7 +75,7 @@ export async function attemptLogin(
   c: Context,
   rawUsername: unknown,
   rawPassword: unknown,
-  opts: { requireAdmin?: boolean; checkPortal?: boolean } = {}
+  opts: { requireAdmin?: boolean; checkPortal?: boolean; portalSlug?: string | null } = {}
 ): Promise<LoginAttemptResult> {
   const input = validateLoginCredentialsInput(rawUsername, rawPassword);
   if (!input.ok) {
@@ -142,10 +142,14 @@ export async function attemptLogin(
   }
 
   if (opts.checkPortal !== false && !opts.requireAdmin) {
-    const portal = await checkPortalLoginAllowed(c, {
-      id: user.id,
-      role: state.role,
-    });
+    const portal = await checkPortalLoginAllowed(
+      c,
+      {
+        id: user.id,
+        role: state.role,
+      },
+      opts.portalSlug
+    );
     if (!portal.allowed) {
       return fail(c, {
         username,

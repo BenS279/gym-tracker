@@ -2,8 +2,11 @@ import type { Context } from "hono";
 import type { LoginFailureReason } from "./login-failure.js";
 import {
   coachPortalRootDomain,
+  normalizePortalSubdomain,
   parseCoachPortalSlugFromHost,
-  readRequestHost,
+  parseHostFromUrl,
+  readPortalRequestHost,
+  readPortalSlugFromRequest,
 } from "./coach-portal-host.js";
 import { jsonError } from "./http.js";
 import {
@@ -17,19 +20,36 @@ export type PortalLoginCheck =
   | { allowed: true }
   | { allowed: false; reason: LoginFailureReason; message: string };
 
-export async function resolvePortalCoachIdFromRequest(c: Context): Promise<string | null> {
-  const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
-  const origin = c.req.header("origin");
-  const originHost = origin ? (() => {
-    try {
-      return new URL(origin).host;
-    } catch {
-      return undefined;
-    }
-  })() : undefined;
+export function resolvePortalSlugFromRequest(
+  c: Context,
+  explicitSlug?: string | null
+): string | null {
+  const fromClient = normalizePortalSubdomain(String(explicitSlug ?? "").trim());
+  if (fromClient) return fromClient;
 
-  const slug =
-    parseCoachPortalSlugFromHost(host) ?? parseCoachPortalSlugFromHost(originHost);
+  const headerSlug = normalizePortalSubdomain(c.req.header("x-coach-portal-slug") ?? "");
+  if (headerSlug) return headerSlug;
+
+  const host = readPortalRequestHost(
+    c.req.header("host"),
+    c.req.header("x-forwarded-host")
+  );
+  const fromHost = readPortalSlugFromRequest(host, c.req.query("slug"));
+  if (fromHost) return fromHost;
+
+  const originHost = parseHostFromUrl(c.req.header("origin"));
+  const fromOrigin = parseCoachPortalSlugFromHost(originHost);
+  if (fromOrigin) return fromOrigin;
+
+  const refererHost = parseHostFromUrl(c.req.header("referer"));
+  return parseCoachPortalSlugFromHost(refererHost);
+}
+
+export async function resolvePortalCoachIdFromRequest(
+  c: Context,
+  explicitSlug?: string | null
+): Promise<string | null> {
+  const slug = resolvePortalSlugFromRequest(c, explicitSlug);
   if (!slug) return null;
 
   const portal = await getCoachPortalBySubdomain(slug);
@@ -38,9 +58,14 @@ export async function resolvePortalCoachIdFromRequest(c: Context): Promise<strin
 
 export async function checkPortalLoginAllowed(
   c: Context,
-  user: { id: string; role: UserRole }
+  user: { id: string; role: UserRole },
+  explicitSlug?: string | null
 ): Promise<PortalLoginCheck> {
-  const portalCoachId = await resolvePortalCoachIdFromRequest(c);
+  const portalSlug = resolvePortalSlugFromRequest(c, explicitSlug);
+  const portalCoachId = portalSlug
+    ? (await getCoachPortalBySubdomain(portalSlug))?.coachId ?? null
+    : await resolvePortalCoachIdFromRequest(c, explicitSlug);
+
   if (!portalCoachId) return { allowed: true };
 
   if (user.role === "coach") {
@@ -66,7 +91,11 @@ export async function checkPortalLoginAllowed(
     };
   }
 
-  const portalAccess = await resolveMemberPortalLogin(user.id, portalCoachId);
+  const portalAccess = await resolveMemberPortalLogin(
+    user.id,
+    portalCoachId,
+    portalSlug
+  );
   if (portalAccess === "wrong_coach") {
     return {
       allowed: false,
@@ -80,9 +109,10 @@ export async function checkPortalLoginAllowed(
 
 export async function assertPortalLoginAllowed(
   c: Context,
-  user: { id: string; role: UserRole }
+  user: { id: string; role: UserRole },
+  explicitSlug?: string | null
 ): Promise<void> {
-  const check = await checkPortalLoginAllowed(c, user);
+  const check = await checkPortalLoginAllowed(c, user, explicitSlug);
   if (!check.allowed) {
     jsonError(403, check.message);
   }
