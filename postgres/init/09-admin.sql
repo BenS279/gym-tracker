@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS login_events (
   user_id VARCHAR(64),
   username VARCHAR(64) NOT NULL,
   success BOOLEAN NOT NULL,
+  failure_reason VARCHAR(64),
   ip_address VARCHAR(45),
   user_agent TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -32,6 +33,10 @@ CREATE TABLE IF NOT EXISTS login_events (
 
 CREATE INDEX IF NOT EXISTS idx_login_events_created
   ON login_events (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_login_events_user_failed
+  ON login_events (user_id, created_at DESC)
+  WHERE success = FALSE;
 
 CREATE TABLE IF NOT EXISTS admin_audit_log (
   id BIGSERIAL PRIMARY KEY,

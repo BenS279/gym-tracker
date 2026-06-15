@@ -56,6 +56,18 @@ function portalAssetQuery(c: {
   return slug ? `?slug=${encodeURIComponent(slug)}` : "";
 }
 
+function resolvePortalWebOrigin(c: {
+  req: { header: (name: string) => string | undefined };
+}): string | null {
+  const host = readRequestHost(c.req.header("host"), c.req.header("x-forwarded-host"));
+  if (!host) return null;
+  const hostname = host.split(":")[0]?.trim().toLowerCase();
+  if (!hostname) return null;
+  const proto =
+    c.req.header("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() || "https";
+  return `${proto}://${hostname}`;
+}
+
 publicPortalRoutes.get("/", async (c) => {
   try {
     const ctx = await resolvePortalContext(c);
@@ -91,7 +103,13 @@ publicPortalRoutes.get("/manifest.webmanifest", async (c) => {
 
     const apiPrefix = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
     const iconUrl = `${apiPrefix}/public/portal/apple-touch-icon${portalAssetQuery(c)}`;
-    const manifest = buildWebAppManifest(ctx.config, { iconUrl });
+    const origin = resolvePortalWebOrigin(c);
+    const appRoot = origin ? `${origin}/` : "/";
+    const manifest = buildWebAppManifest(ctx.config, {
+      iconUrl,
+      startUrl: appRoot,
+      scope: appRoot,
+    });
     c.header("Cache-Control", "public, max-age=60");
     return c.json(manifest, 200, {
       "Content-Type": "application/manifest+json; charset=utf-8",

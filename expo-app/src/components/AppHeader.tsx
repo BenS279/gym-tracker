@@ -126,10 +126,7 @@ function renderLayoutItem(
 
   return (
     <View key={item.el.key} style={styles.headerItem}>
-      {renderHeaderElementContent(item.el.key, {
-        ...opts,
-        compact: item.el.moduleSize === "half",
-      })}
+      {renderHeaderElementContent(item.el.key, opts)}
     </View>
   );
 }
@@ -144,25 +141,25 @@ function DashboardHeaderBar({
   logoUrl: string | null;
 }) {
   const colors = useColors();
-  const items = layoutHeaderElements(sortHeaderElements(elements.filter((el) => el.enabled)));
-  const rowParts: React.ReactNode[] = [];
-  let flexSpacerAdded = false;
-
-  for (const item of items) {
-    const primary = item.type === "pair" ? item.els[0] : item.el;
-    if (
-      !flexSpacerAdded &&
-      (primary.align === "end" || primary.align === "center")
-    ) {
-      rowParts.push(<View key="header-flex-spacer" style={styles.headerSpacer} />);
-      flexSpacerAdded = true;
-    }
-    rowParts.push(renderLayoutItem(item, { brandTitle, logoUrl, colors }));
-  }
+  const enabled = sortHeaderElements(elements.filter((el) => el.enabled));
+  const startZone = layoutHeaderElements(enabled.filter((el) => el.align === "start"));
+  const centerZone = layoutHeaderElements(enabled.filter((el) => el.align === "center"));
+  const endZone = layoutHeaderElements(enabled.filter((el) => el.align === "end"));
+  const renderOpts = { brandTitle, logoUrl, colors };
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.dashboardBar}>{rowParts}</View>
+      <View style={styles.dashboardBar}>
+        <View style={styles.headerZoneStart}>
+          {startZone.map((item) => renderLayoutItem(item, renderOpts))}
+        </View>
+        <View style={styles.headerZoneCenter}>
+          {centerZone.map((item) => renderLayoutItem(item, renderOpts))}
+        </View>
+        <View style={styles.headerZoneEnd}>
+          {endZone.map((item) => renderLayoutItem(item, renderOpts))}
+        </View>
+      </View>
     </View>
   );
 }
@@ -258,12 +255,29 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     minHeight: 44,
-    gap: 8,
     width: "100%",
   },
-  headerSpacer: {
+  headerZoneStart: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 0,
+  },
+  headerZoneCenter: {
     flex: 1,
-    minWidth: 4,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    minWidth: 0,
+    paddingHorizontal: 4,
+  },
+  headerZoneEnd: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 8,
+    flexShrink: 0,
   },
   headerItem: {
     flexShrink: 0,

@@ -20,6 +20,7 @@ import {
 import { getAdminId } from "../../middleware/admin-auth.js";
 import { recordAdminAudit } from "../../services/admin-audit.js";
 import { hardDeleteUserAccount } from "../../services/delete-user-account.js";
+import { listFailedLoginEventsForUser } from "../../services/login-events.js";
 import {
   ensureCoachSubscription,
   getCoachSubscription,
@@ -348,6 +349,7 @@ adminUsersRoutes.get("/:id", async (c) => {
         email: row.email ?? null,
         coachCode: row.coach_code ?? null,
       },
+      failedLogins: await listFailedLoginEventsForUser(id, row.username),
       stats: {
         dailyLogCount: Number(dailyRes.rows[0]?.c) || 0,
         workoutSessionCount: Number(sessionRes.rows[0]?.c) || 0,

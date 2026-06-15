@@ -95,6 +95,12 @@ export function headerElementsForEditor(header: ClientAppHeader): HeaderElement[
   );
 }
 
+/** Default slot when a header module is shown in the bar. */
+export function defaultHeaderElementAlign(key: HeaderElementKey): HeaderElementAlign {
+  if (key === "notifications" || key === "settings") return "end";
+  return "start";
+}
+
 /** Suggest left / center / right from position in the visible header row. */
 export function normalizeHeaderAligns(elements: HeaderElement[]): HeaderElement[] {
   const enabled = sortHeaderElements(elements.filter((el) => el.enabled));
@@ -251,7 +257,7 @@ export function pairHeaderElements(
     return idx != null ? { ...el, order: idx } : el;
   });
 
-  return normalizeHeaderAligns(patched);
+  return patched;
 }
 
 export function unpairHeaderElement(
@@ -336,7 +342,7 @@ export function moveHeaderElementInLayout(
     return idx != null ? { ...el, order: idx } : el;
   });
 
-  return normalizeHeaderAligns(patched);
+  return patched;
 }
 
 export function moveHeaderLayoutItem(
@@ -361,7 +367,7 @@ export function moveHeaderLayoutItem(
     return idx != null ? { ...el, order: idx } : el;
   });
 
-  return normalizeHeaderAligns(patched);
+  return patched;
 }
 
 export function patchHeaderElement(

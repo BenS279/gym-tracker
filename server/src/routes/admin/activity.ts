@@ -1,6 +1,13 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
+import {
+  adminLoginFailureLabel,
+} from "../../lib/login-failure.js";
+import {
+  loginEventsHasFailureReasonColumn,
+  loginEventsTableExists,
+} from "../../lib/db-schema.js";
 
 export const adminActivityRoutes = new Hono();
 
@@ -8,16 +15,23 @@ adminActivityRoutes.get("/", async (c) => {
   try {
     const limit = Math.min(100, Math.max(1, Number(c.req.query("limit") || 30)));
 
+    const hasFailureReason =
+      (await loginEventsTableExists()) && (await loginEventsHasFailureReasonColumn());
+    const failureReasonSelect = hasFailureReason
+      ? "failure_reason"
+      : "NULL::varchar AS failure_reason";
+
     const [logins, audits, userCounts] = await Promise.all([
       query<{
         id: string;
         user_id: string | null;
         username: string;
         success: boolean;
+        failure_reason: string | null;
         ip_address: string | null;
         created_at: Date;
       }>(
-        `SELECT id::text, user_id, username, success, ip_address, created_at
+        `SELECT id::text, user_id, username, success, ${failureReasonSelect}, ip_address, created_at
          FROM login_events
          ORDER BY created_at DESC
          LIMIT $1`,
@@ -60,6 +74,8 @@ adminActivityRoutes.get("/", async (c) => {
         userId: r.user_id,
         username: r.username,
         success: r.success,
+        failureReason: r.failure_reason,
+        failureReasonLabel: adminLoginFailureLabel(r.failure_reason),
         ipAddress: r.ip_address,
         createdAt: r.created_at.toISOString(),
       })),

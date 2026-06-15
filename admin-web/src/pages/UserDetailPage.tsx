@@ -59,6 +59,16 @@ function formatAdminSubscriptionStatus(sub: CoachSubscription): ReactNode {
   );
 }
 
+interface FailedLoginEvent {
+  id: string;
+  username: string;
+  failureReason: string | null;
+  failureReasonLabel: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  createdAt: string;
+}
+
 interface UserDetail {
   user: {
     id: string;
@@ -76,6 +86,7 @@ interface UserDetail {
     email: string | null;
     coachCode: string | null;
   };
+  failedLogins: FailedLoginEvent[];
   subscription: CoachSubscription | null;
   stats: {
     dailyLogCount: number;
@@ -388,6 +399,24 @@ export function UserDetailPage() {
           </p>
         ) : null}
         {u.blockedReason ? <p className="muted">Block reason: {u.blockedReason}</p> : null}
+      </div>
+
+      <div className="card">
+        <h2>Failed sign-in attempts</h2>
+        {data.failedLogins.length === 0 ? (
+          <p className="muted">No failed sign-in attempts recorded.</p>
+        ) : (
+          <ul className="activity-list">
+            {data.failedLogins.map((e) => (
+              <li key={e.id}>
+                <strong>{e.failureReasonLabel}</strong>
+                {e.username !== u.username ? <> · tried as {e.username}</> : null}
+                {e.ipAddress ? <> · {e.ipAddress}</> : null} ·{" "}
+                {new Date(e.createdAt).toLocaleString()}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {!isDeleted ? (

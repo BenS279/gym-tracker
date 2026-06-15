@@ -32,8 +32,8 @@ export function buildWebAppManifest(
     orientation: "portrait",
     theme_color: themeColor,
     background_color: themeColor,
-    start_url: opts.startUrl ?? ".",
-    scope: opts.scope ?? ".",
+    start_url: opts.startUrl ?? "/",
+    scope: opts.scope ?? "/",
     icons: [
       {
         src: opts.iconUrl,

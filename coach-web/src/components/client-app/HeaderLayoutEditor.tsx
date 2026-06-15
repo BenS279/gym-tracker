@@ -1,17 +1,13 @@
 import { useMemo, useState, type DragEvent } from "react";
-import type { ClientAppHeader, HeaderElement, HeaderElementAlign, HeaderElementKey } from "../../types/clientApp";
+import type { ClientAppHeader, HeaderElementAlign, HeaderElementKey } from "../../types/clientApp";
 import {
   HEADER_ELEMENT_DEFS,
-  canPairHeaderElements,
+  defaultHeaderElementAlign,
   headerElementsForEditor,
-  layoutHeaderElements,
   moveHeaderElementInLayout,
   moveHeaderLayoutItem,
-  normalizeHeaderAligns,
-  pairHeaderElements,
   patchHeaderElement,
   sortHeaderElements,
-  unpairHeaderElement,
 } from "../../lib/headerLayoutUtils";
 import { type ModuleDropZone } from "../../lib/moduleDragUtils";
 import {
@@ -19,7 +15,6 @@ import {
   clearHeaderDragKey,
   readHeaderDragKey,
 } from "./HeaderElementRow";
-import { HeaderPairedRow } from "./HeaderPairedRow";
 
 type HeaderLayoutEditorProps = {
   header: ClientAppHeader;
@@ -55,16 +50,12 @@ export function HeaderLayoutEditor({
     () => sortHeaderElements(elements.filter((el) => !el.enabled)),
     [elements]
   );
-  const layoutItems = useMemo(
-    () => layoutHeaderElements(enabledElements),
-    [enabledElements]
-  );
 
   const selectedElement = selectedKey
     ? elements.find((el) => el.key === selectedKey) ?? null
     : null;
 
-  function commitElements(next: HeaderElement[]) {
+  function commitElements(next: ReturnType<typeof headerElementsForEditor>) {
     onChange({ ...header, elements: next });
   }
 
@@ -86,18 +77,14 @@ export function HeaderLayoutEditor({
       return;
     }
 
-    if (zone === "pair" && canPairHeaderElements(elements, sourceKey, targetKey)) {
-      commitElements(pairHeaderElements(elements, sourceKey, targetKey));
-    } else {
-      commitElements(
-        moveHeaderElementInLayout(
-          elements,
-          sourceKey,
-          targetKey,
-          zone === "pair" ? "after" : zone
-        )
-      );
-    }
+    commitElements(
+      moveHeaderElementInLayout(
+        elements,
+        sourceKey,
+        targetKey,
+        zone === "pair" ? "after" : zone
+      )
+    );
     endDrag();
   }
 
@@ -107,9 +94,9 @@ export function HeaderLayoutEditor({
         <h2>App header</h2>
       </div>
       <p className="muted client-app-header-intro">
-        Header modules sit in one horizontal row in the app. Drag left or right to reorder, or
-        drop below another module to pair icons side by side. Logo, notifications, and settings are
-        created automatically — upload the logo under Colours &amp; branding.
+        Drag modules left or right to set their order within the same alignment group. Use Left,
+        Center, or Right below to place each module in the header bar. Logo, notifications, and
+        settings are created automatically — upload the logo under Colours &amp; branding.
       </p>
 
       <div className="client-app-category client-app-header-category">
@@ -129,55 +116,17 @@ export function HeaderLayoutEditor({
               .filter(Boolean)
               .join(" ")}
           >
-          {layoutItems.map((item, itemIndex) => {
-            if (item.type === "pair") {
-              return (
-                <HeaderPairedRow
-                  key={item.els.map((el) => el.key).join("-")}
-                  els={item.els}
-                  selectedKey={selectedKey}
-                  dragKey={dragKey}
-                  horizontal
-                  canMoveUp={itemIndex > 0}
-                  canMoveDown={itemIndex < layoutItems.length - 1}
-                  onSelect={(key) => onSelect(key)}
-                  onDragStart={(key) => setDragKey(key)}
-                  onDragEnd={endDrag}
-                  onMoveUp={() =>
-                    commitElements(moveHeaderLayoutItem(elements, itemIndex, "up"))
-                  }
-                  onMoveDown={() =>
-                    commitElements(moveHeaderLayoutItem(elements, itemIndex, "down"))
-                  }
-                  onHide={(key) =>
-                    commitElements(
-                      normalizeHeaderAligns(
-                        patchHeaderElement(elements, key, { enabled: false, rowGroup: null })
-                      )
-                    )
-                  }
-                  onUnpair={() =>
-                    commitElements(unpairHeaderElement(elements, item.els[0].key))
-                  }
-                />
-              );
-            }
-
-            const el = item.el;
-            const canPair = !!dragKey && canPairHeaderElements(elements, dragKey, el.key);
-            return (
+            {enabledElements.map((el, itemIndex) => (
               <HeaderElementRow
                 key={el.key}
                 el={el}
                 horizontal
                 selected={selectedKey === el.key}
                 isDragSource={dragKey === el.key}
-                allowPairDrop={canPair}
+                allowPairDrop={false}
                 canMoveUp={itemIndex > 0}
-                canMoveDown={itemIndex < layoutItems.length - 1}
-                dropZone={
-                  dropHint?.targetKey === el.key ? dropHint.zone : null
-                }
+                canMoveDown={itemIndex < enabledElements.length - 1}
+                dropZone={dropHint?.targetKey === el.key ? dropHint.zone : null}
                 onDropZoneChange={(zone) => {
                   if (!zone || !dragKey) {
                     setDropHint((prev) => (prev?.targetKey === el.key ? null : prev));
@@ -197,17 +146,15 @@ export function HeaderLayoutEditor({
                 }
                 onHide={() =>
                   commitElements(
-                    normalizeHeaderAligns(
-                      patchHeaderElement(elements, el.key, {
-                        enabled: false,
-                        rowGroup: null,
-                      })
-                    )
+                    patchHeaderElement(elements, el.key, {
+                      enabled: false,
+                      rowGroup: null,
+                      moduleSize: "inherit",
+                    })
                   )
                 }
               />
-            );
-          })}
+            ))}
           </ul>
         </div>
 
@@ -218,27 +165,30 @@ export function HeaderLayoutEditor({
             </p>
             <div className="client-app-header-bar-track client-app-header-bar-track-hidden">
               <ul className="client-app-module-list client-app-header-list client-app-header-list-horizontal client-app-header-hidden-list">
-              {hiddenElements.map((el) => (
-                <HeaderElementRow
-                  key={el.key}
-                  el={el}
-                  horizontal
-                  selected={selectedKey === el.key}
-                  canMoveUp={false}
-                  canMoveDown={false}
-                  onSelect={() => onSelect(el.key)}
-                  onDragStart={() => undefined}
-                  onMoveUp={() => undefined}
-                  onMoveDown={() => undefined}
-                  onShow={() =>
-                    commitElements(
-                      normalizeHeaderAligns(
-                        patchHeaderElement(elements, el.key, { enabled: true })
+                {hiddenElements.map((el) => (
+                  <HeaderElementRow
+                    key={el.key}
+                    el={el}
+                    horizontal
+                    selected={selectedKey === el.key}
+                    canMoveUp={false}
+                    canMoveDown={false}
+                    onSelect={() => onSelect(el.key)}
+                    onDragStart={() => undefined}
+                    onMoveUp={() => undefined}
+                    onMoveDown={() => undefined}
+                    onShow={() =>
+                      commitElements(
+                        patchHeaderElement(elements, el.key, {
+                          enabled: true,
+                          align: defaultHeaderElementAlign(el.key),
+                          rowGroup: null,
+                          moduleSize: "inherit",
+                        })
                       )
-                    )
-                  }
-                />
-              ))}
+                    }
+                  />
+                ))}
               </ul>
             </div>
           </div>
@@ -250,17 +200,6 @@ export function HeaderLayoutEditor({
           <h3 className="client-app-header-settings-title">
             {HEADER_ELEMENT_DEFS[selectedElement.key].label}
           </h3>
-          {selectedElement.rowGroup ? (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                commitElements(unpairHeaderElement(elements, selectedElement.key))
-              }
-            >
-              Unpair side-by-side layout
-            </button>
-          ) : null}
           {selectedElement.key === "title" ? (
             <div className="field">
               <label>Title text</label>
@@ -279,8 +218,8 @@ export function HeaderLayoutEditor({
           <div className="field">
             <label>Alignment in header bar</label>
             <p className="muted client-app-field-hint">
-              Reordering updates this automatically. Center places the item in the middle of the
-              header (e.g. a centered logo).
+              Left and right modules stay in their edge groups. Center places the module in the
+              middle of the bar (for example, a centered title or logo).
             </p>
             <div className="client-app-module-layout-grid">
               {ALIGN_OPTIONS.map((opt) => (
@@ -304,58 +243,17 @@ export function HeaderLayoutEditor({
               ))}
             </div>
           </div>
-          <div className="field">
-            <label>Width in header row</label>
-            <div className="client-app-module-layout-grid">
-              <button
-                type="button"
-                className={[
-                  "client-app-module-layout-option",
-                  selectedElement.moduleSize !== "half" ? "active" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={() =>
-                  commitElements(
-                    patchHeaderElement(elements, selectedElement.key, {
-                      moduleSize: "inherit",
-                    })
-                  )
-                }
-              >
-                <strong>Full slot</strong>
-              </button>
-              <button
-                type="button"
-                className={[
-                  "client-app-module-layout-option",
-                  selectedElement.moduleSize === "half" ? "active" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={() =>
-                  commitElements(
-                    patchHeaderElement(elements, selectedElement.key, { moduleSize: "half" })
-                  )
-                }
-              >
-                <strong>Half slot</strong>
-                <span className="muted">Pairs beside the next item</span>
-              </button>
-            </div>
-          </div>
           {selectedElement.enabled ? (
             <button
               type="button"
               className="btn btn-secondary btn-sm"
               onClick={() =>
                 commitElements(
-                  normalizeHeaderAligns(
-                    patchHeaderElement(elements, selectedElement.key, {
-                      enabled: false,
-                      rowGroup: null,
-                    })
-                  )
+                  patchHeaderElement(elements, selectedElement.key, {
+                    enabled: false,
+                    rowGroup: null,
+                    moduleSize: "inherit",
+                  })
                 )
               }
             >
@@ -367,9 +265,12 @@ export function HeaderLayoutEditor({
               className="btn btn-sm"
               onClick={() =>
                 commitElements(
-                  normalizeHeaderAligns(
-                    patchHeaderElement(elements, selectedElement.key, { enabled: true })
-                  )
+                  patchHeaderElement(elements, selectedElement.key, {
+                    enabled: true,
+                    align: defaultHeaderElementAlign(selectedElement.key),
+                    rowGroup: null,
+                    moduleSize: "inherit",
+                  })
                 )
               }
             >

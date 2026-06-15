@@ -3236,9 +3236,9 @@ textarea {
 
 .client-app-module-list.client-app-header-list-horizontal > .client-app-module-row-wrap,
 .client-app-module-list.client-app-header-list-horizontal > .header-pair-row-horizontal {
-  flex: 1 1 0;
-  min-width: 7rem;
-  max-width: none;
+  flex: 0 0 auto;
+  min-width: 8.5rem;
+  max-width: 11rem;
   list-style: none;
 }
 

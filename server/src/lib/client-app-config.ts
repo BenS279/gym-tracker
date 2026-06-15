@@ -625,7 +625,11 @@ function sanitizeHeaderElements(
   }
 
   parsed.sort((a, b) => a.order - b.order);
-  return normalizeHeaderAligns(normalizeHeaderRowGroups(parsed));
+  return normalizeHeaderRowGroups(parsed).map((el) => ({
+    ...el,
+    rowGroup: null,
+    moduleSize: el.moduleSize === "half" ? "inherit" : el.moduleSize,
+  }));
 }
 
 function sanitizeHeader(raw: unknown, fallback: ClientAppHeader): ClientAppHeader {

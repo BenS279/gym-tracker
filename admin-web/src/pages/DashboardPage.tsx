@@ -13,6 +13,8 @@ interface ActivityData {
     id: string;
     username: string;
     success: boolean;
+    failureReason: string | null;
+    failureReasonLabel: string;
     ipAddress: string | null;
     createdAt: string;
   }>;
@@ -75,7 +77,16 @@ export function DashboardPage() {
             data.recentLogins.map((e) => (
               <li key={e.id}>
                 <strong>{e.username}</strong>{" "}
-                {e.success ? "signed in" : "failed"}
+                {e.success ? (
+                  "signed in"
+                ) : (
+                  <>
+                    failed
+                    {e.failureReasonLabel && e.failureReasonLabel !== "—" ? (
+                      <> — {e.failureReasonLabel}</>
+                    ) : null}
+                  </>
+                )}
                 {e.ipAddress ? ` · ${e.ipAddress}` : ""} ·{" "}
                 {new Date(e.createdAt).toLocaleString()}
               </li>

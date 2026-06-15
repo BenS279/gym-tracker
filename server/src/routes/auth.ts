@@ -5,11 +5,6 @@ import { hashPassword, verifyPassword } from "../lib/password.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { validatePassword, type UserRole } from "../lib/user-account.js";
 import {
-  fetchUserAuthState,
-  fetchUserCredentialsByUsername,
-  userAuthStateAllowsLogin,
-} from "../lib/user-auth-state.js";
-import {
   usersHasCoachCode,
   usersHasEmail,
   usersHasAvatarDataUrl,
@@ -17,17 +12,16 @@ import {
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
 import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
-import { recordLoginEvent } from "../services/login-events.js";
+import { attemptLogin } from "../services/login-attempt.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 import { touchUserActive } from "../services/user-activity.js";
-import { checkForgotPasswordRateLimit, checkLoginRateLimit, checkSignupRateLimit } from "../lib/rate-limit.js";
+import { checkForgotPasswordRateLimit, checkSignupRateLimit } from "../lib/rate-limit.js";
 import {
   clearAuthSession,
   issueAuthSession,
   refreshAuthSession,
 } from "../lib/auth-session.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
-import { assertPortalLoginAllowed } from "../lib/portal-login-guard.js";
 import { isCoachSignupEnabled } from "../lib/coach-signup-config.js";
 import { registerUser, type RegisterRole } from "../services/register-user.js";
 import {
@@ -195,49 +189,13 @@ export const authRoutes = new Hono();
 authRoutes.post("/login", async (c) => {
   try {
     const body = await parseJsonBody(c);
-    const username = String(body.username ?? "")
-      .trim()
-      .toLowerCase();
-    const password = String(body.password ?? "").trim();
+    const result = await attemptLogin(c, body.username, body.password);
 
-    if (!username || !password) {
-      jsonError(400, "Username and password are required.");
+    if (!result.ok) {
+      return c.json({ error: result.message }, result.status as 400 | 401 | 403 | 429);
     }
 
-    const rate = checkLoginRateLimit(clientIp(c), username);
-    if (!rate.allowed) {
-      return c.json(
-        { error: "Too many login attempts. Try again later." },
-        429
-      );
-    }
-
-    const user = await fetchUserCredentialsByUsername(username);
-    const passwordOk = user && verifyPassword(password, user.password_hash);
-
-    await recordLoginEvent(c, {
-      userId: user?.id ?? null,
-      username,
-      success: Boolean(passwordOk),
-    });
-
-    if (!passwordOk || !user) {
-      return c.json({ error: "Invalid username or password." }, 401);
-    }
-
-    const state = await fetchUserAuthState(user.id);
-    if (!state || !userAuthStateAllowsLogin(state)) {
-      const message =
-        state?.status === "blocked"
-          ? "This account is temporarily blocked."
-          : "This account is not available.";
-      return c.json({ error: message }, 403);
-    }
-
-    await assertPortalLoginAllowed(c, {
-      id: user.id,
-      role: state.role,
-    });
+    const user = result.user;
 
     if (await usersHasLastLoginAt()) {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);

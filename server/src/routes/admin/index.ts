@@ -1,19 +1,13 @@
 import { Hono } from "hono";
 import { dbErrorMessage, routeErrorMessage } from "../../config.js";
 import { query } from "../../db.js";
-import {
-  fetchUserAuthState,
-  fetchUserCredentialsByUsername,
-  userAuthStateAllowsLogin,
-} from "../../lib/user-auth-state.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
-import { verifyPassword } from "../../lib/password.js";
-import { checkLoginRateLimit } from "../../lib/rate-limit.js";
 import { issueAuthSession } from "../../lib/auth-session.js";
 import { apexAdminHostMiddleware } from "../../middleware/apex-admin-host.js";
 import { adminAuthMiddleware, getAdminId } from "../../middleware/admin-auth.js";
 import { usersHasLastLoginAt } from "../../lib/db-schema.js";
-import { recordLoginEvent } from "../../services/login-events.js";
+import { fetchUserAuthState } from "../../lib/user-auth-state.js";
+import { attemptLogin } from "../../services/login-attempt.js";
 import { touchUserActive } from "../../services/user-activity.js";
 import { adminActivityRoutes } from "./activity.js";
 import { adminBillingRoutes } from "./billing.js";
@@ -40,44 +34,16 @@ adminRoutes.use("*", apexAdminHostMiddleware);
 adminRoutes.post("/login", async (c) => {
   try {
     const body = await parseJsonBody(c);
-    const username = String(body.username ?? "")
-      .trim()
-      .toLowerCase();
-    const password = String(body.password ?? "").trim();
-
-    if (!username || !password) {
-      jsonError(400, "Username and password are required.");
-    }
-
-    const ip =
-      c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ||
-      c.req.header("x-real-ip") ||
-      null;
-    const rate = checkLoginRateLimit(ip, username);
-    if (!rate.allowed) {
-      return c.json({ error: "Too many login attempts. Try again later." }, 429);
-    }
-
-    const user = await fetchUserCredentialsByUsername(username);
-    const passwordOk = user && verifyPassword(password, user.password_hash);
-    const adminOk = Boolean(passwordOk && user?.role === "admin");
-
-    await recordLoginEvent(c, {
-      userId: user?.id ?? null,
-      username,
-      success: adminOk,
+    const result = await attemptLogin(c, body.username, body.password, {
+      requireAdmin: true,
+      checkPortal: false,
     });
 
-    if (!passwordOk || !user) {
-      return c.json({ error: "Invalid username or password." }, 401);
+    if (!result.ok) {
+      return c.json({ error: result.message }, result.status as 400 | 401 | 403 | 429);
     }
-    if (user.role !== "admin") {
-      return c.json({ error: "Admin access required." }, 403);
-    }
-    const state = await fetchUserAuthState(user.id);
-    if (!state || !userAuthStateAllowsLogin(state)) {
-      return c.json({ error: "This account is not available." }, 403);
-    }
+
+    const user = result.user;
 
     if (await usersHasLastLoginAt()) {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);

@@ -207,6 +207,10 @@ export async function loginEventsTableExists(): Promise<boolean> {
   return tableExists("login_events");
 }
 
+export async function loginEventsHasFailureReasonColumn(): Promise<boolean> {
+  return columnExists("login_events", "failure_reason");
+}
+
 export async function refreshTokensTableExists(): Promise<boolean> {
   return tableExists("refresh_tokens");
 }
