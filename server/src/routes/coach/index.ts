@@ -5,6 +5,7 @@ import { coachCheckInsRoutes } from "./check-ins.js";
 import { coachFormsRoutes } from "./forms.js";
 import { coachWeeklyCheckInsRoutes } from "./weekly-check-ins.js";
 import { coachClientAppRoutes } from "./client-app.js";
+import { coachEmailsRoutes } from "./emails.js";
 import { coachPortalRoutes } from "./portal.js";
 import { coachBillingRoutes } from "./billing.js";
 import { coachMessagesRoutes } from "./messages.js";
@@ -20,6 +21,7 @@ coachRoutes.route("/check-ins", coachCheckInsRoutes);
 coachRoutes.route("/weekly-check-ins", coachWeeklyCheckInsRoutes);
 coachRoutes.route("/forms", coachFormsRoutes);
 coachRoutes.route("/client-app", coachClientAppRoutes);
+coachRoutes.route("/emails", coachEmailsRoutes);
 coachRoutes.route("/portal", coachPortalRoutes);
 coachRoutes.route("/clients", coachClientsRoutes);
 

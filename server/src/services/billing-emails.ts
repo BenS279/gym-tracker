@@ -1,12 +1,14 @@
 import { query } from "../db.js";
-import { coachBillingSettingsUrl } from "../lib/app-url.js";
+import { coachBillingSettingsUrlForSite } from "../lib/app-url.js";
 import {
   formatSubscriptionStatusLine,
   trialCountdownText,
   trialDaysRemaining,
 } from "../lib/subscription-display.js";
 import { emailProviderReady } from "../lib/email-config.js";
+import { resolveCoachPortalBaseUrl } from "../lib/coach-portal-url.js";
 import { sendEmail } from "./email.js";
+import { renderCoachAutomatedEmail } from "./coach-email-settings.js";
 import {
   getCoachSubscription,
   type CoachSubscriptionRow,
@@ -51,30 +53,6 @@ async function markEmailFlag(
   );
 }
 
-function billingEmailBody(input: {
-  greeting: string;
-  paragraphs: string[];
-  cta: string;
-}): { text: string; html: string } {
-  const url = coachBillingSettingsUrl();
-  const text = [
-    input.greeting,
-    "",
-    ...input.paragraphs,
-    "",
-    `${input.cta}: ${url}`,
-    "",
-    "— YourPT.app",
-  ].join("\n");
-  const html = [
-    `<p>${input.greeting}</p>`,
-    ...input.paragraphs.map((p) => `<p>${p}</p>`),
-    `<p><a href="${url}">${input.cta}</a></p>`,
-    `<p>— YourPT.app</p>`,
-  ].join("");
-  return { text, html };
-}
-
 export async function sendCoachBillingReminderEmail(input: {
   coachId: string;
   email: string;
@@ -98,23 +76,23 @@ export async function sendCoachBillingReminderEmail(input: {
 
   const intro =
     input.customIntro?.trim() ||
-    "This is a reminder about your YourPT.app coach subscription.";
+    "This is a reminder about your coach subscription.";
 
-  const { text, html } = billingEmailBody({
-    greeting: `Hi ${input.displayName.trim() || "Coach"},`,
-    paragraphs: [
-      intro,
-      statusLine ? `Current status: ${statusLine.replace(/^Status: /, "")}.` : "",
-      "Open the link below to subscribe, update your payment method, or manage billing.",
-    ].filter(Boolean),
-    cta: "Manage billing",
+  const portalBaseUrl = await resolveCoachPortalBaseUrl(input.coachId);
+  const actionUrl = coachBillingSettingsUrlForSite(portalBaseUrl);
+  const rendered = await renderCoachAutomatedEmail(input.coachId, "billing_reminder", {
+    coachName: input.displayName.trim() || "Coach",
+    actionUrl,
+    customIntro: intro,
+    statusLine: statusLine
+      ? `Current status: ${statusLine.replace(/^Status: /, "")}.`
+      : "",
   });
 
   await sendEmail({
     to: email,
-    subject: "YourPT.app — billing reminder",
-    text,
-    html,
+    subject: rendered.subject,
+    text: rendered.text,
   });
 }
 
@@ -126,22 +104,24 @@ async function sendTrialReminderEmail(input: {
   trialEndsAt: string | null;
 }): Promise<void> {
   const countdown = trialCountdownText(input.trialEndsAt);
-  const subject =
-    input.daysLeft <= 1
-      ? "YourPT.app — trial ends tomorrow"
-      : `YourPT.app — ${input.daysLeft} days left in your trial`;
+  const portalBaseUrl = await resolveCoachPortalBaseUrl(input.coachId);
+  const actionUrl = coachBillingSettingsUrlForSite(portalBaseUrl);
+  const daysLeftPhrase =
+    input.daysLeft <= 1 ? "trial ends tomorrow" : `${input.daysLeft} days left in your trial`;
 
-  const { text, html } = billingEmailBody({
-    greeting: `Hi ${input.displayName.trim() || "Coach"},`,
-    paragraphs: [
-      countdown ?? "Your free trial is ending soon.",
-      "Subscribe to keep your coach portal, client app, and subdomain online.",
-      "If your trial ends without a subscription, your portal and linked clients will be paused.",
-    ],
-    cta: "Subscribe now",
+  const rendered = await renderCoachAutomatedEmail(input.coachId, "trial_reminder", {
+    coachName: input.displayName.trim() || "Coach",
+    actionUrl,
+    daysLeft: String(input.daysLeft),
+    daysLeftPhrase,
+    trialEndsPhrase: countdown ?? "Your free trial is ending soon.",
   });
 
-  await sendEmail({ to: input.email, subject, text, html });
+  await sendEmail({
+    to: input.email,
+    subject: rendered.subject,
+    text: rendered.text,
+  });
 }
 
 async function sendPaymentFailedEmail(input: {
@@ -149,21 +129,17 @@ async function sendPaymentFailedEmail(input: {
   email: string;
   displayName: string;
 }): Promise<void> {
-  const { text, html } = billingEmailBody({
-    greeting: `Hi ${input.displayName.trim() || "Coach"},`,
-    paragraphs: [
-      "We couldn't process your latest subscription payment.",
-      "Your coach portal and linked clients are paused until billing is restored.",
-      "Update your payment method or renew your subscription to restore access.",
-    ],
-    cta: "Renew now",
+  const portalBaseUrl = await resolveCoachPortalBaseUrl(input.coachId);
+  const actionUrl = coachBillingSettingsUrlForSite(portalBaseUrl);
+  const rendered = await renderCoachAutomatedEmail(input.coachId, "payment_failed", {
+    coachName: input.displayName.trim() || "Coach",
+    actionUrl,
   });
 
   await sendEmail({
     to: input.email,
-    subject: "YourPT.app — payment failed, action required",
-    text,
-    html,
+    subject: rendered.subject,
+    text: rendered.text,
   });
 }
 

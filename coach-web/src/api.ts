@@ -12,6 +12,7 @@ import type {
 import type { FoodSearchHit } from "./lib/nutrition/foodSearch";
 import type { IngredientCatalogItem } from "./lib/nutrition/mealMacros";
 import type { CoachClientAppConfig } from "./types/clientApp";
+import type { CoachEmailSettings, CoachEmailsPayload } from "./types/coachEmails";
 import {
   getAccessToken,
   refreshAccessToken,
@@ -677,6 +678,14 @@ export function saveCoachWeeklyForm(body: {
   fields: Array<Record<string, unknown>>;
 }): Promise<{ fields: Array<Record<string, unknown>> }> {
   return apiFetch("/forms/weekly", { method: "POST", body });
+}
+
+export function fetchCoachEmails(): Promise<CoachEmailsPayload> {
+  return apiFetch("/emails");
+}
+
+export function saveCoachEmails(settings: CoachEmailSettings): Promise<CoachEmailsPayload> {
+  return apiFetch("/emails", { method: "PUT", body: { settings } });
 }
 
 export function fetchWeeklyCheckIns(opts?: {

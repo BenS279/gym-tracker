@@ -10,7 +10,7 @@ import {
   getCoachPortal,
   getCoachPortalBySubdomain,
 } from "../services/coach-portals.js";
-import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
+import { resolveMemberPortalLogin } from "../services/portal-coach-link.js";
 import type { UserRole } from "./user-account.js";
 
 export type PortalLoginCheck =
@@ -66,8 +66,8 @@ export async function checkPortalLoginAllowed(
     };
   }
 
-  const coaching = await fetchMemberCoachingStatus(user.id);
-  if (!coaching.isCoached || coaching.coachId !== portalCoachId) {
+  const portalAccess = await resolveMemberPortalLogin(user.id, portalCoachId);
+  if (portalAccess === "wrong_coach") {
     return {
       allowed: false,
       reason: "portal_not_registered",

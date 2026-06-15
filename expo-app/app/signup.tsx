@@ -23,11 +23,13 @@ import {
   setStoredRefreshToken,
 } from "../src/lib/authStorage";
 import { notifyAuthSessionChanged } from "../src/lib/authEvents";
+import { isCoachPortalHost } from "../src/lib/coachPortal";
 
 export default function SignupScreen() {
   const colors = useColors();
   const router = useRouter();
   const { refreshUser } = useAuth();
+  const onCoachPortal = Platform.OS === "web" && isCoachPortalHost();
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -142,16 +144,24 @@ export default function SignupScreen() {
             style={[styles.input, inputStyle(colors)]}
           />
 
-          <Text style={[styles.label, { color: colors.muted }]}>Coach code (optional)</Text>
-          <TextInput
-            value={coachCode}
-            onChangeText={setCoachCode}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            placeholder="Link to your coach"
-            placeholderTextColor={colors.muted}
-            style={[styles.input, inputStyle(colors)]}
-          />
+          {onCoachPortal ? (
+            <MutedText>
+              You are joining your coach&apos;s app on this portal — no coach code needed.
+            </MutedText>
+          ) : (
+            <>
+              <Text style={[styles.label, { color: colors.muted }]}>Coach code (optional)</Text>
+              <TextInput
+                value={coachCode}
+                onChangeText={setCoachCode}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                placeholder="Link to your coach"
+                placeholderTextColor={colors.muted}
+                style={[styles.input, inputStyle(colors)]}
+              />
+            </>
+          )}
 
           <Pressable
             onPress={() => setAcceptTerms((v) => !v)}

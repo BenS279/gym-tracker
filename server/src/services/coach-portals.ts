@@ -5,6 +5,7 @@ import {
   RESERVED_PORTAL_SUBDOMAINS,
 } from "../lib/coach-portal-host.js";
 import { coachPortalsTableExists } from "../lib/db-schema.js";
+import { ensureCoachReferralCode } from "../lib/coach-code.js";
 import { jsonError } from "../lib/http.js";
 
 export type CoachPortalStatus = "active" | "disabled";
@@ -30,6 +31,7 @@ export async function getCoachPortal(coachId: string): Promise<CoachPortalRecord
   );
   const row = res.rows[0];
   if (!row) return null;
+  await ensureCoachReferralCode(coachId);
   return {
     coachId,
     subdomain: row.subdomain,
@@ -52,6 +54,7 @@ export async function getCoachPortalBySubdomain(
   );
   const row = res.rows[0];
   if (!row) return null;
+  await ensureCoachReferralCode(row.coach_id);
   return {
     coachId: row.coach_id,
     subdomain: row.subdomain,
@@ -115,6 +118,8 @@ export async function saveCoachPortal(
        updated_at = NOW()`,
     [coachId, subdomain]
   );
+
+  await ensureCoachReferralCode(coachId);
 
   return {
     coachId,

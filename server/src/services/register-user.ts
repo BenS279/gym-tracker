@@ -11,7 +11,9 @@ import { hashPassword } from "../lib/password.js";
 import {
   findCoachIdByCode,
   generateUniqueCoachCode,
+  ensureCoachReferralCode,
 } from "../lib/coach-code.js";
+import { linkMemberToPortalCoach } from "./portal-coach-link.js";
 import {
   normalizeEmail,
   normalizeUsername,
@@ -31,6 +33,7 @@ export interface RegisterUserInput {
   password: string;
   displayName?: string;
   coachCode?: string;
+  portalCoachId?: string | null;
   acceptTerms: boolean;
 }
 
@@ -105,6 +108,21 @@ export async function registerUser(input: RegisterUserInput): Promise<RegisterUs
     if (!(await coachClientsTableExists())) {
       jsonError(503, "Coaching is not set up yet. Run database migrations.");
     }
+  } else if (role === "user" && input.portalCoachId?.trim()) {
+    linkedCoachId = input.portalCoachId.trim();
+    const coachRow = await query<{ id: string; role: string }>(
+      `SELECT id, role FROM users
+       WHERE id = $1 AND role = 'coach' AND status = 'active' AND deleted_at IS NULL
+       LIMIT 1`,
+      [linkedCoachId]
+    );
+    if (!coachRow.rows[0]) {
+      linkedCoachId = null;
+    } else if (!(await coachClientsTableExists())) {
+      jsonError(503, "Coaching is not set up yet. Run database migrations.");
+    } else {
+      await ensureCoachReferralCode(linkedCoachId);
+    }
   }
 
   const passwordHash = hashPassword(input.password);
@@ -134,14 +152,7 @@ export async function registerUser(input: RegisterUserInput): Promise<RegisterUs
   }
 
   if (linkedCoachId) {
-    await query(
-      `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
-       VALUES ($1, $2, 'active', TRUE)
-       ON CONFLICT (client_id) DO UPDATE SET
-         coach_id = EXCLUDED.coach_id,
-         status = 'active'`,
-      [linkedCoachId, userId]
-    );
+    await linkMemberToPortalCoach(userId, linkedCoachId);
   }
 
   if (role === "coach") {

@@ -7,7 +7,6 @@ import {
   usersHasMustResetPassword,
 } from "../lib/db-schema.js";
 import { emailProviderReady } from "../lib/email-config.js";
-import { getAppPublicUrl } from "../lib/app-url.js";
 import { jsonError } from "../lib/http.js";
 import { hashPassword } from "../lib/password.js";
 import {
@@ -21,7 +20,7 @@ import {
 import { assertCoachCanAccessClient } from "./coaching-access.js";
 import { generateInvitePassword, sendClientInviteEmail } from "./client-invite.js";
 import { createCoachClientLinkRequest } from "./coach-client-link-request.js";
-import { getCoachPortal } from "./coach-portals.js";
+import { ensureCoachReferralCode } from "../lib/coach-code.js";
 
 export type CoachClientLinkStatus = "active" | "paused" | "archived";
 
@@ -258,14 +257,6 @@ export interface LinkOrCreateCoachClientResult {
   pendingApproval?: boolean;
 }
 
-async function resolveCoachInvitePortalUrl(coachId: string): Promise<string> {
-  const portal = await getCoachPortal(coachId);
-  if (portal?.status === "active" && portal.portalUrl) {
-    return portal.portalUrl;
-  }
-  return getAppPublicUrl();
-}
-
 async function fetchCoachDisplayName(coachId: string): Promise<string> {
   const res = await query<{ display_name: string }>(
     `SELECT display_name FROM users WHERE id = $1 LIMIT 1`,
@@ -292,6 +283,7 @@ export async function linkOrCreateCoachClient(
   const inviteByEmail = Boolean(emailInput && !password);
   const creatingNew = Boolean(password) || inviteByEmail;
   const targetCoachId = coachId;
+  await ensureCoachReferralCode(targetCoachId);
 
   if (!username || !/^[a-z0-9_-]{2,64}$/.test(username)) {
     jsonError(400, "Username must be 2–64 characters (letters, numbers, underscore, hyphen).");
@@ -394,15 +386,12 @@ export async function linkOrCreateCoachClient(
 
     if (inviteByEmail && normalizedEmail) {
       try {
-        const [coachDisplayName, portalBaseUrl] = await Promise.all([
-          fetchCoachDisplayName(targetCoachId),
-          resolveCoachInvitePortalUrl(targetCoachId),
-        ]);
+        const coachDisplayName = await fetchCoachDisplayName(targetCoachId);
         await sendClientInviteEmail({
+          coachId: targetCoachId,
           clientEmail: normalizedEmail,
           clientDisplayName: displayName,
           coachDisplayName,
-          portalBaseUrl,
           userId: clientId,
         });
         inviteSent = true;

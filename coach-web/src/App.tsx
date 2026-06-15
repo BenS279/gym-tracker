@@ -16,6 +16,7 @@ import {
 import { MessagingPage } from "./pages/MessagingPage";
 import { ClientAppPage } from "./pages/ClientAppPage";
 import { FormsPage } from "./pages/FormsPage";
+import { EmailsPage } from "./pages/EmailsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { PrivacyPage } from "./pages/PrivacyPage";
 import { TermsPage } from "./pages/TermsPage";
@@ -50,6 +51,7 @@ function ProtectedRoutes() {
           <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
           <Route path="messaging" element={<MessagingPage />} />
           <Route path="forms" element={<FormsPage />} />
+          <Route path="emails" element={<EmailsPage />} />
           <Route path="app" element={<ClientAppPage />} />
           <Route path="app/forms" element={<Navigate to="/forms" replace />} />
           <Route path="settings" element={<SettingsPage />} />

@@ -12,6 +12,7 @@ import {
   IconDashboard,
   IconDumbbell,
   IconForms,
+  IconMail,
   IconMenu,
   IconMessage,
   IconPhone,
@@ -32,6 +33,7 @@ const NAV_BASE = [
   },
   { to: "/messaging", label: "Messaging", icon: IconMessage },
   { to: "/forms", label: "Forms", icon: IconForms },
+  { to: "/emails", label: "Emails", icon: IconMail },
   { to: "/app", label: "Client app", icon: IconPhone },
   { to: "/settings", label: "Settings", icon: IconSettings },
 ];
@@ -44,6 +46,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
   "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms for all clients." },
+  "/emails": {
+    title: "Emails",
+    subtitle: "Personalise automated client and billing emails for your portal.",
+  },
   "/app": {
     title: "Client app",
     subtitle: "Customise the member app experience for all clients on your roster.",

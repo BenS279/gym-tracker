@@ -57,3 +57,23 @@ export async function findCoachIdByCode(coachCode: string): Promise<string | nul
   );
   return res.rows[0]?.id ?? null;
 }
+
+/** Legacy coaches may lack a referral code — create one when needed for portal sign-up. */
+export async function ensureCoachReferralCode(coachId: string): Promise<string | null> {
+  if (!(await usersHasCoachCode())) return null;
+
+  const res = await query<{ coach_code: string | null; display_name: string; role: string }>(
+    `SELECT coach_code, display_name, role FROM users WHERE id = $1 LIMIT 1`,
+    [coachId]
+  );
+  const row = res.rows[0];
+  if (!row || row.role !== "coach") return null;
+  if (row.coach_code?.trim()) return row.coach_code.trim();
+
+  const code = await generateUniqueCoachCode(row.display_name);
+  await query(`UPDATE users SET coach_code = $2, updated_at = NOW() WHERE id = $1`, [
+    coachId,
+    code,
+  ]);
+  return code;
+}

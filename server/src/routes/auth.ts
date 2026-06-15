@@ -22,6 +22,7 @@ import {
   refreshAuthSession,
 } from "../lib/auth-session.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
+import { resolvePortalCoachIdFromRequest } from "../lib/portal-login-guard.js";
 import { isCoachSignupEnabled } from "../lib/coach-signup-config.js";
 import { registerUser, type RegisterRole } from "../services/register-user.js";
 import {
@@ -324,6 +325,8 @@ authRoutes.post("/register", async (c) => {
       return c.json({ error: "Too many sign-up attempts. Try again later." }, 429);
     }
 
+    const portalCoachId = await resolvePortalCoachIdFromRequest(c);
+
     const registered = await registerUser({
       role: role === "coach" ? "coach" : "user",
       username: String(body.username ?? ""),
@@ -331,6 +334,7 @@ authRoutes.post("/register", async (c) => {
       password: String(body.password ?? ""),
       displayName: String(body.displayName ?? "").trim() || undefined,
       coachCode: String(body.coachCode ?? "").trim() || undefined,
+      portalCoachId,
       acceptTerms: body.acceptTerms === true,
     });
 

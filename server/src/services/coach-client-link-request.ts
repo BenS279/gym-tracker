@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { query } from "../db.js";
-import { acceptCoachLinkUrlForSite, getAppPublicUrl } from "../lib/app-url.js";
+import { acceptCoachLinkUrlForSite } from "../lib/app-url.js";
 import { coachClientLinkRequestsTableExists, usersHasEmail } from "../lib/db-schema.js";
 import { emailProviderReady } from "../lib/email-config.js";
 import { jsonError } from "../lib/http.js";
-import { getCoachPortal } from "./coach-portals.js";
+import { resolveCoachPortalBaseUrl } from "../lib/coach-portal-url.js";
+import { renderCoachAutomatedEmail } from "./coach-email-settings.js";
 import { sendEmail } from "./email.js";
 
 const LINK_REQUEST_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -18,11 +19,7 @@ function generateToken(): string {
 }
 
 async function resolveCoachInvitePortalUrl(coachId: string): Promise<string> {
-  const portal = await getCoachPortal(coachId);
-  if (portal?.status === "active" && portal.portalUrl) {
-    return portal.portalUrl;
-  }
-  return getAppPublicUrl();
+  return resolveCoachPortalBaseUrl(coachId);
 }
 
 async function fetchCoachDisplayName(coachId: string): Promise<string> {
@@ -44,6 +41,7 @@ async function fetchClientEmail(clientId: string): Promise<string | null> {
 }
 
 export async function sendCoachClientLinkRequestEmail(input: {
+  coachId: string;
   clientEmail: string;
   clientDisplayName: string;
   coachDisplayName: string;
@@ -54,21 +52,16 @@ export async function sendCoachClientLinkRequestEmail(input: {
   const coachName = input.coachDisplayName.trim() || "A coach";
   const greeting = input.clientDisplayName.trim() || "there";
 
+  const rendered = await renderCoachAutomatedEmail(input.coachId, "client_link_request", {
+    clientName: greeting,
+    coachName,
+    actionUrl: acceptUrl,
+  });
+
   await sendEmail({
     to: input.clientEmail,
-    subject: `${coachName} wants to connect with you on YourPT.app`,
-    text: [
-      `Hi ${greeting},`,
-      "",
-      `${coachName} has requested to add you to their coaching roster on YourPT.app.`,
-      "",
-      "If you agree, open this link to approve the connection:",
-      acceptUrl,
-      "",
-      "This link expires in 7 days.",
-      "",
-      "If you do not know this coach, you can ignore this email and nothing will change.",
-    ].join("\n"),
+    subject: rendered.subject,
+    text: rendered.text,
   });
 }
 
@@ -127,6 +120,7 @@ export async function createCoachClientLinkRequest(input: {
       resolveCoachInvitePortalUrl(input.coachId),
     ]);
     await sendCoachClientLinkRequestEmail({
+      coachId: input.coachId,
       clientEmail,
       clientDisplayName: input.clientDisplayName,
       coachDisplayName,

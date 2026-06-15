@@ -28,9 +28,28 @@ export function coachRecoverPasswordUrl(token: string): string {
   return `${base}/coach/recover-password?token=${encodeURIComponent(token)}`;
 }
 
+/** Password reset link on a coach portal host (subdomain or apex). */
+export function coachRecoverPasswordUrlForSite(baseUrl: string, token: string): string {
+  const base = baseUrl.trim().replace(/\/$/, "");
+  const encoded = encodeURIComponent(token);
+  if (base.includes("localhost") && !base.includes(".localhost")) {
+    return `${base.replace(/:\d+$/, ":5175")}/coach/recover-password?token=${encoded}`;
+  }
+  return `${base}/coach/recover-password?token=${encoded}`;
+}
+
 export function coachBillingSettingsUrl(): string {
   const base = getAppPublicUrl();
   if (base.includes("localhost")) {
+    return `${base.replace(/:\d+$/, ":5175")}/coach/settings`;
+  }
+  return `${base}/coach/settings`;
+}
+
+/** Billing settings on a coach portal host (subdomain or apex). */
+export function coachBillingSettingsUrlForSite(baseUrl: string): string {
+  const base = baseUrl.trim().replace(/\/$/, "");
+  if (base.includes("localhost") && !base.includes(".localhost")) {
     return `${base.replace(/:\d+$/, ":5175")}/coach/settings`;
   }
   return `${base}/coach/settings`;

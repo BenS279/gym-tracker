@@ -1,13 +1,17 @@
 import { query } from "../db.js";
 import {
-  coachRecoverPasswordUrl,
-  memberRecoverPasswordUrl,
+  coachRecoverPasswordUrlForSite,
+  recoverPasswordUrlForSite,
 } from "../lib/app-url.js";
 import { createPasswordResetToken } from "../lib/password-reset-token.js";
 import { hashPassword } from "../lib/password.js";
 import { normalizeEmail, validatePassword } from "../lib/user-account.js";
 import { revokeAllRefreshTokensForUser } from "../lib/refresh-tokens.js";
 import { consumePasswordResetToken } from "../lib/password-reset-token.js";
+import {
+  resolveCoachPortalBaseUrl,
+  resolveMemberPortalBaseUrl,
+} from "../lib/coach-portal-url.js";
 import { sendEmail } from "./email.js";
 import { fetchUserIdByEmail } from "./register-user.js";
 
@@ -35,10 +39,14 @@ export async function requestPasswordReset(emailInput: string): Promise<{ messag
   }
 
   const token = await createPasswordResetToken(userId);
-  const resetUrl =
-    user.role === "coach"
-      ? coachRecoverPasswordUrl(token)
-      : memberRecoverPasswordUrl(token);
+  let resetUrl: string;
+  if (user.role === "coach") {
+    const portalBaseUrl = await resolveCoachPortalBaseUrl(userId);
+    resetUrl = coachRecoverPasswordUrlForSite(portalBaseUrl, token);
+  } else {
+    const portalBaseUrl = await resolveMemberPortalBaseUrl(userId);
+    resetUrl = recoverPasswordUrlForSite(portalBaseUrl, token);
+  }
 
   await sendEmail({
     to: email,
