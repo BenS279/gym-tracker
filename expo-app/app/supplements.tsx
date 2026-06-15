@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { apiFetch } from "../src/api/client";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
+import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
+import { SupplementsEditorSection } from "../src/components/settings/SupplementsEditorSection";
+import { useAuth } from "../src/theme/AuthContext";
 import { useColors } from "../src/theme/ThemeContext";
 
 interface Supplement {
@@ -16,11 +19,16 @@ interface Supplement {
 
 export default function SupplementsScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const isCoached = Boolean(user?.coaching?.isCoached);
   const [items, setItems] = useState<Supplement[]>([]);
+  const [loading, setLoading] = useState(true);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
+  const [saveToast, setSaveToast] = useState("");
 
   const load = useCallback(async () => {
+    setLoading(true);
     try {
       const data = await apiFetch<{ supplements: Supplement[] }>("/supplements.php");
       setItems(Array.isArray(data.supplements) ? data.supplements : []);
@@ -29,52 +37,80 @@ export default function SupplementsScreen() {
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not load supplements.");
       setHintError(true);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
+
+  const handleSaved = (message: string) => {
+    setSaveToast(message);
+    void load();
+  };
 
   return (
     <Screen>
-      <AppHeader subtitle="Supplements" back />
+      <AppHeader
+        subtitle="Supplements"
+        back
+        title={isCoached ? "Your supplement plan" : "My supplements"}
+      />
 
-      <Card>
-        <SectionTitle style={{ marginBottom: 0 }}>My supplements</SectionTitle>
-        <MutedText style={{ marginTop: 8 }}>
-          To add or edit supplements, go to Settings.
-        </MutedText>
-
-        {items.length === 0 ? (
-          <MutedText style={{ marginTop: 12 }}>
-            No supplements yet. Add them in Settings.
+      {loading ? (
+        <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
+      ) : isCoached ? (
+        <Card>
+          <SectionTitle style={{ marginBottom: 0 }}>Coach-managed list</SectionTitle>
+          <MutedText style={{ marginTop: 8 }}>
+            Your coach sets and updates your supplements. Contact them if you need changes.
           </MutedText>
-        ) : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
-            <View>
-              <View style={[styles.row, styles.headRow]}>
-                {["Supplement", "Dosage", "When to take"].map((h) => (
-                  <Text key={h} style={[styles.headCell, { color: colors.muted }]}>
-                    {h}
-                  </Text>
+
+          {items.length === 0 ? (
+            <MutedText style={{ marginTop: 12 }}>
+              No supplements assigned yet. Your coach will add them when ready.
+            </MutedText>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
+              <View>
+                <View style={[styles.row, styles.headRow]}>
+                  {["Supplement", "Dosage", "When to take"].map((h) => (
+                    <Text key={h} style={[styles.headCell, { color: colors.muted }]}>
+                      {h}
+                    </Text>
+                  ))}
+                </View>
+                {items.map((item, idx) => (
+                  <View key={idx} style={[styles.row, { borderColor: colors.border }]}>
+                    <Text style={[styles.cell, { color: colors.text }]}>{item.name || "—"}</Text>
+                    <Text style={[styles.cell, { color: colors.text }]}>{item.dosage || "—"}</Text>
+                    <Text style={[styles.cell, { color: colors.text }]}>
+                      {item.whenToTake || "—"}
+                    </Text>
+                  </View>
                 ))}
               </View>
-              {items.map((item, idx) => (
-                <View key={idx} style={[styles.row, { borderColor: colors.border }]}>
-                  <Text style={[styles.cell, { color: colors.text }]}>{item.name || "—"}</Text>
-                  <Text style={[styles.cell, { color: colors.text }]}>{item.dosage || "—"}</Text>
-                  <Text style={[styles.cell, { color: colors.text }]}>
-                    {item.whenToTake || "—"}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          </ScrollView>
-        )}
+            </ScrollView>
+          )}
 
-        {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
-      </Card>
+          {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
+          {hintError ? (
+            <PrimaryButton title="Try again" onPress={load} style={{ marginTop: 12 }} />
+          ) : null}
+        </Card>
+      ) : (
+        <>
+          <MutedText style={{ marginBottom: 8 }}>
+            Track vitamins and supplements you take. Changes are saved to your coaching roadmap.
+          </MutedText>
+          <SupplementsEditorSection onSaved={handleSaved} />
+          {saveToast ? (
+            <MutedText style={{ marginTop: 8 }}>{saveToast}</MutedText>
+          ) : null}
+        </>
+      )}
     </Screen>
   );
 }

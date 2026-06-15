@@ -6,9 +6,10 @@ import {
   Text,
   View,
 } from "react-native";
-import { Link, useRouter } from "expo-router";
+import { Link } from "expo-router";
 import type { LegalSection } from "../../../../shared/legal/content";
 import { LEGAL } from "../../../../shared/legal/content";
+import { AppHeader } from "../AppHeader";
 import { useColors } from "../../theme/ThemeContext";
 import { MutedText } from "../MutedText";
 import { radialPageBackground } from "../../theme/legacyStyles";
@@ -20,22 +21,15 @@ interface LegalDocumentScreenProps {
 
 export function LegalDocumentScreen({ title, sections }: LegalDocumentScreenProps) {
   const colors = useColors();
-  const router = useRouter();
 
   return (
     <View style={[styles.screen, radialPageBackground(colors.bg, colors.gradientStart)]}>
+      <AppHeader subtitle={title} back showSettings={false} showNotifications={false} />
       <ScrollView
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.meta}>
-          <Pressable onPress={() => router.back()} accessibilityRole="button">
-            <Text style={[styles.back, { color: colors.accent }]}>← Back</Text>
-          </Pressable>
-          <MutedText style={styles.updated}>Last updated: {LEGAL.lastUpdated}</MutedText>
-        </View>
-
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <MutedText style={styles.updated}>Last updated: {LEGAL.lastUpdated}</MutedText>
 
         {sections.map((section) => (
           <View key={section.title} style={styles.section}>

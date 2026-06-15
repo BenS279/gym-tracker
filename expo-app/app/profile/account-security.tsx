@@ -7,6 +7,7 @@ import { MutedText } from "../../src/components/MutedText";
 import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { Screen } from "../../src/components/Screen";
 import { SectionTitle } from "../../src/components/SectionTitle";
+import { PASSWORD_HINT, validatePasswordClient } from "../../src/lib/passwordValidation";
 import { apiFetch } from "../../src/api/client";
 import type { MeResponse } from "../../src/lib/authTypes";
 import { useAuth } from "../../src/theme/AuthContext";
@@ -53,6 +54,12 @@ export default function AccountSecurityScreen() {
     if (newPassword !== confirmPassword) {
       setPasswordError(true);
       setPasswordHint("Passwords do not match.");
+      return;
+    }
+    const passwordValidationError = validatePasswordClient(newPassword);
+    if (passwordValidationError) {
+      setPasswordError(true);
+      setPasswordHint(passwordValidationError);
       return;
     }
     setSavingPassword(true);
@@ -157,8 +164,8 @@ export default function AccountSecurityScreen() {
           disabled={
             savingPassword ||
             !currentPassword ||
-            newPassword.length < 10 ||
-            confirmPassword.length < 10
+            validatePasswordClient(newPassword) !== null ||
+            newPassword !== confirmPassword
           }
           style={{ marginTop: 12 }}
         />

@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -13,6 +14,7 @@ import { Link, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { apiFetch } from "../src/api/client";
 import { useAuth } from "../src/theme/AuthContext";
+import { useClientApp } from "../src/theme/ClientAppContext";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
@@ -24,12 +26,16 @@ import {
 } from "../src/lib/authStorage";
 import { notifyAuthSessionChanged } from "../src/lib/authEvents";
 import { getCoachPortalSlugFromHost, isCoachPortalHost } from "../src/lib/coachPortal";
+import { PASSWORD_HINT, validatePasswordClient } from "../src/lib/passwordValidation";
+import { clearOnboardingFlag } from "../src/lib/onboardingStorage";
 
 export default function SignupScreen() {
   const colors = useColors();
+  const { config } = useClientApp();
   const router = useRouter();
   const { refreshUser } = useAuth();
   const onCoachPortal = Platform.OS === "web" && isCoachPortalHost();
+  const signupTitle = config?.branding.appName ?? "YourPT.app";
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
@@ -43,6 +49,11 @@ export default function SignupScreen() {
   const submit = async () => {
     if (password !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+    const passwordError = validatePasswordClient(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (!acceptTerms) {
@@ -76,7 +87,8 @@ export default function SignupScreen() {
       }
       await refreshUser();
       notifyAuthSessionChanged();
-      router.replace("/(tabs)");
+      await clearOnboardingFlag();
+      router.replace("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
@@ -93,11 +105,16 @@ export default function SignupScreen() {
       style={[styles.screen, radialPageBackground(colors.bg, colors.gradientStart)]}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
       <View style={styles.inner}>
         <View style={[styles.logoWrap, { backgroundColor: `${colors.accent}18` }]}>
           <Ionicons name="person-add-outline" size={32} color={colors.accent} />
         </View>
-        <Text style={[styles.title, { color: colors.text }]}>Create account</Text>
+        <Text style={[styles.title, { color: colors.text }]}>Join {signupTitle}</Text>
         <MutedText style={styles.subtitle}>Free for members — track workouts and nutrition</MutedText>
 
         <View style={[styles.form, { backgroundColor: colors.panel, borderColor: colors.border }]}>
@@ -136,6 +153,7 @@ export default function SignupScreen() {
             autoCapitalize="none"
             style={[styles.input, inputStyle(colors)]}
           />
+          <MutedText style={{ fontSize: 12, marginTop: -4 }}>{PASSWORD_HINT}</MutedText>
 
           <Text style={[styles.label, { color: colors.muted }]}>Confirm password</Text>
           <TextInput
@@ -217,6 +235,7 @@ export default function SignupScreen() {
         </MutedText>
         <LegalFooterLinks />
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -231,8 +250,8 @@ function inputStyle(colors: ReturnType<typeof useColors>) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  scrollContent: { flexGrow: 1 },
   inner: {
-    flex: 1,
     justifyContent: "center",
     paddingHorizontal: 24,
     paddingVertical: 24,

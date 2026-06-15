@@ -18,7 +18,7 @@ import { MutedText } from "../src/components/MutedText";
 import { Screen } from "../src/components/Screen";
 import { apiFetch } from "../src/api/client";
 import { useAuth } from "../src/theme/AuthContext";
-import { useTheme } from "../src/theme/ThemeContext";
+import { useColors, useTheme } from "../src/theme/ThemeContext";
 
 interface Message {
   id: number;
@@ -29,41 +29,29 @@ interface Message {
   senderAvatarUrl?: string | null;
 }
 
-const IMESSAGE_BLUE = "#007AFF";
 const POLL_MS = 3_000;
 
-function iMessagePalette(mode: "light" | "dark") {
-  if (mode === "light") {
-    return {
-      headerBorder: "rgba(60, 60, 67, 0.18)",
-      headerBg: "#F9F9F9",
-      threadBg: "#FFFFFF",
-      composerBar: "#F2F2F7",
-      inputBg: "#FFFFFF",
-      inputBorder: "rgba(60, 60, 67, 0.16)",
-      receivedBubble: "#E9E9EB",
-      receivedText: "#000000",
-      placeholder: "#8E8E93",
-      sendDisabled: "#C7C7CC",
-    };
-  }
+function chatPalette(colors: ReturnType<typeof useColors>) {
   return {
-    headerBorder: "rgba(84, 84, 88, 0.65)",
-    headerBg: "#1C1C1E",
-    threadBg: "#000000",
-    composerBar: "#1C1C1E",
-    inputBg: "#2C2C2E",
-    inputBorder: "rgba(84, 84, 88, 0.65)",
-    receivedBubble: "#3A3A3C",
-    receivedText: "#FFFFFF",
-    placeholder: "#8E8E93",
-    sendDisabled: "#48484A",
+    headerBorder: colors.border,
+    headerBg: colors.panel,
+    threadBg: colors.bg,
+    composerBar: colors.panel2,
+    inputBg: colors.inputBg,
+    inputBorder: colors.border,
+    receivedBubble: colors.pillBg,
+    receivedText: colors.text,
+    sentBubble: colors.accent,
+    sentText: "#FFFFFF",
+    placeholder: colors.muted,
+    sendDisabled: colors.muted,
   };
 }
 
 export default function MessagingScreen() {
+  const colors = useColors();
   const { settings } = useTheme();
-  const palette = iMessagePalette(settings.mode);
+  const palette = chatPalette(colors);
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [coachName, setCoachName] = useState("Your coach");
@@ -196,7 +184,7 @@ export default function MessagingScreen() {
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
-            <Ionicons name="chevron-back" size={28} color={IMESSAGE_BLUE} />
+            <Ionicons name="chevron-back" size={28} color={colors.accent} />
           </Pressable>
           <View style={styles.headerCenter}>
             <MessageAvatar name={coachName} photoUrl={coachAvatarUrl} size={36} />
@@ -263,7 +251,7 @@ export default function MessagingScreen() {
                         m.isMine ? styles.bubbleMine : styles.bubbleTheirs,
                         m.isMine
                           ? {
-                              backgroundColor: IMESSAGE_BLUE,
+                              backgroundColor: palette.sentBubble,
                               borderBottomRightRadius: isLastInGroup ? 4 : 18,
                             }
                           : {
@@ -333,7 +321,7 @@ export default function MessagingScreen() {
                 disabled={!canSend}
                 style={[
                   styles.sendButton,
-                  { backgroundColor: canSend ? IMESSAGE_BLUE : palette.sendDisabled },
+                  { backgroundColor: canSend ? palette.sentBubble : palette.sendDisabled },
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="Send message"

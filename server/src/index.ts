@@ -34,7 +34,6 @@ import { challengesRoutes } from "./routes/challenges.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { adminRoutes } from "./routes/admin/index.js";
 import { coachRoutes } from "./routes/coach/index.js";
-import { coachModuleFeaturesRoutes } from "./routes/coach/module-features.js";
 import { stripeWebhookRoutes } from "./routes/webhooks/stripe.js";
 import { mountAdminStatic } from "./lib/admin-static.js";
 import { mountCoachStatic } from "./lib/coach-static.js";

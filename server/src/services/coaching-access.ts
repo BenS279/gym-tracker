@@ -88,8 +88,10 @@ export async function assertMemberCanEditCheckInForm(userId: string): Promise<vo
 export async function assertCoachCanAccessClient(
   coachId: string,
   clientId: string,
-  _isAdmin = false
+  isAdmin = false
 ): Promise<void> {
+  if (isAdmin) return;
+
   if (!(await coachClientsTableExists())) {
     jsonError(503, "Coaching is not set up yet. Run database migrations.");
   }

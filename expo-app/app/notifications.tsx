@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
 import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { apiFetch } from "../src/api/client";
+import { navigateFromNotification } from "../src/lib/notificationNavigation";
 import { useTheme } from "../src/theme/ThemeContext";
 
 interface NotificationItem {
@@ -79,9 +79,7 @@ export default function NotificationsScreen() {
       } catch {
         /* ignore */
       }
-      if (item.linkPath === "/messaging") {
-        router.push("/messaging");
-      } else {
+      if (!navigateFromNotification(item.linkPath)) {
         await load();
       }
     })();

@@ -6,7 +6,6 @@ import { AppHeader } from "../../src/components/AppHeader";
 import { Card } from "../../src/components/Card";
 import { MutedText } from "../../src/components/MutedText";
 import { NavButton } from "../../src/components/NavButton";
-import { ProfileAchievementsPlaceholder } from "../../src/components/profile/ProfileAchievementsPlaceholder";
 import { ProfileProgressChart } from "../../src/components/profile/ProfileProgressChart";
 import { Screen } from "../../src/components/Screen";
 import { SectionTitle } from "../../src/components/SectionTitle";
@@ -68,7 +67,7 @@ export default function ProgressScreen() {
     <Screen centered>
       <AppHeader
         title="Progress"
-        subtitle="Charts, workout history, and milestones from your logs."
+        subtitle="Charts and workout history from your logs."
       />
 
       {loading && !stats ? (
@@ -130,11 +129,6 @@ export default function ProgressScreen() {
               href="/workout-programs"
               style={{ marginTop: 12 }}
             />
-          </Card>
-
-          <Card>
-            <SectionTitle>Achievements</SectionTitle>
-            <ProfileAchievementsPlaceholder />
           </Card>
 
           {!stats.checkedInToday ? (

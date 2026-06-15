@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   Text,
@@ -541,6 +542,13 @@ export default function NutritionPlansScreen() {
         </MutedText>
         {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
       </Card>
+
+      {loading ? (
+        <Card>
+          <ActivityIndicator color={colors.accent} />
+          <MutedText style={{ marginTop: 10, textAlign: "center" }}>Loading meal plan…</MutedText>
+        </Card>
+      ) : null}
 
       {!loading &&
         meals.map((meal, mealIndex) => {

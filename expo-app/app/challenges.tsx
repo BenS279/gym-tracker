@@ -69,13 +69,29 @@ export default function ChallengesScreen() {
     setJoiningId(challengeId);
     setError("");
     try {
-      const data = await apiFetch<{ challenges: ChallengeItem[] }>(
-        `/challenges.php?challengeId=${challengeId}`,
-        { method: "POST" }
-      );
+      const data = await apiFetch<{ challenges: ChallengeItem[] }>("/challenges.php", {
+        method: "POST",
+        body: { challengeId },
+      });
       setChallenges(data.challenges || []);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not join challenge.");
+    } finally {
+      setJoiningId(null);
+    }
+  };
+
+  const leave = async (challengeId: number) => {
+    setJoiningId(challengeId);
+    setError("");
+    try {
+      const data = await apiFetch<{ challenges: ChallengeItem[] }>("/challenges.php", {
+        method: "DELETE",
+        body: { challengeId },
+      });
+      setChallenges(data.challenges || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not leave challenge.");
     } finally {
       setJoiningId(null);
     }
@@ -100,6 +116,7 @@ export default function ChallengesScreen() {
           {error ? (
             <Card>
               <MutedText error>{error}</MutedText>
+              <PrimaryButton title="Try again" onPress={() => void load()} style={{ marginTop: 12 }} />
             </Card>
           ) : null}
           {challenges.length === 0 ? (
@@ -153,6 +170,14 @@ export default function ChallengesScreen() {
                       style={{ marginTop: 12 }}
                     />
                   )}
+                  {challenge.enrolled && !challenge.completed ? (
+                    <GhostButton
+                      title={joiningId === challenge.id ? "Leaving…" : "Leave challenge"}
+                      onPress={() => void leave(challenge.id)}
+                      disabled={joiningId != null}
+                      style={{ marginTop: 8 }}
+                    />
+                  ) : null}
                 </Card>
               );
             })

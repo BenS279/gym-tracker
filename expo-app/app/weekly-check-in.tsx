@@ -21,6 +21,7 @@ import {
   type WeeklyFormField,
 } from "../src/lib/weeklyFormConfig";
 import type { FormValues } from "../src/lib/dailyFormConfig";
+import { pickImageDataUrl } from "../src/lib/pickImage";
 import { useColors } from "../src/theme/ThemeContext";
 
 function mondayOnOrBefore(iso: string): string {
@@ -83,28 +84,17 @@ export default function WeeklyCheckInScreen() {
     setValues((prev) => ({ ...prev, [key]: value }));
   };
 
-  const pickPhotoWeb = (key: string) => {
-    if (Platform.OS !== "web" || typeof document === "undefined") {
-      setHint("Photo upload is available on web for now.", true);
+  const pickPhoto = async (key: string) => {
+    try {
+      const dataUrl = await pickImageDataUrl();
+      if (!dataUrl) return;
+      handleChange(key, dataUrl);
+      setHint("");
+      setHintError(false);
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not load photo.", true);
       setHintError(true);
-      return;
     }
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = typeof reader.result === "string" ? reader.result : null;
-        handleChange(key, result);
-        setHint("");
-        setHintError(false);
-      };
-      reader.readAsDataURL(file);
-    };
-    input.click();
   };
 
   const save = async () => {
@@ -154,7 +144,7 @@ export default function WeeklyCheckInScreen() {
                     <Text style={{ color: colors.text, flex: 1 }}>{field.label}</Text>
                     <GhostButton
                       title={values[field.key] ? "Change photo" : "Add photo"}
-                      onPress={() => pickPhotoWeb(field.key)}
+                      onPress={() => void pickPhoto(field.key)}
                     />
                   </View>
                 ))}

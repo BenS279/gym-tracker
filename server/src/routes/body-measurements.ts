@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
+import { bodyMeasurementsTableExists } from "../lib/db-schema.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { effectiveTodayIso } from "../lib/dates.js";
 import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
@@ -20,10 +21,20 @@ function parseDateParam(raw: string | undefined): string | null {
 
 export const bodyMeasurementsRoutes = new Hono();
 
+async function assertBodyMeasurementsReady(): Promise<void> {
+  if (!(await bodyMeasurementsTableExists())) {
+    jsonError(
+      503,
+      "Body measurements are not set up yet. Run: cd server && npm run db:migrate (036_client_module_features.sql)"
+    );
+  }
+}
+
 bodyMeasurementsRoutes.get("/", async (c) => {
   const userId = getAuthUserId(c);
   const date = parseDateParam(c.req.query("date"));
   try {
+    await assertBodyMeasurementsReady();
     if (date) {
       const data = await getBodyMeasurementsForDate(userId, date);
       return c.json(data);
@@ -46,6 +57,7 @@ bodyMeasurementsRoutes.post("/", async (c) => {
   }
 
   try {
+    await assertBodyMeasurementsReady();
     const body = await parseJsonBody(c);
     const data = await saveBodyMeasurements(userId, date, body);
     return c.json(data);

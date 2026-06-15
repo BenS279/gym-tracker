@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { PASSWORD_HINT, validatePasswordClient } from "../src/lib/passwordValidation";
 import { apiFetch } from "../src/api/client";
 import { useAuth } from "../src/theme/AuthContext";
 import { useColors } from "../src/theme/ThemeContext";
@@ -26,6 +27,11 @@ export default function ResetPasswordScreen() {
   const submit = async () => {
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+    const passwordError = validatePasswordClient(newPassword);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     setSubmitting(true);

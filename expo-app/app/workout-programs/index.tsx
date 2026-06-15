@@ -84,16 +84,9 @@ export default function WorkoutProgramsHome() {
       });
       return;
     }
+  }, [loading, browse, activeSession]);
 
-    if (activeProgram) {
-      router.replace({
-        pathname: "/workout-programs/plan",
-        params: { programId: String(activeProgram.id) },
-      });
-    }
-  }, [loading, browse, activeSession, activeProgram]);
-
-  if (loading || browse === "1" || activeSession || activeProgram) {
+  if (loading || (browse !== "1" && activeSession)) {
     return (
       <Screen>
         <AppHeader subtitle="Workout Programs" back />
@@ -124,6 +117,32 @@ export default function WorkoutProgramsHome() {
             />
           ) : null}
         </Card>
+      ) : activeProgram ? (
+        <Card style={styles.emptyCard}>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {activeProgram.name}
+          </Text>
+          <MutedText style={styles.emptyBody}>
+            Your active workout program. Open it to start a session or review your plan.
+          </MutedText>
+          <PrimaryButton
+            title="Open program"
+            onPress={() =>
+              router.push({
+                pathname: "/workout-programs/plan",
+                params: { programId: String(activeProgram.id) },
+              })
+            }
+            style={{ marginTop: 16 }}
+          />
+          {canManagePlans ? (
+            <PrimaryButton
+              title="Manage programs"
+              onPress={() => router.push("/workout-program-editor")}
+              style={{ marginTop: 10 }}
+            />
+          ) : null}
+        </Card>
       ) : (
         <Card style={styles.emptyCard}>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
@@ -131,12 +150,12 @@ export default function WorkoutProgramsHome() {
           </Text>
           <MutedText style={styles.emptyBody}>
             {canManagePlans
-              ? "You have workout programs but none is set as default. Open Edit workouts to pick a default plan."
+              ? "You have workout programs but none is set as default. Open Manage programs to pick one."
               : coachedWorkoutPlanMessage(user)}
           </MutedText>
           {canManagePlans ? (
             <PrimaryButton
-              title="Edit workouts"
+              title="Manage programs"
               onPress={() => router.push("/workout-program-editor")}
               style={{ marginTop: 16 }}
             />

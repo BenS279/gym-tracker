@@ -8,6 +8,7 @@ import { PrimaryButton } from "../../src/components/PrimaryButton";
 import { Screen } from "../../src/components/Screen";
 import { SectionTitle } from "../../src/components/SectionTitle";
 import { apiFetch } from "../../src/api/client";
+import { pickImageDataUrl } from "../../src/lib/pickImage";
 import type { MeResponse } from "../../src/lib/authTypes";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useTheme } from "../../src/theme/ThemeContext";
@@ -52,43 +53,27 @@ export default function PersonalDetailsScreen() {
     setAvatarDirty(false);
   }, [user?.displayName, user?.avatarDataUrl]);
 
-  const pickPhoto = useCallback(() => {
-    if (Platform.OS !== "web" || typeof document === "undefined") {
-      setHint("Photo upload is available on web for now.");
+  const pickPhoto = useCallback(async () => {
+    setHint("");
+    setError(false);
+    try {
+      const raw = await pickImageDataUrl();
+      if (!raw) return;
+      let compressed = raw;
+      if (Platform.OS === "web") {
+        compressed = await compressAvatarWeb(raw);
+      }
+      if (compressed.length > MAX_AVATAR_CHARS) {
+        setError(true);
+        setHint("Photo is too large. Choose a smaller image.");
+        return;
+      }
+      setAvatarPreview(compressed);
+      setAvatarDirty(true);
+    } catch (err) {
       setError(true);
-      return;
+      setHint(err instanceof Error ? err.message : "Could not read that image.");
     }
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = () => {
-      const file = input.files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        void (async () => {
-          try {
-            const raw = typeof reader.result === "string" ? reader.result : null;
-            if (!raw) return;
-            const compressed = await compressAvatarWeb(raw);
-            if (compressed.length > MAX_AVATAR_CHARS) {
-              setError(true);
-              setHint("Photo is too large. Choose a smaller image.");
-              return;
-            }
-            setAvatarPreview(compressed);
-            setAvatarDirty(true);
-            setHint("");
-            setError(false);
-          } catch {
-            setError(true);
-            setHint("Could not read that image.");
-          }
-        })();
-      };
-      reader.readAsDataURL(file);
-    };
-    input.click();
   }, []);
 
   const removePhoto = useCallback(() => {
@@ -151,7 +136,7 @@ export default function PersonalDetailsScreen() {
               <GhostButton title="Remove photo" onPress={removePhoto} style={{ marginTop: 8 }} />
             ) : null}
             <MutedText style={{ marginTop: 8, fontSize: 12 }}>
-              JPEG, PNG, or WebP. Native photo picker coming in a future update.
+              JPEG, PNG, or WebP. Works on web and mobile.
             </MutedText>
           </View>
         </View>

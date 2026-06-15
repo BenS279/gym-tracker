@@ -26,6 +26,8 @@ import { layoutSectionModules } from "../../src/lib/homeLayout";
 import { onAuthSessionChanged } from "../../src/lib/authEvents";
 import { onStreakShouldRefresh } from "../../src/lib/streakEvents";
 import { AppHeader } from "../../src/components/AppHeader";
+import { Card } from "../../src/components/Card";
+import { MutedText } from "../../src/components/MutedText";
 import { NavCard } from "../../src/components/NavCard";
 import { Screen } from "../../src/components/Screen";
 import { DailyCheckInWidget } from "../../src/components/home/DailyCheckInWidget";
@@ -327,6 +329,15 @@ export default function HomeScreen() {
   return (
     <Screen centered>
       <AppHeader dashboard />
+
+      {sections.length === 0 ? (
+        <Card>
+          <MutedText style={{ textAlign: "center" }}>
+            No modules are enabled on your home screen yet. Ask your coach to turn on features in
+            the coach portal, or explore Profile for account settings.
+          </MutedText>
+        </Card>
+      ) : null}
 
       {sections.map((section) => {
         const hasTitle = section.title.trim().length > 0;

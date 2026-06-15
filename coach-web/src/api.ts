@@ -781,3 +781,68 @@ export function submitClientIngredient(
     body,
   });
 }
+
+export function fetchCoachChallenges(): Promise<{
+  challenges: Array<{
+    id: number;
+    title: string;
+    description: string | null;
+    goalType: string;
+    goalTarget: number;
+    startDate: string;
+    endDate: string;
+    active: boolean;
+    participantCount: number;
+  }>;
+}> {
+  return apiFetch("/module-features/challenges");
+}
+
+export function createCoachChallenge(body: Record<string, unknown>): Promise<{ id: number }> {
+  return apiFetch("/module-features/challenges", { method: "POST", body });
+}
+
+export function updateCoachChallenge(
+  challengeId: number,
+  body: Record<string, unknown>
+): Promise<ReturnType<typeof fetchCoachChallenges>> {
+  return apiFetch(`/module-features/challenges/${challengeId}`, { method: "PATCH", body });
+}
+
+export function deleteCoachChallenge(
+  challengeId: number
+): Promise<ReturnType<typeof fetchCoachChallenges>> {
+  return apiFetch(`/module-features/challenges/${challengeId}`, { method: "DELETE" });
+}
+
+export function fetchCoachResources(): Promise<{
+  resources: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    url: string;
+    kind: "link" | "document";
+  }>;
+}> {
+  return apiFetch("/module-features/resources");
+}
+
+export function saveCoachResources(
+  resources: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    url: string;
+    kind: "link" | "document";
+  }>
+): Promise<{
+  resources: Array<{
+    id: string;
+    title: string;
+    description: string | null;
+    url: string;
+    kind: "link" | "document";
+  }>;
+}> {
+  return apiFetch("/module-features/resources", { method: "POST", body: { resources } });
+}

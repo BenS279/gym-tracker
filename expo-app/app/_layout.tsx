@@ -1,7 +1,7 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { ActivityIndicator, Platform, View } from "react-native";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
 import { PRESETS } from "../src/theme/colors";
@@ -14,6 +14,7 @@ import { CookieConsentBanner } from "../src/components/legal/CookieConsentBanner
 import { initCoachPreviewSandbox, isCoachPreviewActive } from "../src/lib/coachPreview";
 import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
 import { coachPortalApexUrl, isCoachPortalHost } from "../src/lib/coachPortal";
+import { hasCompletedOnboarding } from "../src/lib/onboardingStorage";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -35,6 +36,8 @@ function ThemedApp() {
         <Stack.Screen name="recover-password" />
         <Stack.Screen name="accept-coach-link" />
         <Stack.Screen name="reset-password" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="billing-lockout" />
         <Stack.Screen name="legal" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="check-in" />
@@ -68,18 +71,41 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const [onboardingChecked, setOnboardingChecked] = useState(false);
+  const [onboardingDone, setOnboardingDone] = useState(true);
 
   useEffect(() => {
-    if (loading) return;
+    if (!user) {
+      setOnboardingChecked(true);
+      setOnboardingDone(true);
+      return;
+    }
+    let cancelled = false;
+    void hasCompletedOnboarding().then((done) => {
+      if (!cancelled) {
+        setOnboardingDone(done);
+        setOnboardingChecked(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (loading || !onboardingChecked) return;
     const preview = isCoachPreviewActive();
-    const onLogin = segments[0] === "login";
-    const onSignup = segments[0] === "signup";
-    const onForgotPassword = segments[0] === "forgot-password";
-    const onRecoverPassword = segments[0] === "recover-password";
-    const onAcceptCoachLink = segments[0] === "accept-coach-link";
-    const onResetPassword = segments[0] === "reset-password";
-    const onLegal = segments[0] === "legal";
-    const onAdminDev = segments[0] === "admin-dev";
+    const root = segments[0];
+    const onLogin = root === "login";
+    const onSignup = root === "signup";
+    const onForgotPassword = root === "forgot-password";
+    const onRecoverPassword = root === "recover-password";
+    const onAcceptCoachLink = root === "accept-coach-link";
+    const onResetPassword = root === "reset-password";
+    const onOnboarding = root === "onboarding";
+    const onBillingLockout = root === "billing-lockout";
+    const onLegal = root === "legal";
+    const onAdminDev = root === "admin-dev";
     const onPublicAuth =
       onLogin ||
       onSignup ||
@@ -87,18 +113,45 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       onRecoverPassword ||
       onAcceptCoachLink ||
       onLegal;
+
     if (!user && !onPublicAuth && !onAdminDev && !preview) {
       router.replace("/login");
-    } else if (user?.mustResetPassword && !onResetPassword) {
-      router.replace("/reset-password");
-    } else if (user && !user.mustResetPassword && (onLogin || onSignup)) {
-      router.replace("/(tabs)");
-    } else if (user && !user.mustResetPassword && onResetPassword) {
-      router.replace("/(tabs)");
+      return;
     }
-  }, [user, loading, segments, router]);
 
-  if (loading) {
+    if (user?.mustResetPassword && !onResetPassword) {
+      router.replace("/reset-password");
+      return;
+    }
+
+    if (user && !user.mustResetPassword && (onLogin || onSignup)) {
+      router.replace("/(tabs)");
+      return;
+    }
+
+    if (user && !user.mustResetPassword && onResetPassword) {
+      router.replace("/(tabs)");
+      return;
+    }
+
+    if (user && !user.mustResetPassword && !onboardingDone && !onOnboarding && !onPublicAuth) {
+      router.replace("/onboarding");
+      return;
+    }
+
+    if (
+      user?.coaching?.accessBlocked &&
+      !onBillingLockout &&
+      !onPublicAuth &&
+      !onAdminDev &&
+      !preview &&
+      root !== "profile"
+    ) {
+      router.replace("/billing-lockout");
+    }
+  }, [user, loading, segments, router, onboardingChecked, onboardingDone]);
+
+  if (loading || (user && !onboardingChecked)) {
     return (
       <View
         style={{

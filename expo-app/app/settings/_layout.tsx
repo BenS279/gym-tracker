@@ -5,8 +5,6 @@ export default function SettingsLayout() {
     <Stack screenOptions={{ headerShown: false, animation: "slide_from_right" }}>
       <Stack.Screen name="index" />
       <Stack.Screen name="app" />
-      <Stack.Screen name="daily-tracking" />
-      <Stack.Screen name="nutrition" />
       <Stack.Screen name="advanced" />
     </Stack>
   );

@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { CoachBillingSection } from "../components/settings/CoachBillingSection";
 import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
@@ -124,36 +125,12 @@ export function SettingsPage() {
       {!billingLocked ? (
       <>
       <div className="settings-section">
-        <h3>Notifications</h3>
-        <div className="panel">
-          <div className="panel-body settings-grid">
-            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked disabled />
-              New daily check-in submitted
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked disabled />
-              New weekly check-in with photos
-            </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-              <input type="checkbox" defaultChecked disabled />
-              New client message
-            </label>
-            <p className="muted" style={{ fontSize: "0.8125rem", margin: 0 }}>
-              In-app notification feed is live. Push notifications and email alerts are planned for a
-              future update.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div className="settings-section">
-        <h3>Client app</h3>
+        <h3>Client app & content</h3>
         <div className="panel">
           <div className="panel-body">
             <p className="muted" style={{ marginTop: 0 }}>
-              Customise your clients&apos; app from the Client app page — branding, modules, theme,
-              and portal URL.
+              Customise branding and modules on the <Link to="/app">Client app</Link> page.
+              Manage <Link to="/content">challenges and resources</Link> from Client content.
             </p>
           </div>
         </div>

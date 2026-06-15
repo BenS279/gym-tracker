@@ -136,8 +136,10 @@ export async function listCoachClients(
   const conditions: string[] = [];
   const params: unknown[] = [];
 
-  params.push(coachId);
-  conditions.push(`cc.coach_id = $${params.length}`);
+  if (!isAdmin) {
+    params.push(coachId);
+    conditions.push(`cc.coach_id = $${params.length}`);
+  }
 
   if (opts.status === "active" || opts.status === "paused" || opts.status === "archived") {
     params.push(opts.status);

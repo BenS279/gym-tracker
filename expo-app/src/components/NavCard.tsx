@@ -34,6 +34,8 @@ export function NavCard({
   return (
     <Pressable
       onPress={() => router.push(href)}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${description}`}
       style={({ pressed }) => [
         styles.card,
         compact ? styles.cardCompact : null,

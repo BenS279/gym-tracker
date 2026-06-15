@@ -6,6 +6,7 @@ import { apiFetch } from "../src/api/client";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
+import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { useAuth } from "../src/theme/AuthContext";
@@ -73,6 +74,7 @@ export default function ResourcesScreen() {
       ) : error ? (
         <Card>
           <MutedText error>{error}</MutedText>
+          <PrimaryButton title="Try again" onPress={() => void load()} style={{ marginTop: 12 }} />
         </Card>
       ) : resources.length === 0 ? (
         <Card>

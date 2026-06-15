@@ -26,11 +26,17 @@ const NAV_BASE = [
   { to: "/", label: "Dashboard", icon: IconDashboard, end: true },
   { to: "/clients", label: "Clients", icon: IconUsers },
   {
+    to: "/check-ins",
+    label: "Daily check-ins",
+    icon: IconClipboard,
+  },
+  {
     to: "/weekly-check-ins",
     label: "Weekly check-ins",
     icon: IconClipboard,
     badgeKey: "weeklyCheckIns" as const,
   },
+  { to: "/content", label: "Client content", icon: IconDumbbell },
   { to: "/messaging", label: "Messaging", icon: IconMessage, badgeKey: "messaging" as const },
   { to: "/forms", label: "Forms", icon: IconForms },
   { to: "/emails", label: "Emails", icon: IconMail },
@@ -40,9 +46,17 @@ const NAV_BASE = [
 
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "/clients": { title: "Clients", subtitle: "Manage your roster and open client profiles." },
+  "/check-ins": {
+    title: "Daily check-ins",
+    subtitle: "Recent daily submissions from your clients.",
+  },
   "/weekly-check-ins": {
     title: "Weekly check-ins",
     subtitle: "Weekly submissions awaiting your review.",
+  },
+  "/content": {
+    title: "Client content",
+    subtitle: "Challenges and resources for your clients' member app.",
   },
   "/messaging": { title: "Messaging", subtitle: "In-app conversations with clients." },
   "/forms": { title: "Forms", subtitle: "Design daily and weekly check-in forms for all clients." },

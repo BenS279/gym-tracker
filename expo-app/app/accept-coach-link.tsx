@@ -8,6 +8,7 @@ import {
 } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { apiFetch } from "../src/api/client";
+import { useAuth } from "../src/theme/AuthContext";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
 import { MutedText } from "../src/components/MutedText";
@@ -21,6 +22,7 @@ type Preview = {
 export default function AcceptCoachLinkScreen() {
   const colors = useColors();
   const router = useRouter();
+  const { user } = useAuth();
   const { token } = useLocalSearchParams<{ token?: string }>();
   const linkToken = String(token ?? "").trim();
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -97,10 +99,12 @@ export default function AcceptCoachLinkScreen() {
           {coachName || preview?.coachDisplayName || "Your coach"} is now linked to your account.
         </MutedText>
         <Pressable
-          onPress={() => router.replace("/login")}
+          onPress={() => router.replace(user ? "/(tabs)" : "/login")}
           style={[styles.button, { backgroundColor: colors.buttonBg, marginTop: 16 }]}
         >
-          <Text style={[styles.buttonText, { color: colors.buttonText }]}>Sign in</Text>
+          <Text style={[styles.buttonText, { color: colors.buttonText }]}>
+            {user ? "Continue to app" : "Sign in"}
+          </Text>
         </Pressable>
       </View>
     );

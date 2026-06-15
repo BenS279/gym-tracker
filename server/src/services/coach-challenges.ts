@@ -182,3 +182,89 @@ export async function createCoachChallenge(
   );
   return { id: Number(res.rows[0]?.id) };
 }
+
+export async function updateCoachChallenge(
+  coachId: string,
+  challengeId: number,
+  body: Record<string, unknown>
+) {
+  const existing = await query<{ id: string }>(
+    `SELECT id::text AS id FROM coach_challenges
+     WHERE id = $1 AND coach_id = $2 LIMIT 1`,
+    [challengeId, coachId]
+  );
+  if (!existing.rows[0]) jsonError(404, "Challenge not found.");
+
+  const title = body.title != null ? String(body.title).trim().slice(0, 120) : undefined;
+  if (title !== undefined && !title) jsonError(400, "title cannot be empty.");
+  const description =
+    body.description === undefined
+      ? undefined
+      : body.description == null
+        ? null
+        : String(body.description).trim().slice(0, 500) || null;
+  const goalTarget =
+    body.goalTarget != null ? Math.trunc(Number(body.goalTarget)) : undefined;
+  if (goalTarget !== undefined && (goalTarget < 1 || goalTarget > 365)) {
+    jsonError(400, "goalTarget must be between 1 and 365.");
+  }
+  const startDate = body.startDate != null ? parseDate(body.startDate) : undefined;
+  const endDate = body.endDate != null ? parseDate(body.endDate) : undefined;
+  if (startDate && endDate && endDate < startDate) {
+    jsonError(400, "endDate must be on or after startDate.");
+  }
+  const active = body.active != null ? Boolean(body.active) : undefined;
+
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  const add = (col: string, val: unknown) => {
+    params.push(val);
+    sets.push(`${col} = $${params.length}`);
+  };
+  if (title !== undefined) add("title", title);
+  if (description !== undefined) add("description", description);
+  if (goalTarget !== undefined) add("goal_target", goalTarget);
+  if (startDate !== undefined) add("start_date", startDate);
+  if (endDate !== undefined) add("end_date", endDate);
+  if (active !== undefined) add("active", active);
+  if (!sets.length) jsonError(400, "No fields to update.");
+
+  params.push(challengeId, coachId);
+  await query(
+    `UPDATE coach_challenges SET ${sets.join(", ")}
+     WHERE id = $${params.length - 1} AND coach_id = $${params.length}`,
+    params
+  );
+  return listCoachChallenges(coachId);
+}
+
+export async function deleteCoachChallenge(coachId: string, challengeId: number) {
+  const res = await query(
+    `DELETE FROM coach_challenges WHERE id = $1 AND coach_id = $2`,
+    [challengeId, coachId]
+  );
+  if (res.rowCount === 0) jsonError(404, "Challenge not found.");
+  return listCoachChallenges(coachId);
+}
+
+export async function unenrollClientFromChallenge(userId: string, challengeId: number) {
+  const coaching = await fetchMemberCoachingStatus(userId);
+  if (!coaching.isCoached || !coaching.coachId) {
+    jsonError(403, "Link to a coach to manage challenges.");
+  }
+
+  const challengeRes = await query<{ id: string }>(
+    `SELECT id::text AS id FROM coach_challenges
+     WHERE id = $1 AND coach_id = $2 LIMIT 1`,
+    [challengeId, coaching.coachId]
+  );
+  if (!challengeRes.rows[0]) jsonError(404, "Challenge not found.");
+
+  await query(
+    `DELETE FROM coach_challenge_enrollments
+     WHERE challenge_id = $1 AND client_id = $2`,
+    [challengeId, userId]
+  );
+
+  return listClientChallenges(userId);
+}

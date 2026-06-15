@@ -80,6 +80,9 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     ingredient_catalog_approval_status,
     coach_clients,
     coach_client_app_config,
+    coach_challenges,
+    coach_resources,
+    body_measurements_log,
   ] = await Promise.all([
     columnExists("users", "role"),
     columnExists("users", "status"),
@@ -93,6 +96,9 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     columnExists("ingredient_catalog", "approval_status"),
     tableExists("coach_clients"),
     coachClientAppConfigTableExists(),
+    coachChallengesTableExists(),
+    coachResourcesTableExists(),
+    bodyMeasurementsTableExists(),
   ]);
   return {
     users_role,
@@ -107,6 +113,9 @@ export async function getSchemaHealth(): Promise<Record<string, boolean>> {
     ingredient_catalog_approval_status,
     coach_clients,
     coach_client_app_config,
+    coach_challenges,
+    coach_resources,
+    body_measurements_log,
   };
 }
 
@@ -123,6 +132,11 @@ export function schemaMigrationHint(schema: Record<string, boolean>): string | n
   const needs012 = !schema.ingredient_catalog_approval_status;
   const needs015 = !schema.coach_clients;
   const needs023 = !schema.coach_client_app_config;
+  const needs036 =
+    !schema.coach_challenges || !schema.coach_resources || !schema.body_measurements_log;
+  if (needs036) {
+    return "Run: cd server && npm run db:migrate (036_client_module_features.sql)";
+  }
   if (needs023) {
     return "Run: cd server && npm run db:migrate (023_coach_client_app_config.sql)";
   }
@@ -233,6 +247,18 @@ export async function coachClientsTableExists(): Promise<boolean> {
 
 export async function coachClientLinkRequestsTableExists(): Promise<boolean> {
   return tableExists("coach_client_link_requests");
+}
+
+export async function coachChallengesTableExists(): Promise<boolean> {
+  return tableExists("coach_challenges");
+}
+
+export async function coachResourcesTableExists(): Promise<boolean> {
+  return tableExists("coach_resources");
+}
+
+export async function bodyMeasurementsTableExists(): Promise<boolean> {
+  return tableExists("body_measurements_log");
 }
 
 export async function exerciseCatalogHasApprovalColumns(): Promise<boolean> {

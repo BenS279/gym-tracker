@@ -526,8 +526,9 @@ export function ClientAppEditor() {
       <div className="client-app-toolbar">
         <p className="muted" style={{ margin: 0, flex: 1 }}>
           Layout and branding only — edit check-in forms on{" "}
-          <Link to="/forms">Forms</Link>. Cardio targets and supplements per client are under each
-          client profile.
+          <Link to="/forms">Forms</Link>, challenges and resources on{" "}
+          <Link to="/content">Client content</Link>. Cardio targets and supplements per client are
+          under each client profile.
         </p>
         <button type="button" className="btn" onClick={() => void save()} disabled={saving}>
           {saving ? "Saving…" : "Save changes"}

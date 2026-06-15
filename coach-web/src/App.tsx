@@ -23,6 +23,7 @@ import { TermsPage } from "./pages/TermsPage";
 import { SignupPage } from "./pages/SignupPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { RecoverPasswordPage } from "./pages/RecoverPasswordPage";
+import { ClientContentPage } from "./pages/ClientContentPage";
 import { CookieConsentBanner } from "./components/legal/CookieConsentBanner";
 
 function ProtectedRoutes() {
@@ -49,6 +50,7 @@ function ProtectedRoutes() {
           <Route path="clients/:id/programs/:programId/edit" element={<RedirectClientWorkoutPlanEdit />} />
           <Route path="check-ins" element={<CheckInsPage />} />
           <Route path="weekly-check-ins" element={<WeeklyCheckInsPage />} />
+          <Route path="content" element={<ClientContentPage />} />
           <Route path="messaging" element={<MessagingPage />} />
           <Route path="forms" element={<FormsPage />} />
           <Route path="emails" element={<EmailsPage />} />

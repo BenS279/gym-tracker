@@ -19,10 +19,10 @@ interface Measurements {
 }
 
 const FIELDS: { key: keyof Measurements; label: string }[] = [
-  { key: "waistCm", label: "Waist (cm)" },
-  { key: "chestCm", label: "Chest (cm)" },
-  { key: "hipsCm", label: "Hips (cm)" },
-  { key: "armsCm", label: "Arms (cm)" },
+  { key: "waistCm", label: "Waist" },
+  { key: "chestCm", label: "Chest" },
+  { key: "hipsCm", label: "Hips" },
+  { key: "armsCm", label: "Arms" },
 ];
 
 const EMPTY: Measurements = {
@@ -170,7 +170,7 @@ export default function BodyMeasurementsScreen() {
             />
           </View>
         ))}
-        <MutedText style={{ marginTop: 8 }}>Enter at least one value. Changes save automatically.</MutedText>
+        <MutedText style={{ marginTop: 8 }}>All measurements are in centimeters. Enter at least one value — changes save automatically.</MutedText>
         {hint ? <MutedText error={hintError} style={{ marginTop: 8 }}>{hint}</MutedText> : null}
       </Card>
 

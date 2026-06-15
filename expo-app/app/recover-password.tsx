@@ -10,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { PASSWORD_HINT, validatePasswordClient } from "../src/lib/passwordValidation";
 import { apiFetch } from "../src/api/client";
 import { useColors } from "../src/theme/ThemeContext";
 import { radialPageBackground } from "../src/theme/legacyStyles";
@@ -33,6 +34,11 @@ export default function RecoverPasswordScreen() {
     }
     if (newPassword !== confirmPassword) {
       setError("Passwords do not match.");
+      return;
+    }
+    const passwordError = validatePasswordClient(newPassword);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     setSubmitting(true);
@@ -114,13 +120,13 @@ export default function RecoverPasswordScreen() {
 
           <Pressable
             onPress={submit}
-            disabled={submitting || !resetToken || newPassword.length < 10}
+            disabled={submitting || !resetToken || validatePasswordClient(newPassword) !== null}
             style={({ pressed }) => [
               styles.button,
               {
                 backgroundColor: colors.buttonBg,
                 opacity:
-                  submitting || !resetToken || newPassword.length < 10 ? 0.6 : pressed ? 0.9 : 1,
+                  submitting || !resetToken || validatePasswordClient(newPassword) !== null ? 0.6 : pressed ? 0.9 : 1,
               },
             ]}
           >
