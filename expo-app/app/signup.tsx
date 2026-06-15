@@ -88,7 +88,7 @@ export default function SignupScreen() {
       await refreshUser();
       notifyAuthSessionChanged();
       await clearOnboardingFlag();
-      router.replace("/onboarding");
+      router.replace("/(tabs)");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {

@@ -1,6 +1,6 @@
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { ActivityIndicator, Platform, View } from "react-native";
+import { ActivityIndicator, Platform, StyleSheet, View } from "react-native";
 import React, { useEffect, useState } from "react";
 import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
@@ -14,7 +14,8 @@ import { CookieConsentBanner } from "../src/components/legal/CookieConsentBanner
 import { initCoachPreviewSandbox, isCoachPreviewActive } from "../src/lib/coachPreview";
 import { applyCoachPreviewEmbedLayout } from "../src/lib/coachPreviewEmbed";
 import { coachPortalApexUrl, isCoachPortalHost } from "../src/lib/coachPortal";
-import { hasCompletedOnboarding } from "../src/lib/onboardingStorage";
+import { InteractiveOnboardingTour } from "../src/components/InteractiveOnboardingTour";
+import { OnboardingProvider } from "../src/theme/OnboardingContext";
 
 function ThemedApp() {
   const { colors, settings } = useTheme();
@@ -71,29 +72,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const [onboardingChecked, setOnboardingChecked] = useState(false);
-  const [onboardingDone, setOnboardingDone] = useState(true);
 
   useEffect(() => {
-    if (!user) {
-      setOnboardingChecked(true);
-      setOnboardingDone(true);
-      return;
-    }
-    let cancelled = false;
-    void hasCompletedOnboarding().then((done) => {
-      if (!cancelled) {
-        setOnboardingDone(done);
-        setOnboardingChecked(true);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (loading || !onboardingChecked) return;
+    if (loading) return;
     const preview = isCoachPreviewActive();
     const root = segments[0];
     const onLogin = root === "login";
@@ -134,8 +115,8 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (user && !user.mustResetPassword && !onboardingDone && !onOnboarding && !onPublicAuth) {
-      router.replace("/onboarding");
+    if (onOnboarding) {
+      router.replace("/(tabs)");
       return;
     }
 
@@ -149,9 +130,9 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     ) {
       router.replace("/billing-lockout");
     }
-  }, [user, loading, segments, router, onboardingChecked, onboardingDone]);
+  }, [user, loading, segments, router]);
 
-  if (loading || (user && !onboardingChecked)) {
+  if (loading) {
     return (
       <View
         style={{
@@ -212,12 +193,23 @@ export default function RootLayout() {
       <ClientAppProvider>
         <ThemeProvider>
           <UnitsProvider>
+            <OnboardingProvider>
             <AuthGate>
-              <ThemedApp />
+              <View style={styles.appShell}>
+                <ThemedApp />
+                <InteractiveOnboardingTour />
+              </View>
             </AuthGate>
+            </OnboardingProvider>
           </UnitsProvider>
         </ThemeProvider>
       </ClientAppProvider>
     </AuthProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  appShell: {
+    flex: 1,
+  },
+});
