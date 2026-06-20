@@ -87,6 +87,11 @@ interface UserDetail {
     coachCode: string | null;
   };
   failedLogins: FailedLoginEvent[];
+  loginLockout: {
+    active: boolean;
+    retryAfterSec: number | null;
+    recentRateLimitFailures: number;
+  };
   subscription: CoachSubscription | null;
   stats: {
     dailyLogCount: number;
@@ -138,6 +143,20 @@ export function UserDetailPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function unlockLogin() {
+    if (!id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await apiFetch(`/users/${id}/unlock-login`, { method: "POST" });
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not unlock sign-in.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function patchStatus(status: "active" | "blocked") {
     if (!id) return;
@@ -340,6 +359,10 @@ export function UserDetailPage() {
       data.subscription!.status === "suspended" ||
       data.subscription!.status === "cancelled" ||
       (data.subscription!.status === "trialing" && data.subscription!.billingEnabled));
+  const showLoginUnlock =
+    data.loginLockout.active ||
+    data.loginLockout.recentRateLimitFailures > 0 ||
+    data.failedLogins.some((e) => e.failureReason === "rate_limited");
 
   return (
     <>
@@ -403,6 +426,27 @@ export function UserDetailPage() {
 
       <div className="card">
         <h2>Failed sign-in attempts</h2>
+        {data.loginLockout.active ? (
+          <p className="error">
+            Sign-in is rate-limited on this server
+            {data.loginLockout.retryAfterSec
+              ? ` (retry in ~${Math.ceil(data.loginLockout.retryAfterSec / 60)} min)`
+              : ""}
+            .
+          </p>
+        ) : data.loginLockout.recentRateLimitFailures > 0 ? (
+          <p className="muted">
+            Recent rate-limited sign-in attempts in the last 15 minutes. If the user still cannot
+            sign in, clear the lock below.
+          </p>
+        ) : null}
+        {showLoginUnlock ? (
+          <div className="actions" style={{ marginBottom: "0.75rem" }}>
+            <button type="button" className="btn" disabled={busy} onClick={unlockLogin}>
+              Unlock sign-in (clear rate limit)
+            </button>
+          </div>
+        ) : null}
         {data.failedLogins.length === 0 ? (
           <p className="muted">No failed sign-in attempts recorded.</p>
         ) : (

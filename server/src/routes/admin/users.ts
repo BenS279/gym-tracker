@@ -28,6 +28,10 @@ import {
   type CoachSubscriptionStatus,
 } from "../../services/coach-subscription.js";
 import { sendCoachBillingReminderEmail } from "../../services/billing-emails.js";
+import {
+  clearLoginRateLimit,
+  getLoginRateLimitStatus,
+} from "../../lib/rate-limit.js";
 import { ensureCoachReferralCode } from "../../lib/coach-code.js";
 import {
   usersHasCoachCode,
@@ -342,6 +346,14 @@ adminUsersRoutes.get("/:id", async (c) => {
       ),
     ]);
 
+    const failedLogins = await listFailedLoginEventsForUser(id, row.username);
+    const loginLockout = getLoginRateLimitStatus(row.username);
+    const recentRateLimitFailures = failedLogins.filter(
+      (e) =>
+        e.failureReason === "rate_limited" &&
+        Date.now() - new Date(e.createdAt).getTime() < 15 * 60 * 1000
+    ).length;
+
     return c.json({
       user: {
         ...publicUser(row),
@@ -349,7 +361,12 @@ adminUsersRoutes.get("/:id", async (c) => {
         email: row.email ?? null,
         coachCode: row.coach_code ?? null,
       },
-      failedLogins: await listFailedLoginEventsForUser(id, row.username),
+      failedLogins,
+      loginLockout: {
+        active: loginLockout.locked,
+        retryAfterSec: loginLockout.retryAfterSec ?? null,
+        recentRateLimitFailures,
+      },
       stats: {
         dailyLogCount: Number(dailyRes.rows[0]?.c) || 0,
         workoutSessionCount: Number(sessionRes.rows[0]?.c) || 0,
@@ -543,6 +560,52 @@ adminUsersRoutes.post("/", async (c) => {
       { user: { id, username, displayName, email, role: "user", status: "active" } },
       201
     );
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+adminUsersRoutes.post("/:id/unlock-login", async (c) => {
+  const adminId = getAdminId(c);
+  try {
+    const id = c.req.param("id");
+    const user = await getUserRow(id);
+    if (!user) {
+      return c.json({ error: "User not found." }, 404);
+    }
+
+    const failedLogins = await listFailedLoginEventsForUser(id, user.username, 50);
+    const cutoff = Date.now() - 15 * 60 * 1000;
+    const recentIps = [
+      ...new Set(
+        failedLogins
+          .filter((e) => new Date(e.createdAt).getTime() >= cutoff && e.ipAddress)
+          .map((e) => e.ipAddress as string)
+      ),
+    ];
+
+    const cleared = clearLoginRateLimit(user.username, recentIps);
+
+    await recordAdminAudit(adminId, "user.unlock_login", {
+      targetType: "user",
+      targetId: id,
+      metadata: {
+        clearedUsername: cleared.clearedUsername,
+        clearedIps: cleared.clearedIps,
+      },
+    });
+
+    const loginLockout = getLoginRateLimitStatus(user.username);
+    return c.json({
+      ok: true,
+      clearedUsername: cleared.clearedUsername,
+      clearedIps: cleared.clearedIps,
+      loginLockout: {
+        active: loginLockout.locked,
+        retryAfterSec: loginLockout.retryAfterSec ?? null,
+      },
+    });
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

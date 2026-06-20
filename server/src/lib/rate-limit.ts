@@ -72,3 +72,40 @@ export function checkLoginRateLimit(
   }
   return { allowed: true };
 }
+
+function loginBucketLocked(key: string, max: number, now = Date.now()): number | null {
+  const bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now || bucket.count <= max) {
+    return null;
+  }
+  return Math.ceil((bucket.resetAt - now) / 1000);
+}
+
+export function getLoginRateLimitStatus(
+  username: string
+): { locked: boolean; retryAfterSec?: number } {
+  const now = Date.now();
+  const userKey = `login:user:${username.toLowerCase()}`;
+  const retryAfterSec = loginBucketLocked(userKey, MAX_PER_USERNAME, now);
+  if (retryAfterSec != null) {
+    return { locked: true, retryAfterSec };
+  }
+  return { locked: false };
+}
+
+export function clearLoginRateLimit(
+  username: string,
+  ips: string[] = []
+): { clearedUsername: boolean; clearedIps: number } {
+  const userKey = `login:user:${username.toLowerCase()}`;
+  const clearedUsername = buckets.delete(userKey);
+  let clearedIps = 0;
+  for (const ip of ips) {
+    const trimmed = ip.trim();
+    if (!trimmed) continue;
+    if (buckets.delete(`login:ip:${trimmed}`)) {
+      clearedIps += 1;
+    }
+  }
+  return { clearedUsername, clearedIps };
+}
