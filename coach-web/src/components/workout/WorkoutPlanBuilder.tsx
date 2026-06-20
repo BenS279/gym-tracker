@@ -1,6 +1,7 @@
 import { DaySummaryHeader } from "./DaySummaryHeader";
 import { WorkoutDayEditor } from "./WorkoutDayEditor";
 import {
+  moveEditorDay,
   newEditorDay,
   repRangeTextFromSets,
   type EditorDay,
@@ -79,6 +80,10 @@ export function WorkoutPlanBuilder({
     if (editingDayKey === clientKey) onEditingDayKeyChange(null);
   };
 
+  const moveDay = (clientKey: string, direction: -1 | 1) => {
+    onDaysChange(moveEditorDay(days, clientKey, direction));
+  };
+
   return (
     <section className="programs-section programs-builder-section panel">
       <div className="builder-header">
@@ -132,7 +137,8 @@ export function WorkoutPlanBuilder({
           </div>
           <div className="builder-step-content">
             <p className="muted" style={{ margin: "0 0 1rem" }}>
-              Add days in order. Open each day to add exercises, sets, and rest.
+              Add days in order, then use the arrows to reorder. Open each day to add exercises,
+              sets, and rest.
             </p>
 
             {days.length === 0 ? (
@@ -151,6 +157,14 @@ export function WorkoutPlanBuilder({
                         day={day}
                         dayIndex={di}
                         isEditing={isEditing}
+                        canMoveUp={days.length > 1 && di > 0}
+                        canMoveDown={days.length > 1 && di < days.length - 1}
+                        onMoveUp={
+                          days.length > 1 ? () => moveDay(day.clientKey, -1) : undefined
+                        }
+                        onMoveDown={
+                          days.length > 1 ? () => moveDay(day.clientKey, 1) : undefined
+                        }
                         onEdit={
                           isEditing
                             ? undefined

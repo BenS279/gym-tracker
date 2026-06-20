@@ -47,6 +47,21 @@ export function newEditorDay(sortOrder: number, dayType: DayType = "workout"): E
   };
 }
 
+export function moveEditorDay(
+  days: EditorDay[],
+  clientKey: string,
+  direction: -1 | 1
+): EditorDay[] {
+  const index = days.findIndex((d) => d.clientKey === clientKey);
+  if (index < 0) return days;
+  const target = index + direction;
+  if (target < 0 || target >= days.length) return days;
+  const next = [...days];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item!);
+  return next;
+}
+
 export function repRangeTextFromSets(sets: Array<{ repMin: number; repMax: number }>): string {
   if (!sets.length) return "8-12";
   const groups: string[] = [];

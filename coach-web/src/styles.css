@@ -1647,6 +1647,43 @@ textarea {
   color: var(--we-muted);
 }
 
+.workout-editor-app .we-day-summary-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.workout-editor-app .we-day-reorder {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workout-editor-app .we-day-reorder-btn {
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--we-border);
+  background: var(--we-surface);
+  color: var(--we-text);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.workout-editor-app .we-day-reorder-btn:hover:not(:disabled) {
+  border-color: var(--we-accent);
+  color: var(--we-accent);
+  background: var(--we-accent-light);
+}
+
+.workout-editor-app .we-day-reorder-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
 .workout-editor-app .we-edit-day-btn {
   flex-shrink: 0;
   padding: 10px 14px;

@@ -5,11 +5,25 @@ type Props = {
   dayIndex: number;
   isEditing: boolean;
   onEdit?: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 };
 
-export function DaySummaryHeader({ day, dayIndex, isEditing, onEdit }: Props) {
+export function DaySummaryHeader({
+  day,
+  dayIndex,
+  isEditing,
+  onEdit,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
+}: Props) {
   const isRest = day.dayType === "rest";
   const title = day.name.trim() || (isRest ? "Rest day" : `Day ${dayIndex + 1}`);
+  const showReorder = Boolean(onMoveUp || onMoveDown);
 
   return (
     <div className="we-day-summary">
@@ -27,11 +41,37 @@ export function DaySummaryHeader({ day, dayIndex, isEditing, onEdit }: Props) {
           ) : null}
         </div>
       </div>
-      {!isEditing && onEdit ? (
-        <button type="button" className="we-edit-day-btn" onClick={onEdit}>
-          Edit day
-        </button>
-      ) : null}
+      <div className="we-day-summary-actions">
+        {showReorder ? (
+          <div className="we-day-reorder">
+            <button
+              type="button"
+              className="we-day-reorder-btn"
+              disabled={!canMoveUp}
+              aria-label={`Move ${title} up`}
+              title="Move up"
+              onClick={onMoveUp}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="we-day-reorder-btn"
+              disabled={!canMoveDown}
+              aria-label={`Move ${title} down`}
+              title="Move down"
+              onClick={onMoveDown}
+            >
+              ↓
+            </button>
+          </div>
+        ) : null}
+        {!isEditing && onEdit ? (
+          <button type="button" className="we-edit-day-btn" onClick={onEdit}>
+            Edit day
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
