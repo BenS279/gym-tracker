@@ -112,7 +112,10 @@ export function ClientDetailPage() {
           <Link to={`/messaging?client=${encodeURIComponent(client.id)}`} className="btn btn-secondary">
             Message
           </Link>
-          <Link to="/check-ins" className="btn">
+          <Link
+            to={`/clients/${encodeURIComponent(client.id)}?tab=weekly-checkins`}
+            className="btn"
+          >
             Review check-ins
           </Link>
         </div>

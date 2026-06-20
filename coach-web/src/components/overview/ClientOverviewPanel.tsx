@@ -1,13 +1,28 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchClientCardioTargets, fetchClientDailyLog, updateClientLinkStatus } from "../../api";
+import {
+  fetchClientCardioTargets,
+  fetchClientCoachingRoadmap,
+  fetchClientDailyLog,
+  fetchClientDailyNutritionLog,
+  fetchClientIngredients,
+  updateClientLinkStatus,
+} from "../../api";
 import {
   formatCardioTargetLabel,
   formatStepsTarget,
   type CardioTargets,
 } from "../../lib/cardioTargets";
 import { parseDailyLogEntry, sortEntriesByDateDesc } from "../../lib/checkIns";
+import {
+  computeClientCoachingGuidance,
+  type CoachingGuidance,
+  type DailyNutritionLogEntry,
+} from "../../lib/clientCoachingInsights";
+import { apiIngredientToCatalogItem } from "../../lib/nutrition/foodSearch";
+import { defaultRoadmap, todayISO, type Roadmap } from "../../lib/roadmap/coachingRoadmap";
 import type { ClientLinkStatus, CoachClient } from "../../types/coach";
+import { CoachingGuidancePanel } from "./CoachingGuidancePanel";
 import { WeightSparkline } from "./WeightSparkline";
 
 interface ClientOverviewPanelProps {
@@ -18,6 +33,7 @@ interface ClientOverviewPanelProps {
 export function ClientOverviewPanel({ client, onClientUpdated }: ClientOverviewPanelProps) {
   const [targets, setTargets] = useState<CardioTargets | null>(null);
   const [weightPoints, setWeightPoints] = useState<{ date: string; weightKg: number }[]>([]);
+  const [guidance, setGuidance] = useState<CoachingGuidance | null>(null);
   const [loading, setLoading] = useState(true);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState("");
@@ -25,10 +41,14 @@ export function ClientOverviewPanel({ client, onClientUpdated }: ClientOverviewP
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [logRes, targetsRes] = await Promise.all([
+      const [logRes, targetsRes, roadmapRes, nutritionRes, ingredientsRes] = await Promise.all([
         fetchClientDailyLog(client.id),
         fetchClientCardioTargets(client.id),
+        fetchClientCoachingRoadmap(client.id).catch(() => ({ roadmap: defaultRoadmap() })),
+        fetchClientDailyNutritionLog(client.id).catch(() => ({ entries: [] })),
+        fetchClientIngredients(client.id).catch(() => ({ ingredients: [] })),
       ]);
+
       const entries = sortEntriesByDateDesc(
         (logRes.entries ?? []).map((e) => parseDailyLogEntry(e as Record<string, unknown>))
       );
@@ -40,13 +60,38 @@ export function ClientOverviewPanel({ client, onClientUpdated }: ClientOverviewP
         withWeight.map((e) => ({ date: e.date, weightKg: e.weightKg as number }))
       );
       setTargets(targetsRes.targets);
+
+      const catalog = (ingredientsRes.ingredients ?? [])
+        .map((item) => apiIngredientToCatalogItem(item))
+        .filter((item): item is NonNullable<typeof item> => item != null);
+
+      const nutritionEntries = (nutritionRes.entries ?? []).map(
+        (entry): DailyNutritionLogEntry => ({
+          date: String(entry.date ?? "").slice(0, 10),
+          meals: entry.meals,
+          targetPlan: entry.targetPlan != null ? String(entry.targetPlan) : undefined,
+        })
+      );
+
+      setGuidance(
+        computeClientCoachingGuidance({
+          client,
+          todayIso: todayISO(),
+          dailyEntries: entries,
+          cardioTargets: targetsRes.targets,
+          roadmap: (roadmapRes.roadmap ?? defaultRoadmap()) as Roadmap,
+          nutritionEntries,
+          catalog,
+        })
+      );
     } catch {
       setWeightPoints([]);
       setTargets(null);
+      setGuidance(null);
     } finally {
       setLoading(false);
     }
-  }, [client.id]);
+  }, [client]);
 
   useEffect(() => {
     void load();
@@ -85,6 +130,8 @@ export function ClientOverviewPanel({ client, onClientUpdated }: ClientOverviewP
 
   return (
     <div className="overview-stack">
+      <CoachingGuidancePanel clientId={client.id} guidance={guidance} loading={loading} />
+
       <div className="metrics-mini-grid">
         <div className="metric-mini">
           <div className="label">7-day adherence</div>

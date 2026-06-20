@@ -697,6 +697,153 @@ textarea {
   color: var(--text-secondary);
 }
 
+.coaching-guidance h4 {
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.coaching-status-banner {
+  border-radius: var(--radius-sm);
+  padding: 1rem;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.coaching-status-on-track {
+  border-color: rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.coaching-status-attention {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.08);
+}
+
+.coaching-status-off-track {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.08);
+}
+
+.coaching-status-unknown {
+  border-color: var(--border);
+}
+
+.coaching-status-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.coaching-status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.coaching-status-on-track .coaching-status-badge {
+  color: #15803d;
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.coaching-status-attention .coaching-status-badge {
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.coaching-status-off-track .coaching-status-badge {
+  color: var(--danger);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.coaching-phase-pill {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.coaching-status-summary {
+  margin: 0 0 0.35rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.coaching-weight-line {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.coaching-next-steps {
+  margin-top: 1rem;
+}
+
+.coaching-next-steps ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.coaching-signals {
+  margin-top: 1rem;
+}
+
+.coaching-signals ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.coaching-signals li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.coaching-signals li strong {
+  font-size: 0.8125rem;
+}
+
+.coaching-signal-critical {
+  border-left: 3px solid var(--danger);
+}
+
+.coaching-signal-warning {
+  border-left: 3px solid #f59e0b;
+}
+
+.coaching-signal-info {
+  border-left: 3px solid var(--border);
+}
+
+.coaching-data-notes {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
 .activity-item {
   display: flex;
   gap: 0.75rem;

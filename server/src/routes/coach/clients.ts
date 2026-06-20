@@ -29,6 +29,7 @@ import { clientSupplementsRoutes } from "./client-supplements.js";
 import { clientCheckInFormRoutes } from "./client-check-in-form.js";
 import { clientWeeklyCheckInsRoutes } from "./client-weekly-check-ins.js";
 import { clientDailyLogRoutes } from "./client-daily-log.js";
+import { clientDailyNutritionLogRoutes } from "./client-daily-nutrition-log.js";
 import { clientWorkoutProgramsRoutes } from "./client-workout-programs.js";
 
 export const coachClientsRoutes = new Hono();
@@ -41,6 +42,7 @@ coachClientsRoutes.route("/:clientId/training-day-meals", createClientDayMealsRo
 coachClientsRoutes.route("/:clientId/rest-day-meals", createClientDayMealsRoutes("rest_day_meals"));
 coachClientsRoutes.route("/:clientId/coaching-roadmap", clientCoachingRoadmapRoutes);
 coachClientsRoutes.route("/:clientId/daily-log", clientDailyLogRoutes);
+coachClientsRoutes.route("/:clientId/daily-nutrition-log", clientDailyNutritionLogRoutes);
 coachClientsRoutes.route("/:clientId/cardio-targets", clientCardioTargetsRoutes);
 coachClientsRoutes.route("/:clientId/supplements", clientSupplementsRoutes);
 coachClientsRoutes.route("/:clientId/check-in-form", clientCheckInFormRoutes);

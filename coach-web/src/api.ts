@@ -637,6 +637,12 @@ export function fetchClientDailyLog(
   return apiFetch(`/clients/${encodeURIComponent(clientId)}/daily-log`);
 }
 
+export function fetchClientDailyNutritionLog(
+  clientId: string
+): Promise<{ entries: Array<Record<string, unknown>> }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/daily-nutrition-log`);
+}
+
 export function fetchClientCardioTargets(
   clientId: string
 ): Promise<{
