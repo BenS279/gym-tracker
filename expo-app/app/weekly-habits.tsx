@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 import { apiFetch } from "../src/api/client";
 import {
   enabledFields,
@@ -17,19 +18,30 @@ import {
   type FormField,
 } from "../src/lib/dailyFormConfig";
 import { addDays, formatWeekRange, getWeekDates, mondayOfWeek } from "../src/lib/date";
+import { hasDailyCheckInOnHome } from "../src/lib/clientAppConfig";
+import { fetchCompletedSessions } from "../src/lib/workout";
+import {
+  buildSourcedWeeklyHabits,
+  type SourcedHabitRow,
+} from "../src/lib/weeklyHabitsSources";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
 import { Screen } from "../src/components/Screen";
+import { SectionTitle } from "../src/components/SectionTitle";
 import { WeeklyHabitsGrid } from "../src/components/WeeklyHabitsGrid";
+import { useClientApp } from "../src/theme/ClientAppContext";
 import { useUnits } from "../src/theme/UnitsContext";
 import { useColors } from "../src/theme/ThemeContext";
 
 export default function WeeklyHabitsScreen() {
   const colors = useColors();
   const { bodyweightUnit } = useUnits();
+  const { config } = useClientApp();
+  const useSourcedHabits = !hasDailyCheckInOnHome(config);
   const [fields, setFields] = useState<FormField[]>([]);
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyLogEntry>>({});
+  const [sourcedRows, setSourcedRows] = useState<SourcedHabitRow[]>([]);
   const [weekStart, setWeekStart] = useState(() => mondayOfWeek(new Date()));
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
@@ -38,16 +50,31 @@ export default function WeeklyHabitsScreen() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [formData, logData] = await Promise.all([
-        applyBodyweightFieldLabels(await loadConfig(), bodyweightUnit),
-        apiFetch<{ entries: DailyLogEntry[] }>("/daily-log.php"),
-      ]);
-      setFields(formData);
+      const logData = await apiFetch<{ entries: DailyLogEntry[] }>("/daily-log.php");
       const map: Record<string, DailyLogEntry> = {};
       (logData.entries || []).forEach((e) => {
         if (e?.date) map[String(e.date).slice(0, 10)] = e;
       });
       setEntriesByDate(map);
+
+      if (useSourcedHabits) {
+        const weekDates = getWeekDates(weekStart);
+        const sessions = await fetchCompletedSessions(100);
+        const rows = await buildSourcedWeeklyHabits({
+          weekDates,
+          entriesByDate: map,
+          sessions,
+          bodyweightUnit,
+          config,
+        });
+        setSourcedRows(rows);
+        setFields([]);
+      } else {
+        const formData = await applyBodyweightFieldLabels(await loadConfig(), bodyweightUnit);
+        setFields(formData);
+        setSourcedRows([]);
+      }
+
       setHint("");
       setHintError(false);
     } catch (err) {
@@ -56,10 +83,16 @@ export default function WeeklyHabitsScreen() {
     } finally {
       setLoading(false);
     }
-  }, [bodyweightUnit]);
+  }, [bodyweightUnit, config, useSourcedHabits, weekStart]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll();
+    }, [loadAll])
+  );
 
   useEffect(() => {
-    loadAll();
+    void loadAll();
   }, [loadAll]);
 
   const dates = useMemo(() => getWeekDates(weekStart), [weekStart]);
@@ -74,6 +107,15 @@ export default function WeeklyHabitsScreen() {
   return (
     <Screen scroll contentStyle={compact ? styles.compactScreen : undefined}>
       <AppHeader subtitle="Weekly Habits" back />
+
+      {useSourcedHabits ? (
+        <Card style={compact ? styles.compactCard : undefined}>
+          <MutedText>
+            Daily check-in is not on your home screen, so this week is built from your workouts,
+            cardio & steps, weigh-ins, and water intake.
+          </MutedText>
+        </Card>
+      ) : null}
 
       <Card style={compact ? styles.compactCard : undefined}>
         <View style={[styles.headerRow, compact && styles.headerRowCompact]}>
@@ -118,12 +160,44 @@ export default function WeeklyHabitsScreen() {
           <View style={styles.loading}>
             <ActivityIndicator color={colors.accent} />
           </View>
+        ) : useSourcedHabits ? (
+          sourcedRows.length > 0 ? (
+            <WeeklyHabitsGrid sourcedRows={sourcedRows} />
+          ) : (
+            <MutedText>
+              No habit modules are enabled yet. Turn on workouts, cardio & steps, weigh-ins, or
+              water intake in your coach app.
+            </MutedText>
+          )
         ) : !hintError && activeFields.length > 0 ? (
-          <WeeklyHabitsGrid fields={activeFields} entries={entries} bodyweightUnit={bodyweightUnit} />
+          <WeeklyHabitsGrid
+            fields={activeFields}
+            entries={entries}
+            bodyweightUnit={bodyweightUnit}
+          />
         ) : !hintError ? (
           <MutedText>No fields enabled. Turn fields on in Settings.</MutedText>
         ) : null}
       </Card>
+
+      {useSourcedHabits && !loading && sourcedRows.length > 0 ? (
+        <Card style={compact ? styles.compactCard : undefined}>
+          <SectionTitle style={{ marginBottom: 10 }}>Weekly averages</SectionTitle>
+          <View style={styles.summaryList}>
+            {sourcedRows.map((row) => (
+              <View
+                key={row.key}
+                style={[styles.summaryRow, { borderBottomColor: colors.border }]}
+              >
+                <Text style={[styles.summaryLabel, { color: colors.muted }]}>{row.label}</Text>
+                <Text style={[styles.summaryValue, { color: colors.text }]}>
+                  {row.average || "—"}
+                </Text>
+              </View>
+            ))}
+          </View>
+        </Card>
+      ) : null}
     </Screen>
   );
 }
@@ -172,5 +246,26 @@ const styles = StyleSheet.create({
   loading: {
     paddingVertical: 24,
     alignItems: "center",
+  },
+  summaryList: {
+    gap: 0,
+  },
+  summaryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  summaryLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  summaryValue: {
+    fontSize: 15,
+    fontWeight: "700",
+    textAlign: "right",
   },
 });

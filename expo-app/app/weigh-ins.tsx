@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { apiFetch } from "../src/api/client";
@@ -6,6 +6,7 @@ import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { CheckInDateField } from "../src/components/CheckInDateField";
 import { MutedText } from "../src/components/MutedText";
+import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { WeighInLogbookTable } from "../src/components/WeighInLogbookTable";
@@ -31,9 +32,7 @@ export default function WeighInsScreen() {
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dirtyRef = useRef(false);
-  const hydratingRef = useRef(false);
+  const [saving, setSaving] = useState(false);
 
   const logbookMonths = useMemo(
     () => buildWeighInLogbook(entries, bodyweightUnit),
@@ -41,8 +40,6 @@ export default function WeighInsScreen() {
   );
 
   const loadAll = useCallback(async () => {
-    hydratingRef.current = true;
-    dirtyRef.current = false;
     const data = await apiFetch<{ entries: DailyLogEntry[] }>("/daily-log.php");
     setEntries(data.entries || []);
     const today = await DevDate.todayISO();
@@ -54,16 +51,21 @@ export default function WeighInsScreen() {
       bodyweightUnit
     );
     setWeightInput(display != null ? String(display) : "");
-    hydratingRef.current = false;
   }, [bodyweightUnit]);
 
-  const persistWeight = useCallback(async () => {
-    if (!date || dirtyRef.current === false) return;
+  const submitWeight = useCallback(async () => {
+    if (!date) {
+      setHint("Choose a date.", true);
+      return;
+    }
     const kg = bodyweightDisplayToKg(weightInput, bodyweightUnit);
     if (kg == null) {
       setHint("Enter a valid weight.", true);
       return;
     }
+    setSaving(true);
+    setHint("");
+    setHintError(false);
     try {
       const existing = await apiFetch<{ entry: DailyLogEntry | null }>(
         `/daily-log.php?date=${encodeURIComponent(date)}`
@@ -73,13 +75,14 @@ export default function WeighInsScreen() {
         method: "POST",
         body: { ...prev, weightKg: kg },
       });
-      dirtyRef.current = false;
-      setHint("");
+      setHint("Weight saved.");
       setHintError(false);
       await loadAll();
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not save weight.", true);
       setHintError(true);
+    } finally {
+      setSaving(false);
     }
   }, [bodyweightUnit, date, loadAll, weightInput]);
 
@@ -95,20 +98,8 @@ export default function WeighInsScreen() {
     }, [loadAll])
   );
 
-  useEffect(() => {
-    if (hydratingRef.current || !dirtyRef.current) return;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      void persistWeight();
-    }, 500);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [weightInput, date, persistWeight]);
-
-  const handleDateChange = async (next: string) => {
+  const handleDateChange = (next: string) => {
     setDate(next);
-    dirtyRef.current = false;
     const entry = entries.find((e) => String(e.date).slice(0, 10) === next);
     const display = kgToBodyweightDisplay(
       entry?.weightKg != null ? Number(entry.weightKg) : null,
@@ -116,6 +107,7 @@ export default function WeighInsScreen() {
     );
     setWeightInput(display != null ? String(display) : "");
     setHint("");
+    setHintError(false);
   };
 
   return (
@@ -124,33 +116,36 @@ export default function WeighInsScreen() {
 
       <Card>
         <SectionTitle style={{ marginBottom: 10 }}>Daily weigh in</SectionTitle>
-        <View style={styles.dailyRow}>
-          <View style={styles.dateField}>
-            <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
-          </View>
-          <View style={styles.weightField}>
-            <MutedText style={styles.weightLabel}>Weight ({bodyweightUnitLabel(bodyweightUnit)})</MutedText>
-            <TextInput
-              style={[
-                styles.input,
-                {
-                  color: colors.text,
-                  backgroundColor: colors.inputBg,
-                  borderColor: colors.border,
-                },
-              ]}
-              value={weightInput}
-              onChangeText={(text) => {
-                dirtyRef.current = true;
-                setWeightInput(text);
-              }}
-              keyboardType="decimal-pad"
-              placeholder={bodyweightPlaceholder(bodyweightUnit)}
-              placeholderTextColor={colors.muted}
-            />
-          </View>
+        <View style={styles.field}>
+          <MutedText style={styles.fieldLabel}>Date</MutedText>
+          <CheckInDateField value={date} maxDate={maxDate} onChange={handleDateChange} />
         </View>
-        <MutedText style={{ marginTop: 8 }}>Changes save automatically.</MutedText>
+        <View style={styles.field}>
+          <MutedText style={styles.fieldLabel}>
+            Weight ({bodyweightUnitLabel(bodyweightUnit)})
+          </MutedText>
+          <TextInput
+            style={[
+              styles.input,
+              {
+                color: colors.text,
+                backgroundColor: colors.inputBg,
+                borderColor: colors.border,
+              },
+            ]}
+            value={weightInput}
+            onChangeText={setWeightInput}
+            keyboardType="decimal-pad"
+            placeholder={bodyweightPlaceholder(bodyweightUnit)}
+            placeholderTextColor={colors.muted}
+          />
+        </View>
+        <PrimaryButton
+          title="Submit"
+          onPress={() => void submitWeight()}
+          loading={saving}
+          style={styles.submitBtn}
+        />
         {hint ? (
           <MutedText error={hintError} style={{ marginTop: 8 }}>
             {hint}
@@ -170,19 +165,13 @@ export default function WeighInsScreen() {
 }
 
 const styles = StyleSheet.create({
-  dailyRow: {
-    flexDirection: "row",
-    gap: 12,
-    alignItems: "flex-end",
-  },
-  dateField: {
-    flex: 1.1,
-  },
-  weightField: {
-    flex: 1,
+  field: {
     gap: 6,
+    marginBottom: 12,
+    width: "100%",
+    minWidth: 0,
   },
-  weightLabel: {
+  fieldLabel: {
     fontSize: 12,
   },
   input: {
@@ -192,5 +181,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     minHeight: 48,
+    width: "100%",
+  },
+  submitBtn: {
+    marginTop: 4,
   },
 });

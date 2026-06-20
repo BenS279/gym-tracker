@@ -18,10 +18,12 @@ import {
 import { DAY_LABELS } from "../lib/date";
 import type { BodyweightUnit } from "../lib/units";
 import { useColors } from "../theme/ThemeContext";
+import type { SourcedHabitRow } from "../lib/weeklyHabitsSources";
 
 interface WeeklyHabitsGridProps {
-  fields: FormField[];
-  entries: (DailyLogEntry | null)[];
+  fields?: FormField[];
+  entries?: (DailyLogEntry | null)[];
+  sourcedRows?: SourcedHabitRow[];
   bodyweightUnit?: BodyweightUnit;
 }
 
@@ -94,8 +96,9 @@ function TextNotePopup({
 }
 
 export function WeeklyHabitsGrid({
-  fields,
-  entries,
+  fields = [],
+  entries = [],
+  sourcedRows,
   bodyweightUnit = "kg",
 }: WeeklyHabitsGridProps) {
   const colors = useColors();
@@ -104,6 +107,94 @@ export function WeeklyHabitsGrid({
   const [textPopup, setTextPopup] = useState<TextPopupState | null>(null);
 
   const dayLabels = DAY_LABELS.map((label) => (compact ? label.slice(0, 3) : label));
+
+  if (sourcedRows) {
+    return (
+      <View style={[styles.table, { borderColor: colors.border }]}>
+        <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
+          <View style={styles.labelCol}>
+            <Text style={[styles.headText, { color: colors.muted }]}> </Text>
+          </View>
+          {dayLabels.map((label) => (
+            <View key={label} style={styles.dayCol}>
+              <Text
+                style={[
+                  styles.headText,
+                  compact && styles.headTextCompact,
+                  { color: colors.muted },
+                ]}
+              >
+                {label}
+              </Text>
+            </View>
+          ))}
+          <View style={styles.avgCol}>
+            <Text style={[styles.headText, styles.avgHead, { color: colors.muted }]}>Avg</Text>
+          </View>
+        </View>
+
+        {sourcedRows.map((row, rowIdx) => {
+          const isLast = rowIdx === sourcedRows.length - 1;
+          return (
+            <View
+              key={row.key}
+              style={[
+                styles.row,
+                !isLast && styles.rowBorder,
+                !isLast && { borderBottomColor: colors.border },
+              ]}
+            >
+              <View style={styles.labelCol}>
+                <Text
+                  style={[
+                    styles.rowLabel,
+                    compact && styles.rowLabelCompact,
+                    { color: colors.text },
+                  ]}
+                  numberOfLines={2}
+                >
+                  {row.label}
+                </Text>
+              </View>
+              {row.cells.map((text, idx) => {
+                const filled = text.length > 0;
+                return (
+                  <View key={`${row.key}-${idx}`} style={styles.dayCol}>
+                    <Text
+                      style={[
+                        styles.cell,
+                        compact && styles.cellCompact,
+                        filled
+                          ? { color: colors.text, fontWeight: "700" }
+                          : { color: colors.muted },
+                      ]}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                    >
+                      {filled ? text : "—"}
+                    </Text>
+                  </View>
+                );
+              })}
+              <View style={styles.avgCol}>
+                <Text
+                  style={[
+                    styles.avgCell,
+                    compact && styles.avgCellCompact,
+                    { color: colors.accent },
+                  ]}
+                  numberOfLines={2}
+                  ellipsizeMode="tail"
+                >
+                  {row.average || "—"}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    );
+  }
 
   return (
     <>

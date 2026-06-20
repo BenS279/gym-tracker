@@ -28,6 +28,7 @@ import {
   type SessionExercise,
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
+import { markAdvanceAfterCompletedWorkout } from "../../src/lib/workoutPlanDaySelection";
 import { kgToLiftDisplay } from "../../src/lib/units";
 import { useColors } from "../../src/theme/ThemeContext";
 import { useUnits } from "../../src/theme/UnitsContext";
@@ -340,6 +341,7 @@ export default function WorkoutSessionScreen() {
         elapsedSeconds: elapsedRef.current,
         sessionNotes: draftSessionNotes.trim() || undefined,
       });
+      await markAdvanceAfterCompletedWorkout(payload.session.programDayId);
       router.replace("/workout-programs");
     } catch (err) {
       Alert.alert("Error", err instanceof Error ? err.message : "Could not finish.");
@@ -358,6 +360,7 @@ export default function WorkoutSessionScreen() {
         elapsedSeconds: elapsedRef.current,
         sessionNotes: draftSessionNotes.trim() || undefined,
       });
+      await markAdvanceAfterCompletedWorkout(payload.session.programDayId);
       setExitModalOpen(false);
       router.replace("/workout-programs");
     } catch (err) {

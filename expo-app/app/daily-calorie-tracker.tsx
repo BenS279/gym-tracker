@@ -469,16 +469,15 @@ export default function DailyCalorieTrackerScreen() {
       />
 
       <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Date</SectionTitle>
+        <SectionTitle style={{ marginBottom: 8 }}>Today&apos;s progress</SectionTitle>
+        <MutedText style={styles.dateLabel}>Date</MutedText>
         <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
-      </Card>
-
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Today's progress</SectionTitle>
-        <CalorieProgressSummary
-          consumed={consumedTotals}
-          target={hasPlanTarget ? targetTotals : null}
-        />
+        <View style={styles.progressBlock}>
+          <CalorieProgressSummary
+            consumed={consumedTotals}
+            target={hasPlanTarget ? targetTotals : null}
+          />
+        </View>
         {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
       </Card>
 
@@ -731,6 +730,13 @@ export default function DailyCalorieTrackerScreen() {
 }
 
 const styles = StyleSheet.create({
+  dateLabel: {
+    fontSize: 12,
+    marginBottom: 6,
+  },
+  progressBlock: {
+    marginTop: 14,
+  },
   mealHeader: {
     flexDirection: "row",
     alignItems: "center",

@@ -27,9 +27,7 @@ function parseValue(iso: string): Date {
 }
 
 function isoFromDate(date: Date): string {
-  return toISO(
-    new Date(date.getFullYear(), date.getMonth(), date.getDate())
-  );
+  return toISO(new Date(date.getFullYear(), date.getMonth(), date.getDate()));
 }
 
 export function CheckInDateField({ value, maxDate, onChange }: CheckInDateFieldProps) {
@@ -37,9 +35,21 @@ export function CheckInDateField({ value, maxDate, onChange }: CheckInDateFieldP
   const [showPicker, setShowPicker] = useState(false);
   const max = maxDate ? parseISO(maxDate) : new Date();
 
+  const onPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
+    if (Platform.OS === "android" && event.type === "dismissed") {
+      setShowPicker(false);
+      return;
+    }
+    if (event.type === "dismissed" || !selected) return;
+    onChange(isoFromDate(selected));
+    if (Platform.OS === "android") {
+      setShowPicker(false);
+    }
+  };
+
   if (Platform.OS === "web") {
     return (
-      <View style={styles.webWrap}>
+      <View style={styles.wrap}>
         {/* @ts-expect-error RN Web date input */}
         <input
           type="date"
@@ -48,6 +58,7 @@ export function CheckInDateField({ value, maxDate, onChange }: CheckInDateFieldP
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
           style={{
             width: "100%",
+            maxWidth: "100%",
             minHeight: 48,
             borderRadius: 12,
             border: `1px solid ${colors.border}`,
@@ -56,22 +67,15 @@ export function CheckInDateField({ value, maxDate, onChange }: CheckInDateFieldP
             padding: "12px 14px",
             fontSize: 16,
             boxSizing: "border-box",
+            display: "block",
           }}
         />
       </View>
     );
   }
 
-  const onPickerChange = (event: DateTimePickerEvent, selected?: Date) => {
-    if (Platform.OS === "android") {
-      setShowPicker(false);
-    }
-    if (event.type === "dismissed" || !selected) return;
-    onChange(isoFromDate(selected));
-  };
-
   return (
-    <View>
+    <View style={styles.wrap}>
       <Pressable
         onPress={() => setShowPicker(true)}
         style={[
@@ -87,44 +91,34 @@ export function CheckInDateField({ value, maxDate, onChange }: CheckInDateFieldP
         </Text>
       </Pressable>
 
-      {Platform.OS === "ios" ? (
-        <Modal visible={showPicker} transparent animationType="slide">
-          <View style={styles.modalBackdrop}>
-            <View style={[styles.modalSheet, { backgroundColor: colors.panel }]}>
-              <View style={styles.modalActions}>
-                <Pressable
-                  onPress={() => {
-                    setShowPicker(false);
-                  }}
-                >
-                  <Text style={{ color: colors.navAccent, fontWeight: "600" }}>Done</Text>
-                </Pressable>
-              </View>
-              <DateTimePicker
-                value={parseValue(value)}
-                mode="date"
-                display="spinner"
-                maximumDate={max}
-                onChange={onPickerChange}
-              />
+      <Modal visible={showPicker} transparent animationType="slide">
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalSheet, { backgroundColor: colors.panel }]}>
+            <View style={styles.modalActions}>
+              <Pressable onPress={() => setShowPicker(false)}>
+                <Text style={{ color: colors.navAccent, fontWeight: "600" }}>Done</Text>
+              </Pressable>
             </View>
+            <DateTimePicker
+              value={parseValue(value)}
+              mode="date"
+              display={Platform.OS === "ios" ? "spinner" : "calendar"}
+              maximumDate={max}
+              onChange={onPickerChange}
+            />
           </View>
-        </Modal>
-      ) : showPicker ? (
-        <DateTimePicker
-          value={parseValue(value)}
-          mode="date"
-          display="default"
-          maximumDate={max}
-          onChange={onPickerChange}
-        />
-      ) : null}
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  webWrap: { width: "100%" },
+  wrap: {
+    width: "100%",
+    minWidth: 0,
+    alignSelf: "stretch",
+  },
   nativeField: {
     borderWidth: 1,
     borderRadius: 12,

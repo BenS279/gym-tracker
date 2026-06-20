@@ -244,6 +244,7 @@ export default function CardioStepsScreen() {
               Daily check-in is not on your home screen — log steps and cardio here.
             </MutedText>
 
+            <MutedText style={styles.dateLabel}>Date</MutedText>
             <View style={styles.logField}>
               <CheckInDateField value={logDate} maxDate={maxDate} onChange={handleLogDateChange} />
             </View>
@@ -395,7 +396,8 @@ export default function CardioStepsScreen() {
 }
 
 const styles = StyleSheet.create({
-  logField: { marginBottom: 12 },
+  logField: { marginBottom: 12, width: "100%", minWidth: 0 },
+  dateLabel: { fontSize: 12, marginBottom: 6 },
   saveBtn: { marginTop: 8 },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: {

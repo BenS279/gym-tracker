@@ -31,6 +31,10 @@ import {
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
 import { resolveWorkoutEditorProgramId } from "../../src/lib/workoutNavigation";
+import {
+  consumeAdvanceAfterCompletedWorkout,
+  resolveAutoSelectedDayId,
+} from "../../src/lib/workoutPlanDaySelection";
 import { useColors } from "../../src/theme/ThemeContext";
 import { useAuth } from "../../src/theme/AuthContext";
 import { canManageWorkoutPlans } from "../../src/lib/coachingAccess";
@@ -67,34 +71,43 @@ export default function WorkoutPlanScreen() {
     [activeSession, selectedDayId]
   );
 
-  const loadActiveSession = useCallback(async () => {
-    try {
-      setActiveSession(await fetchActiveSession());
-    } catch {
-      setActiveSession(null);
-    }
-  }, []);
+  const applyDaySelection = useCallback(
+    async (dayList: ProgramDaySummary[], session: WorkoutSessionPayload | null) => {
+      const advanceFromDayId = await consumeAdvanceAfterCompletedWorkout();
+      const autoSelectedId = resolveAutoSelectedDayId(dayList, {
+        preferNextAfterDayId: advanceFromDayId,
+        activeSessionDayId: session?.session?.programDayId ?? null,
+      });
+
+      setSelectedDayId((prev) => {
+        if (autoSelectedId != null) return autoSelectedId;
+        if (prev != null && dayList.some((day) => day.id === prev)) return prev;
+        return dayList[0]?.id ?? null;
+      });
+    },
+    []
+  );
 
   const loadProgram = useCallback(async () => {
     if (!Number.isFinite(programId)) return;
     setLoading(true);
     try {
-      const data = await fetchProgram(programId);
+      const [data, session] = await Promise.all([
+        fetchProgram(programId),
+        fetchActiveSession().catch(() => null),
+      ]);
       setProgram(data.program);
       const dayList = data.days ?? [];
       setDays(dayList);
-      // Saves recreate program_days with new ids — drop stale selection after editor save.
-      setSelectedDayId((prev) => {
-        if (prev != null && dayList.some((d) => d.id === prev)) return prev;
-        return dayList[0]?.id ?? null;
-      });
+      setActiveSession(session);
+      await applyDaySelection(dayList, session);
       setHint("");
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not load program.");
     } finally {
       setLoading(false);
     }
-  }, [programId]);
+  }, [programId, applyDaySelection]);
 
   const loadDay = useCallback(
     async (dayId: number) => {
@@ -115,9 +128,8 @@ export default function WorkoutPlanScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      loadProgram();
-      loadActiveSession();
-    }, [loadProgram, loadActiveSession])
+      void loadProgram();
+    }, [loadProgram])
   );
 
   useFocusEffect(

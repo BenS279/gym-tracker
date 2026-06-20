@@ -56,13 +56,6 @@ function LogbookRow({ row, showDivider }: { row: WeighInLogbookRow; showDivider:
           <WeeklyRateBadge rateDisplay={row.weeklyRateDisplay} />
         ) : null}
       </View>
-      <View style={[styles.cell, styles.notesCell]}>
-        {row.notes ? (
-          <Text style={[styles.notes, { color: colors.muted }]} numberOfLines={2}>
-            {row.notes}
-          </Text>
-        ) : null}
-      </View>
     </View>
   );
 }
@@ -76,7 +69,6 @@ function LogbookHeader() {
       <Text style={[styles.headerCell, styles.valueCell, { color: colors.muted }]}>Recorded</Text>
       <Text style={[styles.headerCell, styles.avgCell, { color: colors.muted }]}>Moving{"\n"}Average</Text>
       <Text style={[styles.headerCell, styles.rateCell, { color: colors.muted }]}>Weekly{"\n"}Rate</Text>
-      <Text style={[styles.headerCell, styles.notesCell, { color: colors.muted }]}>Notes</Text>
     </View>
   );
 }
@@ -115,6 +107,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingTop: 14,
     paddingBottom: 10,
+    overflow: "hidden",
   },
   monthLabel: {
     textAlign: "center",
@@ -142,43 +135,37 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dateCell: {
-    flex: 0.72,
-    alignItems: "flex-start",
+    flex: 0.85,
+    alignItems: "center",
   },
   valueCell: {
-    flex: 0.88,
+    flex: 1,
     alignItems: "center",
   },
   avgCell: {
-    flex: 1,
+    flex: 1.1,
     alignItems: "center",
   },
   rateCell: {
-    flex: 1,
+    flex: 1.1,
     alignItems: "center",
-  },
-  notesCell: {
-    flex: 1.05,
-    alignItems: "flex-start",
-    paddingLeft: 4,
   },
   dayNumber: {
     fontSize: 18,
     fontWeight: "600",
     lineHeight: 22,
+    textAlign: "center",
   },
   weekday: {
     fontSize: 11,
     lineHeight: 14,
     marginTop: 1,
+    textAlign: "center",
   },
   value: {
     fontSize: 16,
     fontWeight: "500",
-  },
-  notes: {
-    fontSize: 11,
-    lineHeight: 14,
+    textAlign: "center",
   },
   badge: {
     flexDirection: "row",
