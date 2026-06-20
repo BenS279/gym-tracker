@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { query } from "../db.js";
+import { ensureNutritionDayTemplatesSchema } from "../lib/ensure-nutrition-day-templates-schema.js";
 import { nutritionDayTemplatesTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import { sanitizeMealsPayload } from "../lib/meal-plan-payload.js";
@@ -72,6 +73,7 @@ function sanitizeStoredDayTemplate(raw: unknown): NutritionDayTemplate | null {
 }
 
 export async function loadNutritionDayTemplates(userId: string): Promise<NutritionDayTemplate[]> {
+  await ensureNutritionDayTemplatesSchema();
   if (!(await nutritionDayTemplatesTableExists())) return [];
   const res = await query<{ templates_json: unknown }>(
     "SELECT templates_json FROM nutrition_day_templates WHERE user_id = $1 LIMIT 1",
@@ -92,7 +94,13 @@ async function saveNutritionDayTemplates(
   userId: string,
   templates: NutritionDayTemplate[]
 ): Promise<void> {
-  if (!(await nutritionDayTemplatesTableExists())) return;
+  await ensureNutritionDayTemplatesSchema();
+  if (!(await nutritionDayTemplatesTableExists())) {
+    jsonError(
+      503,
+      "Nutrition day templates are not set up yet. Run database migrations or contact support."
+    );
+  }
   await query(
     `INSERT INTO nutrition_day_templates (user_id, templates_json, updated_at)
      VALUES ($1, $2::jsonb, NOW())
@@ -107,8 +115,12 @@ export async function upsertNutritionDayTemplate(
   userId: string,
   body: Record<string, unknown>
 ): Promise<NutritionDayTemplate> {
+  await ensureNutritionDayTemplatesSchema();
   if (!(await nutritionDayTemplatesTableExists())) {
-    jsonError(503, "Nutrition day templates are not set up yet. Run database migrations.");
+    jsonError(
+      503,
+      "Nutrition day templates are not set up yet. Run database migrations or contact support."
+    );
   }
 
   const name = String(body.name ?? "").trim();
