@@ -13,6 +13,8 @@ interface CheckInButtonProps {
   label: string;
   compact?: boolean;
   variant?: CheckInButtonVariant;
+  /** Icon centred above label — used for half-width widget buttons on home. */
+  stacked?: boolean;
 }
 
 export function CheckInButton({
@@ -21,6 +23,7 @@ export function CheckInButton({
   label,
   compact = false,
   variant = "primary",
+  stacked = false,
 }: CheckInButtonProps) {
   const { colors } = useTheme();
   const minimal = variant === "minimal";
@@ -33,6 +36,7 @@ export function CheckInButton({
       style={({ pressed }) => [
         styles.cta,
         compact ? styles.ctaCompact : null,
+        stacked ? styles.ctaStacked : null,
         minimal ? styles.ctaMinimal : null,
         minimal
           ? {
@@ -49,23 +53,30 @@ export function CheckInButton({
         minimal && pressed ? styles.ctaMinimalPressed : null,
       ]}
     >
-      <Ionicons name={icon} size={compact ? 18 : 20} color={iconColor} />
+      <Ionicons
+        name={icon}
+        size={stacked ? 22 : compact ? 18 : 20}
+        color={iconColor}
+      />
       <Text
         style={[
           styles.ctaText,
-          compact ? styles.ctaTextCompact : null,
+          compact && !stacked ? styles.ctaTextCompact : null,
+          stacked ? styles.ctaTextStacked : null,
           { color: textColor },
         ]}
-        numberOfLines={2}
+        numberOfLines={stacked ? 3 : 2}
       >
         {label}
       </Text>
-      <Ionicons
-        name="chevron-forward"
-        size={compact ? 16 : 18}
-        color={textColor}
-        style={{ opacity: 0.9 }}
-      />
+      {!stacked ? (
+        <Ionicons
+          name="chevron-forward"
+          size={compact ? 16 : 18}
+          color={textColor}
+          style={{ opacity: 0.9 }}
+        />
+      ) : null}
     </Pressable>
   );
 }
@@ -75,6 +86,7 @@ interface CheckInButtonStackProps {
   weeklyLabel?: string;
   weeklyVariant?: CheckInButtonVariant;
   compact?: boolean;
+  stacked?: boolean;
 }
 
 export function CheckInButtonStack({
@@ -82,6 +94,7 @@ export function CheckInButtonStack({
   weeklyLabel,
   weeklyVariant = "primary",
   compact = false,
+  stacked = false,
 }: CheckInButtonStackProps) {
   return (
     <View style={[styles.stack, compact ? styles.stackCompact : null, styles.stackFill]}>
@@ -90,6 +103,7 @@ export function CheckInButtonStack({
         icon="checkbox-outline"
         label={dailyLabel}
         compact={compact}
+        stacked={stacked}
       />
       {weeklyLabel ? (
         <CheckInButton
@@ -98,6 +112,7 @@ export function CheckInButtonStack({
           label={weeklyLabel}
           compact={compact}
           variant={weeklyVariant}
+          stacked={stacked}
         />
       ) : null}
     </View>
@@ -141,6 +156,15 @@ const styles = StyleSheet.create({
     gap: 8,
     borderRadius: 12,
   },
+  ctaStacked: {
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 88,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+  },
   ctaPressed: {
     transform: [{ translateY: 1 }],
   },
@@ -152,5 +176,11 @@ const styles = StyleSheet.create({
   },
   ctaTextCompact: {
     fontSize: 13,
+  },
+  ctaTextStacked: {
+    flex: 0,
+    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 17,
   },
 });

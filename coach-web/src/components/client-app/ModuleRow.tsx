@@ -71,6 +71,11 @@ export function ModuleRow({
 }: ModuleRowProps) {
   const widget = isWidgetModule(mod);
   const iconColor = resolveNavIconColor(mod.iconColor);
+  const halfStackedWidgetButton =
+    widget &&
+    mod.widgetDisplay === "button" &&
+    mod.moduleSize === "half" &&
+    (mod.moduleLayout ?? "inherit") === "inherit";
   const iconStyle = {
     "--module-icon-color": NAV_ICON_COLORS[iconColor],
     "--module-icon-bg": NAV_ICON_BACKGROUNDS[iconColor],
@@ -111,7 +116,15 @@ export function ModuleRow({
         </span>
       ) : null}
 
-      <div className={`client-app-nav-card-preview${widget ? " widget-preview" : ""}`}>
+      <div
+        className={[
+          "client-app-nav-card-preview",
+          widget ? "widget-preview" : "",
+          halfStackedWidgetButton ? "widget-button-half-stacked" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+      >
         {widget ? (
           <span className="client-app-module-kind-badge">Widget</span>
         ) : null}

@@ -3809,6 +3809,29 @@ textarea {
   min-height: 4.25rem;
 }
 
+.client-app-nav-card-preview.widget-button-half-stacked {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  text-align: center;
+}
+
+.client-app-nav-card-preview.widget-button-half-stacked .client-app-nav-body {
+  width: 100%;
+  align-items: center;
+}
+
+.client-app-nav-card-preview.widget-button-half-stacked .client-app-nav-title {
+  text-align: center;
+}
+
+.client-app-module-pair-grid
+  .client-app-module-row
+  .client-app-nav-card-preview.widget-button-half-stacked {
+  align-items: center;
+}
+
 .client-app-module-kind-badge {
   position: absolute;
   top: 0.5rem;

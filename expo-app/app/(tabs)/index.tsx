@@ -45,6 +45,21 @@ function weeklyButtonVariant(
   return (nestedWeekly.widgetDisplay ?? "full") === "button" ? "primary" : "minimal";
 }
 
+function usesHomeDefaultModuleLayout(mod: Pick<ClientAppModule, "moduleLayout">): boolean {
+  return (mod.moduleLayout ?? "inherit") === "inherit";
+}
+
+function stackedHalfWidthWidgetButton(
+  mod: ClientAppModule,
+  sideBySide: boolean
+): boolean {
+  return (
+    sideBySide &&
+    usesHomeDefaultModuleLayout(mod) &&
+    (mod.widgetDisplay ?? "full") === "button"
+  );
+}
+
 function renderWidget(
   mod: ClientAppModule,
   streakState: {
@@ -64,6 +79,7 @@ function renderWidget(
     sideBySide,
   };
   const buttonCompact = sideBySide || scale === "compact";
+  const stackedButton = stackedHalfWidthWidgetButton(mod, sideBySide);
   switch (mod.key) {
     case "daily_checkin":
       if ((mod.widgetDisplay ?? "full") === "button") {
@@ -78,6 +94,7 @@ function renderWidget(
             }
             weeklyVariant={weeklyButtonVariant(nestedWeekly)}
             compact={buttonCompact}
+            stacked={stackedButton}
           />
         );
       }
@@ -109,6 +126,7 @@ function renderWidget(
             icon="calendar-outline"
             label={mod.label.trim() || "Weekly Check in"}
             compact={buttonCompact}
+            stacked={stackedButton}
           />
         );
       }
