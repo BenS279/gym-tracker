@@ -1,5 +1,7 @@
 import type { DailyLogEntry } from "./dailyFormConfig";
 import type { ClientAppModuleKey, CoachClientAppConfig } from "./clientAppConfig";
+import { normalizeDailyLogFromApi } from "./dailyNutritionLog";
+import { dailyTotalsFromMeals, formatCaloriesDisplay, type IngredientCatalogItem } from "./mealMacros";
 import { fetchCompletedSessions, type CompletedSessionSummary } from "./workout";
 import {
   bodyweightUnitLabel,
@@ -83,6 +85,22 @@ function formatCardioAverage(values: number[]): string {
   return `${Math.round(avg)} kcal`;
 }
 
+function formatCaloriesAverage(values: number[]): string {
+  const avg = average(values);
+  if (avg == null) return "";
+  return `${Math.round(avg)} kcal`;
+}
+
+function dailyCaloriesFromNutritionEntry(
+  entry: { meals?: unknown } | null | undefined,
+  catalog: IngredientCatalogItem[]
+): number | null {
+  if (!entry?.meals) return null;
+  const meals = normalizeDailyLogFromApi(entry.meals);
+  const calories = Math.round(dailyTotalsFromMeals(meals, catalog).calories);
+  return calories > 0 ? calories : null;
+}
+
 function formatWaterAverage(values: number[]): string {
   const avg = average(values);
   if (avg == null) return "";
@@ -98,11 +116,14 @@ function formatWorkoutAverage(workoutDays: number, totalDays: number): string {
 export async function buildSourcedWeeklyHabits(params: {
   weekDates: string[];
   entriesByDate: Record<string, DailyLogEntry>;
+  nutritionByDate: Record<string, { meals?: unknown }>;
+  catalog: IngredientCatalogItem[];
   sessions: CompletedSessionSummary[];
   bodyweightUnit: BodyweightUnit;
   config: Pick<CoachClientAppConfig, "modules"> | null | undefined;
 }): Promise<SourcedHabitRow[]> {
-  const { weekDates, entriesByDate, sessions, bodyweightUnit, config } = params;
+  const { weekDates, entriesByDate, nutritionByDate, catalog, sessions, bodyweightUnit, config } =
+    params;
   const workoutDays = workoutDatesInWeek(sessions, weekDates);
   const waterByDate = await Promise.all(
     weekDates.map(async (date) => ({ date, liters: await getWaterLiters(date) }))
@@ -129,6 +150,20 @@ export async function buildSourcedWeeklyHabits(params: {
       cells: cardioValues.map((value) => (value != null ? formatCardioCell(value) : "")),
       average: formatCardioAverage(
         cardioValues.filter((value): value is number => value != null)
+      ),
+    });
+  }
+
+  if (isClientModuleEnabled(config, "daily_calorie_tracker")) {
+    const calorieValues = weekDates.map((date) =>
+      dailyCaloriesFromNutritionEntry(nutritionByDate[date], catalog)
+    );
+    rows.push({
+      key: "daily_calories",
+      label: "Daily calories",
+      cells: calorieValues.map((value) => (value != null ? formatCaloriesDisplay(value) : "")),
+      average: formatCaloriesAverage(
+        calorieValues.filter((value): value is number => value != null)
       ),
     });
   }

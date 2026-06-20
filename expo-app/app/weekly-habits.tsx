@@ -24,6 +24,7 @@ import {
   buildSourcedWeeklyHabits,
   type SourcedHabitRow,
 } from "../src/lib/weeklyHabitsSources";
+import type { IngredientCatalogItem } from "../src/lib/mealMacros";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { MutedText } from "../src/components/MutedText";
@@ -59,10 +60,22 @@ export default function WeeklyHabitsScreen() {
 
       if (useSourcedHabits) {
         const weekDates = getWeekDates(weekStart);
-        const sessions = await fetchCompletedSessions(100);
+        const [sessions, nutritionData, catalogData] = await Promise.all([
+          fetchCompletedSessions(100),
+          apiFetch<{ entries: Array<{ date?: string; meals?: unknown }> }>(
+            "/daily-nutrition-log.php"
+          ),
+          apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php"),
+        ]);
+        const nutritionByDate: Record<string, { meals?: unknown }> = {};
+        (nutritionData.entries || []).forEach((entry) => {
+          if (entry?.date) nutritionByDate[String(entry.date).slice(0, 10)] = entry;
+        });
         const rows = await buildSourcedWeeklyHabits({
           weekDates,
           entriesByDate: map,
+          nutritionByDate,
+          catalog: catalogData.ingredients ?? [],
           sessions,
           bodyweightUnit,
           config,
@@ -112,7 +125,7 @@ export default function WeeklyHabitsScreen() {
         <Card style={compact ? styles.compactCard : undefined}>
           <MutedText>
             Daily check-in is not on your home screen, so this week is built from your workouts,
-            cardio & steps, weigh-ins, and water intake.
+            cardio & steps, daily calorie tracker, weigh-ins, and water intake.
           </MutedText>
         </Card>
       ) : null}
@@ -165,8 +178,8 @@ export default function WeeklyHabitsScreen() {
             <WeeklyHabitsGrid sourcedRows={sourcedRows} />
           ) : (
             <MutedText>
-              No habit modules are enabled yet. Turn on workouts, cardio & steps, weigh-ins, or
-              water intake in your coach app.
+              No habit modules are enabled yet. Turn on workouts, cardio & steps, daily calorie
+              tracker, weigh-ins, or water intake in your coach app.
             </MutedText>
           )
         ) : !hintError && activeFields.length > 0 ? (
