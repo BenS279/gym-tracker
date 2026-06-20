@@ -469,6 +469,50 @@ export function validateFormValues(values: FormValues, fields: FormField[]): For
   return values;
 }
 
+const CUSTOM_FIELD_KEY = /^custom_[a-z0-9]{6,16}$/;
+
+export const CARDIO_STEPS_LOG_KEYS = ["steps", "cardioCalories"] as const;
+
+export function filterCardioStepsFields(fields: FormField[]): FormField[] {
+  const keys = new Set<string>(CARDIO_STEPS_LOG_KEYS);
+  return enabledFields(fields).filter((field) => keys.has(field.key));
+}
+
+export function mergeDailyLogPayload(
+  existing: Record<string, unknown> | null | undefined,
+  updates: FormValues,
+  fields: FormField[]
+): Record<string, unknown> {
+  const entry = existing ?? {};
+  const customFields: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(entry)) {
+    if (CUSTOM_FIELD_KEY.test(key)) {
+      customFields[key] = value;
+    }
+  }
+
+  const logFields = filterCardioStepsFields(fields);
+  const payload: Record<string, unknown> = {
+    weightKg: entry.weightKg ?? null,
+    steps: entry.steps ?? null,
+    cardioCalories: entry.cardioCalories ?? null,
+    trainedToday: entry.trainedToday ?? null,
+    offplanMeal: entry.offplanMeal ?? null,
+    dailyEnergy: entry.dailyEnergy ?? null,
+    notes: entry.notes ?? null,
+  };
+
+  logFields.forEach((field) => {
+    payload[field.key] = coerceFormNumber(updates[field.key]);
+  });
+
+  if (Object.keys(customFields).length > 0) {
+    payload.customFields = customFields;
+  }
+
+  return payload;
+}
+
 export function valuesToPayload(
   values: FormValues,
   fields: FormField[],

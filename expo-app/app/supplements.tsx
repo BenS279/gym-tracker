@@ -8,6 +8,7 @@ import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { SupplementsEditorSection } from "../src/components/settings/SupplementsEditorSection";
+import { canManageSupplements } from "../src/lib/coachingAccess";
 import { useAuth } from "../src/theme/AuthContext";
 import { useColors } from "../src/theme/ThemeContext";
 
@@ -20,6 +21,7 @@ interface Supplement {
 export default function SupplementsScreen() {
   const colors = useColors();
   const { user } = useAuth();
+  const supplementsEditable = canManageSupplements(user);
   const isCoached = Boolean(user?.coaching?.isCoached);
   const [items, setItems] = useState<Supplement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -56,12 +58,12 @@ export default function SupplementsScreen() {
       <AppHeader
         subtitle="Supplements"
         back
-        title={isCoached ? "Your supplement plan" : "My supplements"}
+        title={isCoached && !supplementsEditable ? "Your supplement plan" : "My supplements"}
       />
 
       {loading ? (
         <ActivityIndicator color={colors.accent} style={{ marginTop: 24 }} />
-      ) : isCoached ? (
+      ) : !supplementsEditable ? (
         <Card>
           <SectionTitle style={{ marginBottom: 0 }}>Coach-managed list</SectionTitle>
           <MutedText style={{ marginTop: 8 }}>

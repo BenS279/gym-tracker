@@ -206,6 +206,23 @@ export function isStandaloneHomeModule(mod: ClientAppModule): boolean {
   return isHomeModule(mod) && !mod.nestedIn;
 }
 
+/** True when the daily check-in widget or button appears on the home screen. */
+export function hasDailyCheckInOnHome(
+  config: Pick<CoachClientAppConfig, "sections" | "modules"> | null | undefined
+): boolean {
+  if (!config?.modules?.length) {
+    return true;
+  }
+  const sectionDefs = config.sections?.length
+    ? config.sections
+    : DEFAULT_HOME_SECTIONS.map((s) => ({ id: s.id, title: s.title }));
+  const standaloneModules = normalizeHomeModules(
+    config.modules.filter((m) => isHomeModule(m)),
+    sectionDefs
+  ).filter(isStandaloneHomeModule);
+  return standaloneModules.some((m) => m.key === "daily_checkin");
+}
+
 export function weeklyNestedInDaily(modules: ClientAppModule[]): ClientAppModule | null {
   const weekly = modules.find((m) => m.key === "weekly_check_in");
   if (!weekly || weekly.enabled === false || weekly.nestedIn !== "daily_checkin") return null;

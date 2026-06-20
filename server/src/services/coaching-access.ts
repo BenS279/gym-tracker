@@ -49,9 +49,14 @@ export async function fetchMemberCoachingStatus(
   };
 }
 
-/** Members without a coach may edit plans; coached members use the coach portal. */
+/** True when the coach portal locks workout/nutrition/check-in plan editing for this member. */
+export function coachManagesMemberPlans(status: MemberCoachingStatus): boolean {
+  return status.isCoached && status.coachManagesPlans;
+}
+
+/** Members may edit plans unless their coach has plan management enabled. */
 export function memberCanEditPlans(status: MemberCoachingStatus): boolean {
-  return !status.isCoached;
+  return !coachManagesMemberPlans(status);
 }
 
 export async function assertMemberCanEditPlans(userId: string): Promise<void> {
@@ -67,9 +72,9 @@ export async function assertMemberCanEditPlans(userId: string): Promise<void> {
   }
 }
 
-/** Members without a coach may edit the daily check-in form; coached members use the coach portal. */
+/** Members may edit the daily check-in form unless coach plan management is enabled. */
 export function memberCanEditCheckInForm(status: MemberCoachingStatus): boolean {
-  return !status.isCoached;
+  return !coachManagesMemberPlans(status);
 }
 
 export async function assertMemberCanEditCheckInForm(userId: string): Promise<void> {

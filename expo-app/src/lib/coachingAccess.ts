@@ -1,33 +1,38 @@
 import type { AuthUser } from "./authTypes";
 
-/** View/follow plans when coached; structural edits are coach-portal only. */
+/** Coach portal locks plan editing when both linked and plan management is enabled. */
+export function coachManagesMemberPlans(user: AuthUser | null | undefined): boolean {
+  return Boolean(user?.coaching?.isCoached && user?.coaching?.coachManagesPlans);
+}
+
+/** View/follow plans when coached; structural edits blocked only when coach manages plans. */
 export function canEditPlans(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
-/** Create/edit workout programs — coach portal only when client has a coach. */
+/** Create/edit workout programs — blocked only when coach manages plans. */
 export function canManageWorkoutPlans(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
-/** Create/edit nutrition plans and roadmap — coach portal when client has a coach. */
+/** Create/edit nutrition plans and roadmap — blocked only when coach manages plans. */
 export function canManageNutritionPlans(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
-/** Edit daily check-in form in settings — coach portal when client has a coach. */
+/** Edit daily check-in form in settings — blocked only when coach manages plans. */
 export function canManageCheckInForm(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
-/** Cardio & steps targets in settings — coach portal when client has a coach. */
+/** Cardio & steps targets in settings — blocked only when coach manages plans. */
 export function canManageCardioTargets(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
-/** Supplements list in settings — coach portal when client has a coach. */
+/** Supplements list in settings — blocked only when coach manages plans. */
 export function canManageSupplements(user: AuthUser | null | undefined): boolean {
-  return !user?.coaching?.isCoached;
+  return !coachManagesMemberPlans(user);
 }
 
 export function coachedCheckInFormMessage(user: AuthUser | null | undefined): string {

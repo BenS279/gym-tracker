@@ -1,7 +1,7 @@
 import { query } from "../db.js";
 import { jsonError } from "../lib/http.js";
 import { DEFAULT_WEEKLY_CHECK_IN_DAY } from "../lib/weekly-check-in-constants.js";
-import { fetchMemberCoachingStatus, getClientWeeklyCheckInDay } from "./coaching-access.js";
+import { fetchMemberCoachingStatus, getClientWeeklyCheckInDay, coachManagesMemberPlans } from "./coaching-access.js";
 import {
   defaultCheckInFields,
   defaultWeeklyCheckInFields,
@@ -138,10 +138,10 @@ export async function saveWeeklyCheckInDay(day: number) {
   return { weeklyCheckInDay: d };
 }
 
-/** Daily form for a member: coached clients use shared template; others use personal row. */
+/** Daily form for a member: coach-managed clients use shared template; others use personal row. */
 export async function getDailyFormForUser(userId: string) {
   const coaching = await fetchMemberCoachingStatus(userId);
-  if (coaching.isCoached) {
+  if (coachManagesMemberPlans(coaching)) {
     const templates = await getSharedFormTemplates();
     return { fields: templates.dailyFields };
   }

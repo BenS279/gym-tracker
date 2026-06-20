@@ -73,6 +73,7 @@ import { CategoryGhost } from "./CategoryGhost";
 import { PairedModuleRow } from "./PairedModuleRow";
 import { TabBarEditor } from "./TabBarEditor";
 import { ClientAppPreview } from "./ClientAppPreview";
+import { ThemeColorField } from "./ThemeColorField";
 import { ModuleRow } from "./ModuleRow";
 import { PortalUrlSection } from "./PortalUrlSection";
 
@@ -170,9 +171,6 @@ function widgetDisplayOptionsForModule(
   }
   return WIDGET_DISPLAY_OPTIONS.filter((opt) => opt.id === "full");
 }
-
-const BG_PRESETS = ["", "#0b0f19", "#111827", "#f6f7fb", "#ffffff", "#eff6ff", "#faf5ff"];
-const BTN_PRESETS = ["", "#8b5cf6", "#3b82f6", "#14b8a6", "#22c55e", "#f97316", "#ec4899"];
 
 export function ClientAppEditor() {
   const [config, setConfig] = useState<CoachClientAppConfig | null>(null);
@@ -1561,44 +1559,24 @@ export function ClientAppEditor() {
                     </button>
                   </div>
                 </div>
-                <div className="field">
-                  <label>Background colour</label>
-                  <div className="client-app-swatches">
-                    {BG_PRESETS.map((hex) => (
-                      <button
-                        key={hex || "default"}
-                        type="button"
-                        title={hex || "Default"}
-                        className={`client-app-swatch${config.theme.backgroundColor === hex ? " active" : ""}`}
-                        style={{ background: hex || "linear-gradient(135deg,#e5e7eb,#f9fafb)" }}
-                        onClick={() =>
-                          patchConfig({
-                            theme: { ...config.theme, backgroundColor: hex },
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-                <div className="field">
-                  <label>Accent / button colour</label>
-                  <div className="client-app-swatches">
-                    {BTN_PRESETS.map((hex) => (
-                      <button
-                        key={hex || "default"}
-                        type="button"
-                        title={hex || "Default"}
-                        className={`client-app-swatch${config.theme.buttonColor === hex ? " active" : ""}`}
-                        style={{ background: hex || "#8b5cf6" }}
-                        onClick={() =>
-                          patchConfig({
-                            theme: { ...config.theme, buttonColor: hex },
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
+                <ThemeColorField
+                  label="Background colour"
+                  value={config.theme.backgroundColor}
+                  defaultPreview={config.theme.mode === "light" ? "#f6f7fb" : "#0b0f19"}
+                  hint="Pick any colour or enter a hex code. Reset to use the default for the selected theme."
+                  onChange={(backgroundColor) =>
+                    patchConfig({ theme: { ...config.theme, backgroundColor } })
+                  }
+                />
+                <ThemeColorField
+                  label="Accent / button colour"
+                  value={config.theme.buttonColor}
+                  defaultPreview="#8b5cf6"
+                  hint="Used for buttons, links, and highlights in the client app."
+                  onChange={(buttonColor) =>
+                    patchConfig({ theme: { ...config.theme, buttonColor } })
+                  }
+                />
               </div>
             </section>
           ) : null}
