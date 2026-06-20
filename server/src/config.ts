@@ -24,6 +24,9 @@ function migrationHintFromDbError(message: string): string | null {
   if (m.includes("meal_templates")) {
     return "Database is missing meal_templates. Run: cd server && npm run db:migrate";
   }
+  if (m.includes("nutrition_day_templates")) {
+    return "Database is missing nutrition_day_templates. Run: cd server && npm run db:migrate";
+  }
   return null;
 }
 

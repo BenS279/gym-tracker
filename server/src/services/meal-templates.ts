@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { query } from "../db.js";
 import { mealTemplatesTableExists } from "../lib/db-schema.js";
+import { jsonError } from "../lib/http.js";
 import type { Meal, MealAlternative, MealRow } from "./roadmap-sync.js";
 
 export interface MealTemplate {
@@ -137,6 +138,57 @@ async function saveMealTemplates(userId: string, templates: MealTemplate[]): Pro
        updated_at = NOW()`,
     [userId, JSON.stringify(templates)]
   );
+}
+
+/** Save or refresh a single meal template (coach library or client auto-save). */
+export async function upsertMealTemplate(
+  userId: string,
+  meal: Meal,
+  opts?: { name?: string }
+): Promise<MealTemplate> {
+  if (!(await mealTemplatesTableExists())) {
+    jsonError(503, "Meal templates are not set up yet. Run database migrations.");
+  }
+  if (!mealHasTemplateContent(meal)) {
+    jsonError(400, "Add at least one ingredient before saving a template.");
+  }
+
+  const snapshot = snapshotFromMeal(meal);
+  if (opts?.name?.trim()) {
+    snapshot.name = opts.name.trim().slice(0, 80);
+  }
+
+  const fingerprint = templateFingerprint(snapshot);
+  const existing = await loadMealTemplates(userId);
+  const templates = [...existing];
+  const now = new Date().toISOString();
+  const idx = templates.findIndex((t) => t.fingerprint === fingerprint);
+  let saved: MealTemplate;
+
+  if (idx >= 0) {
+    const prev = templates[idx];
+    templates.splice(idx, 1);
+    saved = {
+      ...prev,
+      name: snapshot.name,
+      rows: snapshot.rows,
+      alternative: snapshot.alternative ?? null,
+      fingerprint,
+      savedAt: now,
+    };
+    templates.unshift(saved);
+  } else {
+    saved = {
+      id: randomUUID(),
+      ...snapshot,
+      fingerprint,
+      savedAt: now,
+    };
+    templates.unshift(saved);
+  }
+
+  await saveMealTemplates(userId, templates.slice(0, MAX_TEMPLATES));
+  return saved;
 }
 
 /** Upsert templates from meals that have at least one ingredient row. */

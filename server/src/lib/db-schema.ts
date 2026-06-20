@@ -297,6 +297,10 @@ export async function mealTemplatesTableExists(): Promise<boolean> {
   return tableExists("meal_templates");
 }
 
+export async function nutritionDayTemplatesTableExists(): Promise<boolean> {
+  return tableExists("nutrition_day_templates");
+}
+
 /** Clears cached schema checks (for tests). */
 export function clearDbSchemaCache(): void {
   cache.clear();

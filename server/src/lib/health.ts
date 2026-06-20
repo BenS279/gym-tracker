@@ -17,6 +17,7 @@ const REQUIRED_TABLES = [
   "training_day_meals",
   "rest_day_meals",
   "meal_templates",
+  "nutrition_day_templates",
   "ingredient_catalog",
   "supplements",
   "check_in_form",

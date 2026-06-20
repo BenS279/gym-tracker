@@ -10,6 +10,7 @@ import { coachPortalRoutes } from "./portal.js";
 import { coachBillingRoutes } from "./billing.js";
 import { coachMessagesRoutes } from "./messages.js";
 import { coachModuleFeaturesRoutes } from "./module-features.js";
+import { coachMealTemplatesRoutes } from "./coach-meal-templates.js";
 
 export const coachRoutes = new Hono();
 
@@ -23,6 +24,7 @@ coachRoutes.route("/forms", coachFormsRoutes);
 coachRoutes.route("/client-app", coachClientAppRoutes);
 coachRoutes.route("/emails", coachEmailsRoutes);
 coachRoutes.route("/portal", coachPortalRoutes);
+coachRoutes.route("/", coachMealTemplatesRoutes);
 coachRoutes.route("/clients", coachClientsRoutes);
 
 coachRoutes.all("*", (c) => c.json({ error: "Not found." }, 404));

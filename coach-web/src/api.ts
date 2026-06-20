@@ -599,6 +599,35 @@ export function saveClientDayMeals(
   });
 }
 
+export function fetchCoachMealTemplates(): Promise<{ templates: unknown }> {
+  return apiFetch("/meal-templates");
+}
+
+export function saveCoachMealTemplate(body: {
+  name?: string;
+  meal: unknown;
+}): Promise<{ template: unknown }> {
+  return apiFetch("/meal-templates", {
+    method: "POST",
+    body,
+  });
+}
+
+export function fetchCoachNutritionDayTemplates(): Promise<{ templates: unknown }> {
+  return apiFetch("/nutrition-day-templates");
+}
+
+export function saveCoachNutritionDayTemplate(body: {
+  name: string;
+  planDay: "training" | "rest" | "any";
+  meals: unknown[];
+}): Promise<{ template: unknown }> {
+  return apiFetch("/nutrition-day-templates", {
+    method: "POST",
+    body,
+  });
+}
+
 export function fetchClientCoachingRoadmap(
   clientId: string
 ): Promise<{ roadmap: Roadmap }> {

@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchClientDayMeals,
   fetchClientIngredients,
+  fetchCoachMealTemplates,
+  fetchCoachNutritionDayTemplates,
   saveClientDayMeals,
+  saveCoachMealTemplate,
+  saveCoachNutritionDayTemplate,
 } from "../../api";
 import { apiIngredientToCatalogItem } from "../../lib/nutrition/foodSearch";
 import {
@@ -16,6 +20,12 @@ import {
   type MealRow,
 } from "../../lib/nutrition/ingredientServings";
 import {
+  applyMealTemplate,
+  mealHasTemplateContent,
+  normalizeMealTemplates,
+  type MealTemplate,
+} from "../../lib/nutrition/mealTemplates";
+import {
   dailyTotalsFromMeals,
   formatCaloriesDisplay,
   formatGramMacroDisplay,
@@ -28,31 +38,58 @@ import {
 } from "../../lib/nutrition/mealMacros";
 import { mealOptionView, resolveActiveOption, sanitizeMealForSave } from "../../lib/nutrition/mealVariants";
 import {
+  cloneMealsFromDayTemplate,
+  dayHasTemplateContent,
+  normalizeNutritionDayTemplates,
+  type NutritionDayTemplate,
+} from "../../lib/nutrition/nutritionDayTemplates";
+import {
   defaultMealsFromCatalog,
   MEAL_PLAN_DAY_LABELS,
   type MealPlanDay,
 } from "../../lib/nutrition/mealPlanDay";
 import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../../lib/nutrition/normalizeMeals";
 import { InlineIngredientSearch } from "./InlineIngredientSearch";
+import { MealTemplatePickerModal } from "./MealTemplatePickerModal";
+import { NutritionDayTemplatePickerModal } from "./NutritionDayTemplatePickerModal";
+import { SaveTemplateNameModal } from "./SaveTemplateNameModal";
 
 type Props = {
   clientId: string;
   planDay: MealPlanDay;
 };
 
+type SaveTemplateMode = "meal" | "day";
+
 export function ClientMealPlanEditor({ clientId, planDay }: Props) {
   const [meals, setMeals] = useState<Meal[]>([]);
   const [catalog, setCatalog] = useState<IngredientCatalogItem[]>([]);
+  const [mealTemplates, setMealTemplates] = useState<MealTemplate[]>([]);
+  const [dayTemplates, setDayTemplates] = useState<NutritionDayTemplate[]>([]);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [addingToMeal, setAddingToMeal] = useState<number | null>(null);
   const [replacing, setReplacing] = useState<{ mealIndex: number; rowIndex: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [templateBusy, setTemplateBusy] = useState(false);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
+  const [mealTemplatePickerIndex, setMealTemplatePickerIndex] = useState<number | null>(null);
+  const [dayTemplatePickerOpen, setDayTemplatePickerOpen] = useState(false);
+  const [saveTemplateMode, setSaveTemplateMode] = useState<SaveTemplateMode | null>(null);
+  const [saveTemplateMealIndex, setSaveTemplateMealIndex] = useState<number | null>(null);
 
   const totals = useMemo(() => dailyTotalsFromMeals(meals, catalog), [meals, catalog]);
   const totalsDisplay = useMemo(() => roundMacrosForDisplay(totals), [totals]);
+
+  const refreshTemplates = useCallback(async () => {
+    const [mealRes, dayRes] = await Promise.all([
+      fetchCoachMealTemplates().catch(() => ({ templates: [] })),
+      fetchCoachNutritionDayTemplates().catch(() => ({ templates: [] })),
+    ]);
+    setMealTemplates(normalizeMealTemplates(mealRes.templates));
+    setDayTemplates(normalizeNutritionDayTemplates(dayRes.templates));
+  }, []);
 
   const mergeCatalogItem = useCallback((ingredient: IngredientCatalogItem) => {
     const id = Number(ingredient.id);
@@ -90,13 +127,14 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
       setEditingIndex(null);
       setAddingToMeal(null);
       setReplacing(null);
+      await refreshTemplates();
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not load meals.");
       setHintError(true);
     } finally {
       setLoading(false);
     }
-  }, [clientId, planDay]);
+  }, [clientId, planDay, refreshTemplates]);
 
   useEffect(() => {
     void loadAll();
@@ -171,6 +209,115 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
     setAddingToMeal(mealIndex);
   };
 
+  const swapMealIndices = (index: number, from: number, to: number) => {
+    if (index === from) return to;
+    if (index === to) return from;
+    return index;
+  };
+
+  const moveMeal = (fromIndex: number, direction: -1 | 1) => {
+    const toIndex = fromIndex + direction;
+    if (toIndex < 0 || toIndex >= meals.length) return;
+
+    setMeals((prev) => {
+      const next = [...prev];
+      [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+      return next;
+    });
+    setEditingIndex((idx) => (idx == null ? null : swapMealIndices(idx, fromIndex, toIndex)));
+    setAddingToMeal((idx) => (idx == null ? null : swapMealIndices(idx, fromIndex, toIndex)));
+    setMealTemplatePickerIndex((idx) =>
+      idx == null ? null : swapMealIndices(idx, fromIndex, toIndex)
+    );
+    setSaveTemplateMealIndex((idx) =>
+      idx == null ? null : swapMealIndices(idx, fromIndex, toIndex)
+    );
+    setReplacing((current) => {
+      if (!current) return null;
+      return {
+        ...current,
+        mealIndex: swapMealIndices(current.mealIndex, fromIndex, toIndex),
+      };
+    });
+  };
+
+  const applyMealFromTemplate = (mealIndex: number, template: MealTemplate) => {
+    setMeals((prev) => {
+      const next = [...prev];
+      next[mealIndex] = applyMealTemplate(next[mealIndex], template);
+      return next;
+    });
+    setMealTemplatePickerIndex(null);
+    setHint(`"${template.name}" applied. Tap Save all meals when ready.`);
+    setHintError(false);
+  };
+
+  const applyDayFromTemplate = (template: NutritionDayTemplate) => {
+    const nextMeals = cloneMealsFromDayTemplate(template);
+    setMeals(nextMeals);
+    setDayTemplatePickerOpen(false);
+    setEditingIndex(null);
+    setAddingToMeal(null);
+    setReplacing(null);
+    setHint(`"${template.name}" loaded. Tap Save all meals when ready.`);
+    setHintError(false);
+  };
+
+  const openSaveMealTemplate = (mealIndex: number) => {
+    const meal = meals[mealIndex];
+    if (!mealHasTemplateContent(meal)) {
+      setHint("Add at least one ingredient before saving a meal template.");
+      setHintError(true);
+      return;
+    }
+    setSaveTemplateMealIndex(mealIndex);
+    setSaveTemplateMode("meal");
+  };
+
+  const openSaveDayTemplate = () => {
+    if (!dayHasTemplateContent(meals)) {
+      setHint("Add ingredients to at least one meal before saving a day template.");
+      setHintError(true);
+      return;
+    }
+    setSaveTemplateMealIndex(null);
+    setSaveTemplateMode("day");
+  };
+
+  const saveTemplateDefaultName =
+    saveTemplateMode === "meal" && saveTemplateMealIndex != null
+      ? mealOptionView(meals[saveTemplateMealIndex]).name
+      : `${MEAL_PLAN_DAY_LABELS[planDay]} template`;
+
+  async function handleSaveTemplate(name: string) {
+    setTemplateBusy(true);
+    try {
+      if (saveTemplateMode === "meal" && saveTemplateMealIndex != null) {
+        const meal = sanitizeMealForSave(meals[saveTemplateMealIndex]);
+        await saveCoachMealTemplate({ name, meal });
+        setHint(`Meal template "${name}" saved to your library.`);
+      } else if (saveTemplateMode === "day") {
+        await saveCoachNutritionDayTemplate({
+          name,
+          planDay,
+          meals: meals.map(sanitizeMealForSave),
+        });
+        setHint(`Day template "${name}" saved to your library.`);
+      } else {
+        return;
+      }
+      setHintError(false);
+      setSaveTemplateMode(null);
+      setSaveTemplateMealIndex(null);
+      await refreshTemplates();
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not save template.");
+      setHintError(true);
+    } finally {
+      setTemplateBusy(false);
+    }
+  }
+
   if (loading) {
     return <p className="muted">Loading {MEAL_PLAN_DAY_LABELS[planDay].toLowerCase()}…</p>;
   }
@@ -196,14 +343,27 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
             <span className="nu-macro-value">{formatGramMacroDisplay(totalsDisplay.fat)} g</span>
           </div>
         </div>
-        <button
-          type="button"
-          className="btn"
-          disabled={saving}
-          onClick={() => void saveAll()}
-        >
-          {saving ? "Saving…" : "Save all meals"}
-        </button>
+        <div className="nu-toolbar-actions">
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={saving || templateBusy}
+            onClick={() => setDayTemplatePickerOpen(true)}
+          >
+            Load day template
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={saving || templateBusy}
+            onClick={openSaveDayTemplate}
+          >
+            Save day as template
+          </button>
+          <button type="button" className="btn" disabled={saving} onClick={() => void saveAll()}>
+            {saving ? "Saving…" : "Save all meals"}
+          </button>
+        </div>
       </div>
       {hint ? <p className={hintError ? "error" : "muted"}>{hint}</p> : null}
 
@@ -215,37 +375,64 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
           <div key={mealIndex} className={`nu-meal-card${isEditing ? " is-editing" : ""}`}>
             <div className="nu-meal-head">
               <div>
+                <p className="nu-meal-order">Meal {mealIndex + 1}</p>
                 <h4 className="nu-meal-title">{view.name}</h4>
                 <p className="we-muted">
                   {formatCaloriesDisplay(slot.calories)} kcal · P {formatGramMacroDisplay(slot.protein)} · C{" "}
                   {formatGramMacroDisplay(slot.carbs)} · F {formatGramMacroDisplay(slot.fat)}
                 </p>
               </div>
-              {!isEditing ? (
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setAddingToMeal(null);
-                    setReplacing(null);
-                    setEditingIndex(mealIndex);
-                  }}
-                >
-                  Edit
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="we-done-btn"
-                  onClick={() => {
-                    setEditingIndex(null);
-                    setAddingToMeal(null);
-                    setReplacing(null);
-                  }}
-                >
-                  Done
-                </button>
-              )}
+              <div className="nu-meal-head-actions">
+                {meals.length > 1 ? (
+                  <div className="we-day-reorder">
+                    <button
+                      type="button"
+                      className="we-day-reorder-btn"
+                      disabled={mealIndex === 0 || saving}
+                      aria-label={`Move ${view.name} up`}
+                      title="Move up"
+                      onClick={() => moveMeal(mealIndex, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="we-day-reorder-btn"
+                      disabled={mealIndex === meals.length - 1 || saving}
+                      aria-label={`Move ${view.name} down`}
+                      title="Move down"
+                      onClick={() => moveMeal(mealIndex, 1)}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                ) : null}
+                {!isEditing ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setAddingToMeal(null);
+                      setReplacing(null);
+                      setEditingIndex(mealIndex);
+                    }}
+                  >
+                    Edit
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="we-done-btn"
+                    onClick={() => {
+                      setEditingIndex(null);
+                      setAddingToMeal(null);
+                      setReplacing(null);
+                    }}
+                  >
+                    Done
+                  </button>
+                )}
+              </div>
             </div>
 
             {isEditing ? (
@@ -426,6 +613,22 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                 >
                   Save meal
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={templateBusy}
+                  onClick={() => setMealTemplatePickerIndex(mealIndex)}
+                >
+                  Load template
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={templateBusy}
+                  onClick={() => openSaveMealTemplate(mealIndex)}
+                >
+                  Save as template
+                </button>
                 {meals.length > MIN_MEALS ? (
                   <button
                     type="button"
@@ -465,6 +668,48 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
       >
         + Add meal
       </button>
+
+      <MealTemplatePickerModal
+        open={mealTemplatePickerIndex != null}
+        templates={mealTemplates}
+        mealSlotLabel={
+          mealTemplatePickerIndex != null
+            ? mealOptionView(meals[mealTemplatePickerIndex]).name
+            : undefined
+        }
+        onSelect={(template) => {
+          if (mealTemplatePickerIndex != null) {
+            applyMealFromTemplate(mealTemplatePickerIndex, template);
+          }
+        }}
+        onClose={() => setMealTemplatePickerIndex(null)}
+      />
+
+      <NutritionDayTemplatePickerModal
+        open={dayTemplatePickerOpen}
+        planDay={planDay}
+        templates={dayTemplates}
+        onSelect={applyDayFromTemplate}
+        onClose={() => setDayTemplatePickerOpen(false)}
+      />
+
+      <SaveTemplateNameModal
+        open={saveTemplateMode != null}
+        title={saveTemplateMode === "day" ? "Save day template" : "Save meal template"}
+        description={
+          saveTemplateMode === "day"
+            ? `Save this ${MEAL_PLAN_DAY_LABELS[planDay].toLowerCase()} to your coach library.`
+            : "Save this meal to your coach library for reuse on other clients."
+        }
+        defaultName={saveTemplateDefaultName}
+        busy={templateBusy}
+        onClose={() => {
+          if (templateBusy) return;
+          setSaveTemplateMode(null);
+          setSaveTemplateMealIndex(null);
+        }}
+        onSave={handleSaveTemplate}
+      />
     </div>
   );
 }
