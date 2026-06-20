@@ -1577,6 +1577,24 @@ export function ClientAppEditor() {
                     patchConfig({ theme: { ...config.theme, buttonColor } })
                   }
                 />
+                <ThemeColorField
+                  label="Title text colour"
+                  value={config.theme.titleColor ?? ""}
+                  defaultPreview={config.theme.mode === "light" ? "#0b1020" : "#f3f5ff"}
+                  hint="Main heading and title text across the client app. Reset to use the default for the selected theme."
+                  onChange={(titleColor) =>
+                    patchConfig({ theme: { ...config.theme, titleColor } })
+                  }
+                />
+                <ThemeColorField
+                  label="Button text colour"
+                  value={config.theme.buttonTextColor ?? ""}
+                  defaultPreview="#ffffff"
+                  hint="Text on primary buttons. Reset to auto-pick a readable colour from the button background."
+                  onChange={(buttonTextColor) =>
+                    patchConfig({ theme: { ...config.theme, buttonTextColor } })
+                  }
+                />
               </div>
             </section>
           ) : null}

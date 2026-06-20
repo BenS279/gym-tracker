@@ -91,6 +91,8 @@ export interface CoachClientAppConfig {
     mode: "dark" | "light";
     buttonColor: string;
     backgroundColor: string;
+    titleColor: string;
+    buttonTextColor: string;
   };
   layout: ClientAppLayout;
   sections: ClientAppSection[];

@@ -41,6 +41,34 @@ export const BUTTON_COLOR_OPTIONS: ThemeColorOption[] = [
   { id: "indigo", label: "Indigo", color: "#6366f1" },
 ];
 
+export const TITLE_COLOR_OPTIONS: Record<ThemeMode, ThemeColorOption[]> = {
+  light: [
+    { id: "default", label: "Default", color: "" },
+    { id: "near-black", label: "Near black", color: "#0b1020" },
+    { id: "slate", label: "Slate", color: "#1e293b" },
+    { id: "navy", label: "Navy", color: "#1e3a8a" },
+    { id: "forest", label: "Forest", color: "#14532d" },
+    { id: "wine", label: "Wine", color: "#881337" },
+  ],
+  dark: [
+    { id: "default", label: "Default", color: "" },
+    { id: "soft-white", label: "Soft white", color: "#f3f5ff" },
+    { id: "cool-gray", label: "Cool gray", color: "#cbd5e1" },
+    { id: "sky", label: "Sky", color: "#bae6fd" },
+    { id: "mint", label: "Mint", color: "#bbf7d0" },
+    { id: "gold", label: "Gold", color: "#fde68a" },
+  ],
+};
+
+export const BUTTON_TEXT_COLOR_OPTIONS: ThemeColorOption[] = [
+  { id: "default", label: "Default", color: "" },
+  { id: "white", label: "White", color: "#ffffff" },
+  { id: "near-black", label: "Near black", color: "#0b1020" },
+  { id: "cream", label: "Cream", color: "#fff7ed" },
+  { id: "yellow", label: "Yellow", color: "#fef08a" },
+  { id: "mint", label: "Mint", color: "#dcfce7" },
+];
+
 export function isThemeColorOption(value: string, options: ThemeColorOption[]): boolean {
   const normalized = normalizeHex(value);
   return options.some((option) => normalizeHex(option.color) === normalized);
@@ -129,10 +157,18 @@ export interface ThemeSettings {
   mode: "dark" | "light";
   backgroundColor: string;
   buttonColor: string;
+  titleColor: string;
+  buttonTextColor: string;
 }
 
 export function defaultSettings(): ThemeSettings {
-  return { mode: "light", backgroundColor: "", buttonColor: "" };
+  return {
+    mode: "light",
+    backgroundColor: "",
+    buttonColor: "",
+    titleColor: "",
+    buttonTextColor: "",
+  };
 }
 
 export function normalizeHex(value: unknown): string {
@@ -153,6 +189,8 @@ export function normalizeSettings(raw: unknown): ThemeSettings {
     mode,
     backgroundColor: normalizeHex(obj.backgroundColor),
     buttonColor: normalizeHex(obj.buttonColor),
+    titleColor: normalizeHex(obj.titleColor),
+    buttonTextColor: normalizeHex(obj.buttonTextColor),
   };
 }
 
@@ -211,7 +249,12 @@ export function resolveTheme(settings: ThemeSettings): ThemePreset {
   const buttonBgActive = settings.buttonColor
     ? darkenHex(settings.buttonColor, 0.12)
     : preset.buttonBgActive;
-  const buttonText = settings.buttonColor ? contrastText(buttonBg) : preset.buttonText;
+  const text = settings.titleColor || preset.text;
+  const buttonText = settings.buttonTextColor
+    ? settings.buttonTextColor
+    : settings.buttonColor
+      ? contrastText(buttonBg)
+      : preset.buttonText;
   const accent = buttonBg;
   const buttonShadow = settings.buttonColor
     ? hexToRgba(buttonBgActive, 0.35)
@@ -221,6 +264,7 @@ export function resolveTheme(settings: ThemeSettings): ThemePreset {
     ...preset,
     bg,
     gradientStart,
+    text,
     buttonBg,
     buttonBgActive,
     buttonText,

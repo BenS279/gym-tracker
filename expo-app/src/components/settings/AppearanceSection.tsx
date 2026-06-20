@@ -3,8 +3,10 @@ import { StyleSheet, View } from "react-native";
 import {
   BACKGROUND_COLOR_OPTIONS,
   BUTTON_COLOR_OPTIONS,
+  BUTTON_TEXT_COLOR_OPTIONS,
   normalizeSettings,
   PRESETS,
+  TITLE_COLOR_OPTIONS,
   ThemeSettings,
 } from "../../theme/colors";
 import { useTheme } from "../../theme/ThemeContext";
@@ -66,8 +68,8 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
         actions={<PrimaryButton title="Save theme" onPress={save} loading={saving} />}
       />
       <MutedText style={{ marginTop: 8 }}>
-        Choose light or dark mode, then pick background and button colours from the palettes
-        below.
+        Choose light or dark mode, then pick background, button, title, and button text colours
+        from the palettes below.
       </MutedText>
 
       <MutedText style={styles.fieldLabel}>Theme mode</MutedText>
@@ -100,6 +102,22 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
         options={BUTTON_COLOR_OPTIONS}
         defaultPreview={preset.buttonBg}
         onChange={(buttonColor) => updateDraft({ ...draft, buttonColor })}
+      />
+
+      <ColorSwatchPicker
+        label="Title text colour"
+        value={draft.titleColor}
+        options={TITLE_COLOR_OPTIONS[draft.mode]}
+        defaultPreview={preset.text}
+        onChange={(titleColor) => updateDraft({ ...draft, titleColor })}
+      />
+
+      <ColorSwatchPicker
+        label="Button text colour"
+        value={draft.buttonTextColor}
+        options={BUTTON_TEXT_COLOR_OPTIONS}
+        defaultPreview={preset.buttonText}
+        onChange={(buttonTextColor) => updateDraft({ ...draft, buttonTextColor })}
       />
 
       {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}

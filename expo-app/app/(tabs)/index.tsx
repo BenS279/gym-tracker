@@ -23,7 +23,6 @@ import {
   type ClientAppModuleKey,
 } from "../../src/lib/clientAppConfig";
 import { layoutSectionModules } from "../../src/lib/homeLayout";
-import { dashboardHeaderHasVisibleContent } from "../../src/lib/headerLayout";
 import { onAuthSessionChanged } from "../../src/lib/authEvents";
 import { onStreakShouldRefresh } from "../../src/lib/streakEvents";
 import { AppHeader } from "../../src/components/AppHeader";
@@ -35,7 +34,7 @@ import { DailyCheckInWidget } from "../../src/components/home/DailyCheckInWidget
 import { CheckInButton, CheckInButtonStack } from "../../src/components/home/CheckInButton";
 import { WaterIntakeWidget } from "../../src/components/home/WaterIntakeWidget";
 import { useAuth } from "../../src/theme/AuthContext";
-import { useClientApp, useClientAppBranding, useClientAppHeader } from "../../src/theme/ClientAppContext";
+import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
 
 function weeklyButtonVariant(
@@ -249,15 +248,6 @@ export default function HomeScreen() {
   const colors = useColors();
   const { user } = useAuth();
   const { config } = useClientApp();
-  const branding = useClientAppBranding();
-  const header = useClientAppHeader();
-  const hasDashboardHeader = useMemo(() => {
-    const brandTitle = header.title.trim() || branding.appName;
-    return dashboardHeaderHasVisibleContent(header.elements, {
-      brandTitle,
-      logoUrl: branding.logoDataUrl,
-    });
-  }, [branding.appName, branding.logoDataUrl, header.elements, header.title]);
   const [streak, setStreak] = useState(0);
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -355,7 +345,7 @@ export default function HomeScreen() {
   const streakState = { streak, checkedInToday, loading, error: loadError };
 
   return (
-    <Screen centered contentStyle={hasDashboardHeader ? undefined : { paddingTop: 0 }}>
+    <Screen centered>
       <AppHeader dashboard />
 
       {sections.length === 0 ? (

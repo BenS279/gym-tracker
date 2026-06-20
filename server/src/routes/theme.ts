@@ -6,7 +6,13 @@ import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { upsertUserJson } from "../lib/upsert.js";
 
 function defaultTheme() {
-  return { mode: "light" as const, backgroundColor: "", buttonColor: "" };
+  return {
+    mode: "light" as const,
+    backgroundColor: "",
+    buttonColor: "",
+    titleColor: "",
+    buttonTextColor: "",
+  };
 }
 
 function normalizeHex(value: unknown): string {
@@ -22,8 +28,13 @@ function sanitizeTheme(body: Record<string, unknown>) {
   const mode = body.mode === "light" ? "light" : "dark";
   const backgroundRaw = body.backgroundColor != null ? String(body.backgroundColor).trim() : "";
   const buttonRaw = body.buttonColor != null ? String(body.buttonColor).trim() : "";
+  const titleRaw = body.titleColor != null ? String(body.titleColor).trim() : "";
+  const buttonTextRaw =
+    body.buttonTextColor != null ? String(body.buttonTextColor).trim() : "";
   const backgroundColor = normalizeHex(backgroundRaw);
   const buttonColor = normalizeHex(buttonRaw);
+  const titleColor = normalizeHex(titleRaw);
+  const buttonTextColor = normalizeHex(buttonTextRaw);
 
   if (backgroundRaw !== "" && backgroundColor === "") {
     jsonError(400, "backgroundColor must be a valid hex colour (e.g. #0b0f19).");
@@ -31,8 +42,14 @@ function sanitizeTheme(body: Record<string, unknown>) {
   if (buttonRaw !== "" && buttonColor === "") {
     jsonError(400, "buttonColor must be a valid hex colour (e.g. #3b82f6).");
   }
+  if (titleRaw !== "" && titleColor === "") {
+    jsonError(400, "titleColor must be a valid hex colour (e.g. #0b1020).");
+  }
+  if (buttonTextRaw !== "" && buttonTextColor === "") {
+    jsonError(400, "buttonTextColor must be a valid hex colour (e.g. #ffffff).");
+  }
 
-  return { mode, backgroundColor, buttonColor };
+  return { mode, backgroundColor, buttonColor, titleColor, buttonTextColor };
 }
 
 export const themeRoutes = new Hono();

@@ -72,6 +72,8 @@ export interface ClientAppTheme {
   mode: "dark" | "light";
   backgroundColor: string;
   buttonColor: string;
+  titleColor: string;
+  buttonTextColor: string;
 }
 
 export interface ClientAppLogin {
@@ -384,6 +386,8 @@ export function defaultCoachClientAppConfig(): CoachClientAppConfig {
       mode: "dark",
       backgroundColor: "",
       buttonColor: "",
+      titleColor: "",
+      buttonTextColor: "",
     },
     layout: "standard",
     sections: [
@@ -889,13 +893,24 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
   const backgroundRaw =
     themeRaw.backgroundColor != null ? String(themeRaw.backgroundColor).trim() : "";
   const buttonRaw = themeRaw.buttonColor != null ? String(themeRaw.buttonColor).trim() : "";
+  const titleRaw = themeRaw.titleColor != null ? String(themeRaw.titleColor).trim() : "";
+  const buttonTextRaw =
+    themeRaw.buttonTextColor != null ? String(themeRaw.buttonTextColor).trim() : "";
   const backgroundColor = normalizeHex(backgroundRaw);
   const buttonColor = normalizeHex(buttonRaw);
+  const titleColor = normalizeHex(titleRaw);
+  const buttonTextColor = normalizeHex(buttonTextRaw);
   if (backgroundRaw && !backgroundColor) {
     jsonError(400, "backgroundColor must be a valid hex colour.");
   }
   if (buttonRaw && !buttonColor) {
     jsonError(400, "buttonColor must be a valid hex colour.");
+  }
+  if (titleRaw && !titleColor) {
+    jsonError(400, "titleColor must be a valid hex colour.");
+  }
+  if (buttonTextRaw && !buttonTextColor) {
+    jsonError(400, "buttonTextColor must be a valid hex colour.");
   }
 
   const layout =
@@ -989,6 +1004,8 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
       mode: themeRaw.mode === "light" ? "light" : "dark",
       backgroundColor,
       buttonColor,
+      titleColor,
+      buttonTextColor,
     },
     layout,
     sections: sections.length ? sections : defaults.sections,
