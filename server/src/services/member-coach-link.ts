@@ -26,14 +26,17 @@ export async function linkMemberToCoachByCode(
     [clientId]
   );
   const role = roleRes.rows[0]?.role;
-  if (role !== "user") {
+  const coachId = await findCoachIdByCode(code);
+  if (!coachId) {
+    jsonError(400, "Coach code not found. Check the code and try again.");
+  }
+  if (role !== "user" && !(role === "coach" && coachId === clientId)) {
     jsonError(400, "Only member accounts can link to a coach.");
   }
 
   const coaching = await fetchMemberCoachingStatus(clientId);
   if (coaching.isCoached && coaching.coachId) {
-    const linkedCoachId = await findCoachIdByCode(code);
-    if (linkedCoachId && linkedCoachId === coaching.coachId) {
+    if (coaching.coachId === coachId) {
       return {
         coachId: coaching.coachId,
         coachDisplayName: coaching.coachDisplayName?.trim() || "Your coach",
@@ -43,11 +46,6 @@ export async function linkMemberToCoachByCode(
       409,
       "You already have a coach. Contact support if you need to change coaches."
     );
-  }
-
-  const coachId = await findCoachIdByCode(code);
-  if (!coachId) {
-    jsonError(400, "Coach code not found. Check the code and try again.");
   }
 
   await ensureCoachSubscription(coachId);

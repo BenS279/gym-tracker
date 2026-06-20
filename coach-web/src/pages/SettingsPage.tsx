@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { CoachBillingSection } from "../components/settings/CoachBillingSection";
+import { SelfCoachSection } from "../components/settings/SelfCoachSection";
 import { authUpdateProfile } from "../api";
 import { useAuth } from "../auth";
 import { isCoachBillingLocked } from "../lib/billingAccess";
@@ -122,6 +123,8 @@ export function SettingsPage() {
         </div>
       </div>
 
+      {!billingLocked ? <SelfCoachSection /> : null}
+
       {!billingLocked ? (
       <>
       <div className="settings-section">
@@ -142,7 +145,8 @@ export function SettingsPage() {
           <div className="panel-body">
             <p className="muted" style={{ marginTop: 0 }}>
               Admin accounts can access this coach portal. One coach per client; coaches may have
-              unlimited clients.
+              unlimited clients. You can also add yourself as a client under Settings to manage your
+              own training here.
             </p>
           </div>
         </div>

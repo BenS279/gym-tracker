@@ -11,6 +11,7 @@ import { ClientWeeklyCheckInsPanel } from "../components/checkins/ClientWeeklyCh
 import { ClientOverviewPanel } from "../components/overview/ClientOverviewPanel";
 import { ClientCardioTargetsEditor } from "../components/settings/ClientCardioTargetsEditor";
 import { PlanControlToggle } from "../components/PlanControlToggle";
+import { useAuth } from "../auth";
 import { avatarHueFromId } from "../lib/avatarHue";
 import type { CoachClient } from "../types/coach";
 
@@ -39,6 +40,8 @@ const TAB_FROM_QUERY: Record<string, (typeof TABS)[number]> = {
 
 export function ClientDetailPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const isSelfClient = Boolean(user && id && user.id === id);
   const [searchParams, setSearchParams] = useSearchParams();
   const [client, setClient] = useState<CoachClient | null>(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +94,14 @@ export function ClientDetailPage() {
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
           <Avatar name={client.displayName} hue={avatarHueFromId(client.id)} size="lg" />
           <div>
-            <h1>{client.displayName}</h1>
+            <h1>
+              {client.displayName}
+              {isSelfClient ? (
+                <span className="badge muted" style={{ marginLeft: 8, verticalAlign: "middle" }}>
+                  you
+                </span>
+              ) : null}
+            </h1>
             <p className="muted">@{client.username}</p>
             <p className="muted" style={{ fontSize: "0.8125rem" }}>
               Client ID: {client.id}

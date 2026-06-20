@@ -409,6 +409,24 @@ export function createClient(body: {
   return apiFetch("/clients", { method: "POST", body });
 }
 
+export function fetchSelfCoachClientStatus(): Promise<{
+  linked: boolean;
+  coachManagesPlans: boolean;
+  client: CoachClient | null;
+}> {
+  return apiFetch("/clients/self");
+}
+
+export function linkSelfAsCoachClient(body?: {
+  coachManagesPlans?: boolean;
+}): Promise<{ client: CoachClient; coachManagesPlans: boolean }> {
+  return apiFetch("/clients/self", { method: "POST", body: body ?? {} });
+}
+
+export function unlinkSelfAsCoachClient(): Promise<{ ok: boolean }> {
+  return apiFetch("/clients/self", { method: "DELETE" });
+}
+
 export function updateClientLinkStatus(
   clientId: string,
   status: CoachClient["linkStatus"]

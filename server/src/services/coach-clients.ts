@@ -250,6 +250,84 @@ export async function getCoachClient(
   return { ...base, adherencePercent: adherence, activeProgramName: program };
 }
 
+async function upsertCoachClientLink(
+  coachId: string,
+  clientId: string,
+  coachManagesPlans: boolean
+): Promise<void> {
+  await query(
+    `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+     VALUES ($1, $2, 'active', $3)
+     ON CONFLICT (client_id) DO UPDATE SET
+       coach_id = EXCLUDED.coach_id,
+       status = 'active',
+       coach_manages_plans = EXCLUDED.coach_manages_plans`,
+    [coachId, clientId, coachManagesPlans]
+  );
+}
+
+export async function getSelfCoachClientStatus(
+  coachId: string
+): Promise<{ linked: boolean; coachManagesPlans: boolean; client: CoachClientSummary | null }> {
+  if (!(await coachClientsTableExists())) {
+    return { linked: false, coachManagesPlans: false, client: null };
+  }
+
+  const res = await query<{ coach_manages_plans: boolean }>(
+    `SELECT coach_manages_plans
+     FROM coach_clients
+     WHERE coach_id = $1 AND client_id = $1 AND status = 'active'
+     LIMIT 1`,
+    [coachId]
+  );
+  if (!res.rows[0]) {
+    return { linked: false, coachManagesPlans: false, client: null };
+  }
+
+  const client = await getCoachClient(coachId, coachId, false);
+  return {
+    linked: true,
+    coachManagesPlans: res.rows[0].coach_manages_plans,
+    client,
+  };
+}
+
+export async function ensureSelfCoachClientLink(
+  coachId: string,
+  coachManagesPlans = true
+): Promise<CoachClientSummary> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+
+  const roleRes = await query<{ role: string }>(
+    `SELECT role FROM users WHERE id = $1 LIMIT 1`,
+    [coachId]
+  );
+  if (roleRes.rows[0]?.role !== "coach") {
+    jsonError(400, "Only coach accounts can link to themselves as a client.");
+  }
+
+  await upsertCoachClientLink(coachId, coachId, coachManagesPlans);
+  return getCoachClient(coachId, coachId, false);
+}
+
+export async function removeSelfCoachClientLink(coachId: string): Promise<void> {
+  if (!(await coachClientsTableExists())) {
+    jsonError(503, "Coaching is not set up yet. Run database migrations.");
+  }
+
+  const res = await query(
+    `DELETE FROM coach_clients
+     WHERE coach_id = $1 AND client_id = $1
+     RETURNING client_id`,
+    [coachId]
+  );
+  if (!res.rowCount) {
+    jsonError(404, "You are not linked as your own client.");
+  }
+}
+
 export interface LinkOrCreateCoachClientResult {
   client?: CoachClientSummary;
   inviteSent: boolean;
@@ -380,11 +458,7 @@ export async function linkOrCreateCoachClient(
       );
     }
 
-    await query(
-      `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
-       VALUES ($1, $2, 'active', $3)`,
-      [targetCoachId, clientId, coachManagesPlans]
-    );
+    await upsertCoachClientLink(targetCoachId, clientId, coachManagesPlans);
 
     if (inviteByEmail && normalizedEmail) {
       try {
@@ -410,8 +484,11 @@ export async function linkOrCreateCoachClient(
       );
     }
     const existing = userRes.rows[0];
-    if ((existing.role as UserRole) === "admin" || (existing.role as UserRole) === "coach") {
-      jsonError(400, "Cannot add an admin or coach account as a client.");
+    if ((existing.role as UserRole) === "admin") {
+      jsonError(400, "Cannot add an admin account as a client.");
+    }
+    if ((existing.role as UserRole) === "coach" && existing.id !== targetCoachId) {
+      jsonError(400, "Cannot add another coach account as a client.");
     }
     clientId = existing.id;
 
@@ -422,12 +499,8 @@ export async function linkOrCreateCoachClient(
     if (link.rows[0] && link.rows[0].coach_id !== targetCoachId) {
       jsonError(409, "This user is already assigned to another coach.");
     }
-    if (link.rows[0]) {
-      await query(
-        `UPDATE coach_clients SET status = 'active', coach_manages_plans = $3
-         WHERE client_id = $1 AND coach_id = $2`,
-        [clientId, targetCoachId, coachManagesPlans]
-      );
+    if (link.rows[0] || existing.id === targetCoachId) {
+      await upsertCoachClientLink(targetCoachId, clientId, coachManagesPlans);
     } else {
       const linkRequest = await createCoachClientLinkRequest({
         coachId: targetCoachId,

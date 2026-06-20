@@ -68,11 +68,6 @@ async function main(): Promise<void> {
     const coachId = await resolveUserId(pool, "coach", coachArg);
     const clientId = await resolveUserId(pool, "client", clientArg);
 
-    if (coachId === clientId) {
-      console.error("Coach and client must be different users.");
-      process.exit(1);
-    }
-
     await pool.query(
       `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
        VALUES ($1, $2, 'active', $3)
@@ -83,9 +78,15 @@ async function main(): Promise<void> {
       [coachId, clientId, coachManagesPlans]
     );
 
-    console.log(
-      `Linked coach ${coachId} → client ${clientId} (coach_manages_plans=${coachManagesPlans})`
-    );
+    if (coachId === clientId) {
+      console.log(
+        `Linked coach ${coachId} to themselves as a client (coach_manages_plans=${coachManagesPlans})`
+      );
+    } else {
+      console.log(
+        `Linked coach ${coachId} → client ${clientId} (coach_manages_plans=${coachManagesPlans})`
+      );
+    }
   } finally {
     await pool.end();
   }

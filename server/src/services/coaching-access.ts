@@ -85,6 +85,10 @@ export async function assertMemberCanEditCheckInForm(userId: string): Promise<vo
   }
 }
 
+export function isSelfCoachClientLink(coachId: string, clientId: string): boolean {
+  return coachId === clientId;
+}
+
 export async function assertCoachCanAccessClient(
   coachId: string,
   clientId: string,

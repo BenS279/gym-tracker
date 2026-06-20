@@ -8,8 +8,11 @@ import {
 } from "../../services/coaching-access.js";
 import {
   getCoachClient,
+  ensureSelfCoachClientLink,
+  getSelfCoachClientStatus,
   linkOrCreateCoachClient,
   listCoachClients,
+  removeSelfCoachClientLink,
 } from "../../services/coach-clients.js";
 import { query } from "../../db.js";
 import { coachClientsTableExists } from "../../lib/db-schema.js";
@@ -83,6 +86,54 @@ coachClientsRoutes.post("/", async (c) => {
   }
 });
 
+coachClientsRoutes.get("/self", async (c) => {
+  const coachId = getCoachUserId(c);
+  const isAdmin = getCoachRole(c) === "admin";
+  if (isAdmin) {
+    return c.json({ linked: false, coachManagesPlans: false, client: null });
+  }
+  try {
+    const status = await getSelfCoachClientStatus(coachId);
+    return c.json(status);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+coachClientsRoutes.post("/self", async (c) => {
+  const coachId = getCoachUserId(c);
+  const isAdmin = getCoachRole(c) === "admin";
+  if (isAdmin) {
+    return c.json({ error: "Admins cannot link themselves as a client." }, 403);
+  }
+  try {
+    const body = await parseJsonBody(c).catch(() => ({}));
+    const coachManagesPlans =
+      (body as Record<string, unknown>).coachManagesPlans !== false;
+    const client = await ensureSelfCoachClientLink(coachId, coachManagesPlans);
+    return c.json({ client, coachManagesPlans }, 201);
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+coachClientsRoutes.delete("/self", async (c) => {
+  const coachId = getCoachUserId(c);
+  const isAdmin = getCoachRole(c) === "admin";
+  if (isAdmin) {
+    return c.json({ error: "Admins cannot unlink themselves as a client." }, 403);
+  }
+  try {
+    await removeSelfCoachClientLink(coachId);
+    return c.json({ ok: true });
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
 coachClientsRoutes.get("/:clientId", async (c) => {
   const coachId = getCoachUserId(c);
   const isAdmin = getCoachRole(c) === "admin";
@@ -100,9 +151,12 @@ coachClientsRoutes.get("/:clientId/plan-control", async (c) => {
   const coachId = getCoachUserId(c);
   const clientId = c.req.param("clientId");
   const isAdmin = getCoachRole(c) === "admin";
+  const isSelf = !isAdmin && coachId === clientId;
 
   try {
-    await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+    if (!isSelf) {
+      await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+    }
     const coaching = await fetchMemberCoachingStatus(clientId);
     return c.json({
       clientId,
@@ -144,13 +198,16 @@ coachClientsRoutes.patch("/:clientId/plan-control", async (c) => {
   const coachId = getCoachUserId(c);
   const clientId = c.req.param("clientId");
   const isAdmin = getCoachRole(c) === "admin";
+  const isSelf = !isAdmin && coachId === clientId;
 
   try {
     if (!(await coachClientsTableExists())) {
       jsonError(503, "Coaching is not set up yet. Run database migrations.");
     }
 
-    await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+    if (!isSelf) {
+      await assertCoachCanAccessClient(coachId, clientId, isAdmin);
+    }
 
     const body = await parseJsonBody(c);
     if (typeof body.coachManagesPlans !== "boolean") {
@@ -167,11 +224,18 @@ coachClientsRoutes.patch("/:clientId/plan-control", async (c) => {
       if (!manages) {
         return c.json({ clientId, coachManagesPlans: false, isCoached: false });
       }
-      await query(
-        `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
-         VALUES ($1, $2, 'active', TRUE)`,
-        [coachId, clientId]
-      );
+      if (isSelf) {
+        await ensureSelfCoachClientLink(coachId, true);
+      } else {
+        await query(
+          `INSERT INTO coach_clients (coach_id, client_id, status, coach_manages_plans)
+           VALUES ($1, $2, 'active', TRUE)`,
+          [coachId, clientId]
+        );
+      }
+    } else if (isSelf && !manages) {
+      await removeSelfCoachClientLink(coachId);
+      return c.json({ clientId, coachManagesPlans: false, isCoached: false });
     } else {
       const updated = await query(
         `UPDATE coach_clients SET coach_manages_plans = $3

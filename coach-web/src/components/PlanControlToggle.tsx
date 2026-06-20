@@ -80,8 +80,8 @@ export function PlanControlToggle({ clientId }: { clientId: string }) {
       {error ? <p className="error">{error}</p> : null}
       {!state.isCoached && !state.coachManagesPlans ? (
         <p className="muted" style={{ fontSize: "0.8125rem", margin: 0 }}>
-          Turn on to assign yourself as this client&apos;s coach and lock plan editing (creates an
-          active coach–client link).
+          Turn on to lock plan editing in the mobile app and manage plans from this coach portal
+          {clientId ? "" : " for this client"}.
         </p>
       ) : null}
     </div>

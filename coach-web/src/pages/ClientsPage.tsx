@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { fetchClients, updateClientLinkStatus } from "../api";
+import { useAuth } from "../auth";
 import { Avatar } from "../components/Avatar";
 import { AddClientModal } from "../components/AddClientModal";
 import { avatarHueFromId } from "../lib/avatarHue";
@@ -11,11 +12,13 @@ function ClientTable({
   showOpen,
   onReactivate,
   reactivatingId,
+  selfClientId,
 }: {
   clients: CoachClient[];
   showOpen?: boolean;
   onReactivate?: (clientId: string) => void;
   reactivatingId?: string;
+  selfClientId?: string | null;
 }) {
   return (
     <div className="table-wrap">
@@ -43,7 +46,14 @@ function ClientTable({
                 <div className="client-cell">
                   <Avatar name={c.displayName} hue={avatarHueFromId(c.id)} size="sm" />
                   <div>
-                    <strong>{c.displayName}</strong>
+                    <strong>
+                      {c.displayName}
+                      {selfClientId && c.id === selfClientId ? (
+                        <span className="badge muted" style={{ marginLeft: 6 }}>
+                          you
+                        </span>
+                      ) : null}
+                    </strong>
                     <div className="muted" style={{ fontSize: "0.8125rem" }}>
                       @{c.username}
                     </div>
@@ -101,6 +111,7 @@ function ClientTable({
 }
 
 export function ClientsPage() {
+  const { user } = useAuth();
   const [params] = useSearchParams();
   const filter = params.get("filter");
   const query = params.get("q")?.trim() ?? "";
@@ -199,7 +210,7 @@ export function ClientsPage() {
             ) : null}
           </div>
         ) : (
-          <ClientTable clients={clients} />
+          <ClientTable clients={clients} selfClientId={user?.id ?? null} />
         )}
       </div>
 
@@ -223,6 +234,7 @@ export function ClientsPage() {
               showOpen={false}
               onReactivate={reactivateClient}
               reactivatingId={reactivatingId}
+              selfClientId={user?.id ?? null}
             />
           )}
         </div>
