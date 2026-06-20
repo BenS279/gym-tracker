@@ -62,6 +62,21 @@ export function moveEditorDay(
   return next;
 }
 
+export function moveEditorExercise(
+  exercises: EditorExercise[],
+  index: number,
+  direction: -1 | 1
+): EditorExercise[] {
+  const target = index + direction;
+  if (index < 0 || index >= exercises.length || target < 0 || target >= exercises.length) {
+    return exercises;
+  }
+  const next = [...exercises];
+  const [item] = next.splice(index, 1);
+  next.splice(target, 0, item!);
+  return next;
+}
+
 export function repRangeTextFromSets(sets: Array<{ repMin: number; repMax: number }>): string {
   if (!sets.length) return "8-12";
   const groups: string[] = [];

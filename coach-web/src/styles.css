@@ -1917,9 +1917,13 @@ textarea {
 
 .workout-editor-app .we-exercise-card-top {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: start;
   column-gap: 10px;
+}
+
+.workout-editor-app .we-exercise-reorder {
+  margin-top: 2px;
 }
 
 .workout-editor-app .we-exercise-order {

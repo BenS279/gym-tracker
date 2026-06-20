@@ -3,6 +3,7 @@ import { InlineExerciseField } from "./InlineExerciseField";
 import {
   displayRepRangeText,
   exerciseRowFromPick,
+  moveEditorExercise,
   parseRepRangeText,
   type EditorDay,
   type EditorExercise,
@@ -28,6 +29,10 @@ function ExerciseEditorBlock({
   onStartReplace,
   onSelectReplace,
   onCancelReplace,
+  canMoveUp,
+  canMoveDown,
+  onMoveUp,
+  onMoveDown,
 }: {
   clientId: string;
   exercise: EditorExercise;
@@ -38,6 +43,10 @@ function ExerciseEditorBlock({
   onStartReplace: () => void;
   onSelectReplace: (picked: ExerciseSearchResult) => void;
   onCancelReplace: () => void;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
+  onMoveUp?: () => void;
+  onMoveDown?: () => void;
 }) {
   const [setsText, setSetsText] = useState(() => String(exercise.sets.length));
   const [repsText, setRepsText] = useState(() => displayRepRangeText(exercise));
@@ -88,6 +97,30 @@ function ExerciseEditorBlock({
             onClose={onCancelReplace}
           />
         </div>
+        {onMoveUp || onMoveDown ? (
+          <div className="we-day-reorder we-exercise-reorder">
+            <button
+              type="button"
+              className="we-day-reorder-btn"
+              disabled={!canMoveUp}
+              aria-label={`Move ${exercise.exerciseName} up`}
+              title="Move up"
+              onClick={onMoveUp}
+            >
+              ↑
+            </button>
+            <button
+              type="button"
+              className="we-day-reorder-btn"
+              disabled={!canMoveDown}
+              aria-label={`Move ${exercise.exerciseName} down`}
+              title="Move down"
+              onClick={onMoveDown}
+            >
+              ↓
+            </button>
+          </div>
+        ) : null}
       </div>
 
       <label className="we-field-label">Notes (optional)</label>
@@ -188,6 +221,18 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
     setAddingExercise(false);
   };
 
+  const moveExercise = (index: number, direction: -1 | 1) => {
+    const exercises = moveEditorExercise(day.exercises, index, direction);
+    if (exercises === day.exercises) return;
+    onChange({ ...day, exercises });
+    setReplacingIndex((current) => {
+      if (current == null) return current;
+      if (current === index) return index + direction;
+      if (current === index + direction) return index;
+      return current;
+    });
+  };
+
   const isRest = day.dayType === "rest";
 
   return (
@@ -237,7 +282,8 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
         <>
           <h4 className="we-section-heading">Exercises</h4>
           <p className="we-muted we-section-hint">
-            Search the database or type a name and tap Add exercise.
+            Search the database or type a name and tap Add exercise. Use the arrows to reorder
+            movements.
           </p>
 
           {day.exercises.length === 0 && !addingExercise ? (
@@ -268,6 +314,14 @@ export function WorkoutDayEditor({ clientId, day, dayIndex, onChange, onRemove, 
                 setReplacingIndex(null);
               }}
               onCancelReplace={() => setReplacingIndex(null)}
+              canMoveUp={day.exercises.length > 1 && ei > 0}
+              canMoveDown={day.exercises.length > 1 && ei < day.exercises.length - 1}
+              onMoveUp={
+                day.exercises.length > 1 ? () => moveExercise(ei, -1) : undefined
+              }
+              onMoveDown={
+                day.exercises.length > 1 ? () => moveExercise(ei, 1) : undefined
+              }
             />
           ))}
 
