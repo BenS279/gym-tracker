@@ -1,19 +1,20 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, StyleSheet, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { apiFetch } from "../../api/client";
+import { confirmAction } from "../../lib/confirm";
 import { Card } from "../Card";
-import { FormInput } from "../FormInput";
 import { GhostButton } from "../GhostButton";
 import { MutedText } from "../MutedText";
 import { PrimaryButton } from "../PrimaryButton";
 import { SettingsSectionHeader } from "../SettingsSectionHeader";
-import {
-  isSettingsWebTable,
-  settingsTdStyle,
-  SettingsWebTable,
-  webInputStyle,
-} from "./SettingsWebTable";
-import { useColors, useTheme } from "../../theme/ThemeContext";
+import { useColors } from "../../theme/ThemeContext";
 
 interface Supplement {
   name: string;
@@ -25,6 +26,13 @@ interface SupplementsEditorSectionProps {
   onSaved: (message: string) => void;
 }
 
+const COL_FLEX = {
+  name: 1.55,
+  dosage: 1,
+  when: 1.15,
+  action: 0.45,
+} as const;
+
 function normalizeSupplements(raw: unknown): Supplement[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item) => ({
@@ -34,10 +42,42 @@ function normalizeSupplements(raw: unknown): Supplement[] {
   }));
 }
 
+function SupplementCellInput({
+  value,
+  placeholder,
+  onChangeText,
+  compact,
+}: {
+  value: string;
+  placeholder: string;
+  onChangeText: (text: string) => void;
+  compact: boolean;
+}) {
+  const colors = useColors();
+  return (
+    <TextInput
+      value={value}
+      placeholder={placeholder}
+      placeholderTextColor={colors.muted}
+      onChangeText={onChangeText}
+      autoCorrect={false}
+      style={[
+        styles.cellInput,
+        compact ? styles.cellInputCompact : null,
+        {
+          color: colors.text,
+          backgroundColor: colors.inputBg,
+          borderColor: colors.border,
+        },
+      ]}
+    />
+  );
+}
+
 export function SupplementsEditorSection({ onSaved }: SupplementsEditorSectionProps) {
   const colors = useColors();
-  const { settings } = useTheme();
-  const useWebTable = isSettingsWebTable();
+  const { width: screenWidth } = useWindowDimensions();
+  const compact = screenWidth < 420;
   const [items, setItems] = useState<Supplement[]>([]);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
@@ -73,14 +113,12 @@ export function SupplementsEditorSection({ onSaved }: SupplementsEditorSectionPr
 
   const deleteItem = (index: number) => {
     const label = items[index]?.name?.trim() || "this supplement";
-    Alert.alert("Delete supplement?", `Are you sure you want to delete ${label}?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => setItems((prev) => prev.filter((_, i) => i !== index)),
-      },
-    ]);
+    confirmAction(
+      "Delete supplement?",
+      `Are you sure you want to delete ${label}?`,
+      () => setItems((prev) => prev.filter((_, i) => i !== index)),
+      { confirmLabel: "Delete" }
+    );
   };
 
   const save = async () => {
@@ -108,6 +146,8 @@ export function SupplementsEditorSection({ onSaved }: SupplementsEditorSectionPr
     }
   };
 
+  const headFontSize = compact ? 10 : 11;
+
   return (
     <Card>
       <SettingsSectionHeader
@@ -122,72 +162,60 @@ export function SupplementsEditorSection({ onSaved }: SupplementsEditorSectionPr
 
       {items.length === 0 ? (
         <MutedText style={{ marginTop: 12 }}>No supplements yet. Tap Add supplement.</MutedText>
-      ) : useWebTable ? (
-        <SettingsWebTable headers={["Supplement", "Dosage", "When to take", ""]}>
+      ) : (
+        <View style={styles.table}>
+          <View style={[styles.tableRow, styles.tableHead]}>
+            <Text style={[styles.colName, styles.headCell, { color: colors.muted, fontSize: headFontSize }]}>
+              {compact ? "Name" : "Supplement"}
+            </Text>
+            <Text style={[styles.colDosage, styles.headCell, { color: colors.muted, fontSize: headFontSize }]}>
+              Dosage
+            </Text>
+            <Text style={[styles.colWhen, styles.headCell, { color: colors.muted, fontSize: headFontSize }]}>
+              {compact ? "When" : "When to take"}
+            </Text>
+            <View style={styles.colAction} />
+          </View>
+
           {items.map((item, idx) => (
-            <tr key={idx}>
-              <td style={settingsTdStyle(colors, settings.mode)}>
-                <input
-                  className="input"
+            <View key={idx} style={[styles.tableRow, { borderColor: colors.border }]}>
+              <View style={styles.colName}>
+                <SupplementCellInput
                   value={item.name}
                   placeholder="Name"
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    updateItem(idx, { name: e.target.value })
-                  }
-                  style={webInputStyle(colors)}
+                  onChangeText={(v) => updateItem(idx, { name: v })}
+                  compact={compact}
                 />
-              </td>
-              <td style={settingsTdStyle(colors, settings.mode)}>
-                <input
-                  className="input"
+              </View>
+              <View style={styles.colDosage}>
+                <SupplementCellInput
                   value={item.dosage}
-                  placeholder="Dosage"
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    updateItem(idx, { dosage: e.target.value })
-                  }
-                  style={webInputStyle(colors)}
+                  placeholder={compact ? "Dose" : "Dosage"}
+                  onChangeText={(v) => updateItem(idx, { dosage: v })}
+                  compact={compact}
                 />
-              </td>
-              <td style={settingsTdStyle(colors, settings.mode)}>
-                <input
-                  className="input"
+              </View>
+              <View style={styles.colWhen}>
+                <SupplementCellInput
                   value={item.whenToTake}
-                  placeholder="When to take"
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    updateItem(idx, { whenToTake: e.target.value })
-                  }
-                  style={webInputStyle(colors)}
+                  placeholder={compact ? "When" : "When to take"}
+                  onChangeText={(v) => updateItem(idx, { whenToTake: v })}
+                  compact={compact}
                 />
-              </td>
-              <td style={settingsTdStyle(colors, settings.mode)}>
-                <GhostButton title="Delete" onPress={() => deleteItem(idx)} />
-              </td>
-            </tr>
-          ))}
-        </SettingsWebTable>
-      ) : (
-        <View style={styles.list}>
-          {items.map((item, idx) => (
-            <View key={idx} style={styles.row}>
-              <FormInput
-                label="Supplement"
-                value={item.name}
-                onChangeText={(v) => updateItem(idx, { name: v })}
-                placeholder="Name"
-              />
-              <FormInput
-                label="Dosage"
-                value={item.dosage}
-                onChangeText={(v) => updateItem(idx, { dosage: v })}
-                placeholder="Dosage"
-              />
-              <FormInput
-                label="When to take"
-                value={item.whenToTake}
-                onChangeText={(v) => updateItem(idx, { whenToTake: v })}
-                placeholder="When to take"
-              />
-              <GhostButton title="Delete" onPress={() => deleteItem(idx)} />
+              </View>
+              <View style={styles.colAction}>
+                <Pressable
+                  onPress={() => deleteItem(idx)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete supplement"
+                  style={({ pressed }) => [
+                    styles.deleteBtn,
+                    { borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+                  ]}
+                >
+                  <Text style={{ color: colors.error, fontSize: compact ? 16 : 18, fontWeight: "700" }}>×</Text>
+                </Pressable>
+              </View>
             </View>
           ))}
         </View>
@@ -199,6 +227,54 @@ export function SupplementsEditorSection({ onSaved }: SupplementsEditorSectionPr
 }
 
 const styles = StyleSheet.create({
-  list: { marginTop: 12, gap: 12 },
-  row: { gap: 8 },
+  table: { marginTop: 12, width: "100%" },
+  tableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  tableHead: {
+    borderBottomWidth: 1,
+    paddingBottom: 8,
+    alignItems: "flex-end",
+  },
+  headCell: {
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
+  colName: { flex: COL_FLEX.name, minWidth: 0 },
+  colDosage: { flex: COL_FLEX.dosage, minWidth: 0 },
+  colWhen: { flex: COL_FLEX.when, minWidth: 0 },
+  colAction: {
+    flex: COL_FLEX.action,
+    minWidth: 36,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cellInput: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    fontSize: 14,
+    minWidth: 0,
+    width: "100%",
+  },
+  cellInputCompact: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    fontSize: 13,
+    borderRadius: 8,
+  },
+  deleteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

@@ -205,7 +205,7 @@ const MODULE_DEFAULTS: Record<
     enabled: false,
     kind: "widget",
     label: "Water Intake",
-    subtitle: "Track glasses of water today.",
+    subtitle: "Track water intake today (0–4.5L).",
     icon: "water-outline",
     iconColor: "blue",
     sectionId: "routine",
@@ -810,7 +810,8 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
 }
 
 function sanitizeTabBarOrder(raw: unknown, fallback: number | null): number | null {
-  if (raw == null || raw === "") return fallback;
+  if (raw === undefined) return fallback;
+  if (raw === null || raw === "") return null;
   if (!Number.isFinite(Number(raw))) return fallback;
   return Math.max(0, Math.min(TAB_BAR_MAX - 1, Math.trunc(Number(raw))));
 }
@@ -992,7 +993,7 @@ export function sanitizeCoachClientAppConfig(raw: unknown): CoachClientAppConfig
     layout,
     sections: sections.length ? sections : defaults.sections,
     modules: finalModules,
-    navigation: { tabs: derivedTabs.length ? derivedTabs : defaults.navigation.tabs },
+    navigation: { tabs: derivedTabs },
     header: sanitizeHeader(headerRaw, defaults.header),
     login: {
       title: safeConfigText(loginRaw.title, defaults.login.title, 60),

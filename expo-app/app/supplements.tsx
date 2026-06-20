@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { apiFetch } from "../src/api/client";
 import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
@@ -16,6 +16,68 @@ interface Supplement {
   name?: string;
   dosage?: string;
   whenToTake?: string;
+}
+
+const COL_FLEX = {
+  name: 1.55,
+  dosage: 1,
+  when: 1.15,
+} as const;
+
+function SupplementsReadOnlyTable({
+  items,
+}: {
+  items: Supplement[];
+}) {
+  const colors = useColors();
+  const { width: screenWidth } = useWindowDimensions();
+  const compact = screenWidth < 420;
+  const headFontSize = compact ? 10 : 11;
+  const cellFontSize = compact ? 13 : 14;
+
+  return (
+    <View style={styles.table}>
+      <View style={[styles.tableRow, styles.tableHead]}>
+        {[
+          { key: "name", label: compact ? "Name" : "Supplement", flex: COL_FLEX.name },
+          { key: "dosage", label: "Dosage", flex: COL_FLEX.dosage },
+          { key: "when", label: compact ? "When" : "When to take", flex: COL_FLEX.when },
+        ].map((col) => (
+          <Text
+            key={col.key}
+            style={[
+              styles.headCell,
+              { flex: col.flex, color: colors.muted, fontSize: headFontSize },
+            ]}
+          >
+            {col.label}
+          </Text>
+        ))}
+      </View>
+      {items.map((item, idx) => (
+        <View key={idx} style={[styles.tableRow, { borderColor: colors.border }]}>
+          <Text
+            style={[styles.cell, { flex: COL_FLEX.name, color: colors.text, fontSize: cellFontSize }]}
+            numberOfLines={3}
+          >
+            {item.name || "—"}
+          </Text>
+          <Text
+            style={[styles.cell, { flex: COL_FLEX.dosage, color: colors.text, fontSize: cellFontSize }]}
+            numberOfLines={2}
+          >
+            {item.dosage || "—"}
+          </Text>
+          <Text
+            style={[styles.cell, { flex: COL_FLEX.when, color: colors.text, fontSize: cellFontSize }]}
+            numberOfLines={2}
+          >
+            {item.whenToTake || "—"}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 export default function SupplementsScreen() {
@@ -75,26 +137,7 @@ export default function SupplementsScreen() {
               No supplements assigned yet. Your coach will add them when ready.
             </MutedText>
           ) : (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12 }}>
-              <View>
-                <View style={[styles.row, styles.headRow]}>
-                  {["Supplement", "Dosage", "When to take"].map((h) => (
-                    <Text key={h} style={[styles.headCell, { color: colors.muted }]}>
-                      {h}
-                    </Text>
-                  ))}
-                </View>
-                {items.map((item, idx) => (
-                  <View key={idx} style={[styles.row, { borderColor: colors.border }]}>
-                    <Text style={[styles.cell, { color: colors.text }]}>{item.name || "—"}</Text>
-                    <Text style={[styles.cell, { color: colors.text }]}>{item.dosage || "—"}</Text>
-                    <Text style={[styles.cell, { color: colors.text }]}>
-                      {item.whenToTake || "—"}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
+            <SupplementsReadOnlyTable items={items} />
           )}
 
           {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
@@ -118,18 +161,24 @@ export default function SupplementsScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: {
+  table: { marginTop: 12, width: "100%" },
+  tableRow: {
     flexDirection: "row",
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    alignItems: "flex-start",
+    gap: 6,
     paddingVertical: 10,
-    minWidth: 480,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  headRow: { marginBottom: 4 },
+  tableHead: {
+    borderBottomWidth: 1,
+    paddingBottom: 8,
+    alignItems: "flex-end",
+  },
   headCell: {
-    width: 150,
-    fontSize: 12,
+    minWidth: 0,
     fontWeight: "700",
     textTransform: "uppercase",
+    letterSpacing: 0.3,
   },
-  cell: { width: 150, fontSize: 14 },
+  cell: { minWidth: 0, lineHeight: 20 },
 });

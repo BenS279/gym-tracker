@@ -3,6 +3,7 @@ import { useLocalSearchParams } from "expo-router";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -522,7 +523,7 @@ export default function NutritionPlansScreen() {
   };
 
   return (
-    <Screen>
+    <Screen scroll={false} contentStyle={styles.screenBody}>
       <AppHeader
         title="Nutrition Plans"
         subtitle={planDay === "training" ? "Training day meals" : "Rest day meals"}
@@ -530,28 +531,34 @@ export default function NutritionPlansScreen() {
       />
       <CoachManagedPlansBanner user={user} />
 
-      <Card>
-        <MealPlanDayToggle value={planDay} onChange={handlePlanDayChange} />
+      <Card style={styles.pinnedTotalsCard}>
+        <SectionTitle style={styles.pinnedTitle}>{planConfig.dailyTitle}</SectionTitle>
+        <MealPlanDayToggle
+          compact
+          value={planDay}
+          onChange={handlePlanDayChange}
+          leadText="Choose which day type you are eating."
+        />
+        <MacroSummaryGrid items={dailyMacroItems} variant="daily" compact />
       </Card>
 
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>{planConfig.dailyTitle}</SectionTitle>
-        <MacroSummaryGrid items={dailyMacroItems} variant="daily" />
-        <MutedText style={{ marginTop: 6 }}>
-          Daily totals use the selected meal option for each slot (primary or alternative).
-        </MutedText>
-        {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
-      </Card>
+      <ScrollView
+        style={styles.mealScroll}
+        contentContainerStyle={styles.mealScrollContent}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}
 
-      {loading ? (
-        <Card>
-          <ActivityIndicator color={colors.accent} />
-          <MutedText style={{ marginTop: 10, textAlign: "center" }}>Loading meal plan…</MutedText>
-        </Card>
-      ) : null}
+        {loading ? (
+          <Card>
+            <ActivityIndicator color={colors.accent} />
+            <MutedText style={{ marginTop: 10, textAlign: "center" }}>Loading meal plan…</MutedText>
+          </Card>
+        ) : null}
 
-      {!loading &&
-        meals.map((meal, mealIndex) => {
+        {!loading &&
+          meals.map((meal, mealIndex) => {
           const isEditing = editingIndex === mealIndex;
           const isAddingIngredient = addingIngredientMealIndex === mealIndex;
           const activeView = mealOptionView(meal);
@@ -904,15 +911,16 @@ export default function NutritionPlansScreen() {
           );
         })}
 
-      {!loading && plansEditable ? (
-        <PrimaryButton
-          title="Add meal"
-          onPress={() => void addMeal()}
-          loading={saving}
-          disabled={meals.length >= MAX_MEALS}
-          style={{ marginTop: 4, marginBottom: 8 }}
-        />
-      ) : null}
+        {!loading && plansEditable ? (
+          <PrimaryButton
+            title="Add meal"
+            onPress={() => void addMeal()}
+            loading={saving}
+            disabled={meals.length >= MAX_MEALS}
+            style={{ marginTop: 4, marginBottom: 8 }}
+          />
+        ) : null}
+      </ScrollView>
 
       <MealTemplatePickerModal
         visible={templatePickerMealIndex !== null}
@@ -932,6 +940,26 @@ export default function NutritionPlansScreen() {
 }
 
 const styles = StyleSheet.create({
+  screenBody: {
+    flex: 1,
+    gap: 10,
+    paddingBottom: 0,
+  },
+  pinnedTotalsCard: {
+    paddingVertical: 12,
+    gap: 8,
+    marginBottom: 0,
+  },
+  pinnedTitle: {
+    marginBottom: 0,
+  },
+  mealScroll: {
+    flex: 1,
+  },
+  mealScrollContent: {
+    gap: 14,
+    paddingBottom: 20,
+  },
   mealHeader: {
     flexDirection: "row",
     alignItems: "center",

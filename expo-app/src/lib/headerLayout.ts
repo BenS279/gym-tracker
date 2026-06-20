@@ -82,6 +82,31 @@ export function headerElementsByZone(
   return sortHeaderElements(elements.filter((el) => el.enabled && el.align === align));
 }
 
+export function headerElementWouldRender(
+  el: HeaderElement,
+  opts: { brandTitle: string; logoUrl: string | null }
+): boolean {
+  if (!el.enabled) return false;
+  switch (el.key) {
+    case "logo":
+      return Boolean(opts.logoUrl);
+    case "title":
+      return Boolean(opts.brandTitle.trim());
+    case "notifications":
+    case "settings":
+      return true;
+    default:
+      return false;
+  }
+}
+
+export function dashboardHeaderHasVisibleContent(
+  elements: HeaderElement[],
+  opts: { brandTitle: string; logoUrl: string | null }
+): boolean {
+  return elements.some((el) => headerElementWouldRender(el, opts));
+}
+
 export function defaultHeaderElements(): HeaderElement[] {
   return [
     {

@@ -14,23 +14,39 @@ interface MacroSummaryGridProps {
   items: MacroSummaryItem[];
   /** Bold 2×2 blocks for daily totals; compact strip for each meal. */
   variant?: "daily" | "meal";
+  /** Shorter daily blocks for pinned headers. */
+  compact?: boolean;
 }
 
-export function MacroSummaryGrid({ items, variant = "meal" }: MacroSummaryGridProps) {
+export function MacroSummaryGrid({
+  items,
+  variant = "meal",
+  compact = false,
+}: MacroSummaryGridProps) {
   const colors = useColors();
 
   if (variant === "daily") {
     return (
-      <View style={[styles.dailyGrid, styles.gridDaily]}>
+      <View style={[styles.dailyGrid, styles.gridDaily, compact ? styles.gridDailyCompact : null]}>
         {items.map((item) => (
           <View
             key={item.key}
-            style={[styles.dailyBox, { backgroundColor: MACRO_COLORS[item.key] }]}
+            style={[
+              styles.dailyBox,
+              compact ? styles.dailyBoxCompact : null,
+              { backgroundColor: MACRO_COLORS[item.key] },
+            ]}
           >
-            <Text style={[styles.dailyLabel, styles.label]} numberOfLines={1}>
+            <Text
+              style={[styles.dailyLabel, compact ? styles.dailyLabelCompact : null, styles.label]}
+              numberOfLines={1}
+            >
               {item.label}
             </Text>
-            <Text style={[styles.dailyValue, styles.value]} numberOfLines={1}>
+            <Text
+              style={[styles.dailyValue, compact ? styles.dailyValueCompact : null, styles.value]}
+              numberOfLines={1}
+            >
               {item.value}
             </Text>
           </View>
@@ -77,6 +93,10 @@ const styles = StyleSheet.create({
   gridDaily: {
     marginBottom: 4,
   },
+  gridDailyCompact: {
+    gap: 8,
+    marginBottom: 0,
+  },
   dailyBox: {
     flexGrow: 1,
     flexBasis: "47%",
@@ -88,6 +108,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     minHeight: 80,
   },
+  dailyBoxCompact: {
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    minHeight: 64,
+    borderRadius: 10,
+  },
   label: {
     color: MACRO_ON_COLOR,
     fontWeight: "600",
@@ -98,6 +124,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginBottom: 6,
   },
+  dailyLabelCompact: {
+    fontSize: 11,
+    marginBottom: 4,
+  },
   value: {
     color: MACRO_ON_COLOR,
     fontWeight: "800",
@@ -106,6 +136,10 @@ const styles = StyleSheet.create({
   dailyValue: {
     fontSize: 26,
     lineHeight: 30,
+  },
+  dailyValueCompact: {
+    fontSize: 22,
+    lineHeight: 26,
   },
   mealStrip: {
     flexDirection: "row",

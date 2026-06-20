@@ -1,6 +1,53 @@
 import type { MealPlanDay } from "./mealPlanDay";
 import type { IngredientCatalogItem, Meal } from "./mealMacros";
+import { formatCaloriesDisplay, mealTotals, roundMacrosForDisplay } from "./mealMacros";
+import { mealOptionView, type MealOptionKey } from "./mealVariants";
 import { normalizeMealsFromApi } from "./normalizeMeals";
+
+export interface MealPlanPickerOption {
+  key: string;
+  planMealIndex: number;
+  option: MealOptionKey;
+  name: string;
+  summary: string;
+}
+
+export function planMealHasFoods(meal: Meal): boolean {
+  if (mealOptionView(meal, "primary").rows.length > 0) return true;
+  if (meal.alternative && mealOptionView(meal, "alternative").rows.length > 0) return true;
+  return false;
+}
+
+export function mealPlanPickerOptions(
+  planMeals: Meal[],
+  catalog: IngredientCatalogItem[]
+): MealPlanPickerOption[] {
+  const options: MealPlanPickerOption[] = [];
+
+  planMeals.forEach((meal, planMealIndex) => {
+    (["primary", "alternative"] as const).forEach((option) => {
+      if (option === "alternative" && !meal.alternative) return;
+      const view = mealOptionView(meal, option);
+      if (view.rows.length === 0) return;
+
+      const totals = roundMacrosForDisplay(
+        mealTotals({ ...meal, name: view.name, rows: view.rows }, catalog)
+      );
+      const foodLabel = `${view.rows.length} food${view.rows.length === 1 ? "" : "s"}`;
+      const prefix = option === "alternative" ? "Alternative · " : "";
+
+      options.push({
+        key: `${planMealIndex}-${option}`,
+        planMealIndex,
+        option,
+        name: view.name,
+        summary: `${prefix}${formatCaloriesDisplay(totals.calories)} · ${foodLabel}`,
+      });
+    });
+  });
+
+  return options;
+}
 
 export const MAX_LOG_MEALS = 12;
 

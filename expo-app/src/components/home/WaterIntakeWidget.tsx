@@ -5,16 +5,18 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "../../theme/ThemeContext";
 import { panelGradient } from "../../theme/legacyStyles";
 import {
-  DEFAULT_WATER_GOAL_GLASSES,
-  getWaterGlasses,
-  setWaterGlasses,
+  DEFAULT_WATER_GOAL_LITERS,
+  formatWaterLiters,
+  getWaterLiters,
+  setWaterLiters,
+  WATER_STEP_LITERS,
 } from "../../lib/waterIntakeStorage";
 import { MutedText } from "../MutedText";
 
 interface WaterIntakeWidgetProps {
   title?: string;
   subtitle?: string;
-  goalGlasses?: number;
+  goalLiters?: number;
   compact?: boolean;
   large?: boolean;
   sideBySide?: boolean;
@@ -22,20 +24,20 @@ interface WaterIntakeWidgetProps {
 
 export function WaterIntakeWidget({
   title = "Water Intake",
-  subtitle = "Track glasses of water today.",
-  goalGlasses = DEFAULT_WATER_GOAL_GLASSES,
+  subtitle = "Track water intake today (0–4.5L).",
+  goalLiters = DEFAULT_WATER_GOAL_LITERS,
   compact = false,
   large = false,
   sideBySide = false,
 }: WaterIntakeWidgetProps) {
   const { colors } = useTheme();
-  const [glasses, setGlasses] = useState(0);
+  const [liters, setLiters] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setGlasses(await getWaterGlasses());
+      setLiters(await getWaterLiters());
     } finally {
       setLoading(false);
     }
@@ -47,13 +49,15 @@ export function WaterIntakeWidget({
     }, [load])
   );
 
-  async function updateCount(next: number) {
-    const safe = Math.max(0, Math.min(99, next));
-    setGlasses(safe);
-    await setWaterGlasses(safe);
+  async function updateLiters(next: number) {
+    const safe = Math.max(0, Math.min(goalLiters, next));
+    setLiters(safe);
+    await setWaterLiters(safe);
   }
 
-  const progress = goalGlasses > 0 ? Math.min(1, glasses / goalGlasses) : 0;
+  const progress = goalLiters > 0 ? Math.min(1, liters / goalLiters) : 0;
+  const displayAmount = loading ? "—" : `${formatWaterLiters(liters)}L`;
+  const displayGoal = `${formatWaterLiters(goalLiters)}L`;
 
   return (
     <View
@@ -103,12 +107,12 @@ export function WaterIntakeWidget({
             { color: colors.text },
           ]}
         >
-          {loading ? "—" : glasses}
+          {displayAmount}
           <Text style={[styles.countSuffix, sideBySide ? styles.countSuffixSide : null, { color: colors.muted }]}>
-            {" "}/ {goalGlasses}
+            {" "}/ {displayGoal}
           </Text>
         </Text>
-        {!sideBySide ? <MutedText style={styles.statsLabel}>glasses today</MutedText> : null}
+        {!sideBySide ? <MutedText style={styles.statsLabel}>litres today</MutedText> : null}
       </View>
 
       <View style={[styles.track, sideBySide ? styles.trackSide : null, { backgroundColor: colors.border }]}>
@@ -125,25 +129,27 @@ export function WaterIntakeWidget({
 
       <View style={[styles.controls, sideBySide ? styles.controlsSide : null]}>
         <Pressable
-          accessibilityLabel="Remove one glass"
-          onPress={() => void updateCount(glasses - 1)}
+          accessibilityLabel="Remove 0.5 litres"
+          disabled={liters <= 0}
+          onPress={() => void updateLiters(liters - WATER_STEP_LITERS)}
           style={({ pressed }) => [
             styles.controlBtn,
             sideBySide ? styles.controlBtnSide : null,
-            { borderColor: colors.border, backgroundColor: colors.panel2 },
+            { borderColor: colors.border, backgroundColor: colors.panel2, opacity: liters <= 0 ? 0.4 : 1 },
             pressed ? styles.controlPressed : null,
           ]}
         >
           <Ionicons name="remove" size={sideBySide ? 18 : 22} color={colors.text} />
         </Pressable>
         <Pressable
-          accessibilityLabel="Add one glass"
-          onPress={() => void updateCount(glasses + 1)}
+          accessibilityLabel="Add 0.5 litres"
+          disabled={liters >= goalLiters}
+          onPress={() => void updateLiters(liters + WATER_STEP_LITERS)}
           style={({ pressed }) => [
             styles.controlBtn,
             sideBySide ? styles.controlBtnSide : null,
             styles.controlBtnPrimary,
-            { backgroundColor: colors.buttonBg },
+            { backgroundColor: colors.buttonBg, opacity: liters >= goalLiters ? 0.4 : 1 },
             pressed ? styles.controlPressed : null,
           ]}
         >

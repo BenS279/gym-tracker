@@ -137,6 +137,10 @@ export default function WorkoutPlanScreen() {
     }
   };
 
+  const handleManagePrograms = () => {
+    router.push("/workout-program-editor");
+  };
+
   const handleEditWorkouts = async () => {
     setOpeningEditor(true);
     setHint("");
@@ -267,11 +271,14 @@ export default function WorkoutPlanScreen() {
 
           <View style={styles.topActions}>
             {plansEditable ? (
-              <GhostButton
-                title={openingEditor ? "Opening…" : "Edit workouts"}
-                onPress={handleEditWorkouts}
-                disabled={openingEditor}
-              />
+              <>
+                <GhostButton
+                  title={openingEditor ? "Opening…" : "Edit workouts"}
+                  onPress={handleEditWorkouts}
+                  disabled={openingEditor}
+                />
+                <GhostButton title="Manage programs" onPress={handleManagePrograms} />
+              </>
             ) : null}
             {plansEditable && viewingNonDefault ? (
               <GhostButton title="Set as default program" onPress={handleSetActive} />

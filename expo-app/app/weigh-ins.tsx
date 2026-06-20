@@ -6,55 +6,20 @@ import { AppHeader } from "../src/components/AppHeader";
 import { Card } from "../src/components/Card";
 import { CheckInDateField } from "../src/components/CheckInDateField";
 import { MutedText } from "../src/components/MutedText";
-import { ProfileProgressChart } from "../src/components/profile/ProfileProgressChart";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
+import { WeighInLogbookTable } from "../src/components/WeighInLogbookTable";
 import { type DailyLogEntry } from "../src/lib/dailyFormConfig";
 import * as DevDate from "../src/lib/devDate";
-import { addDays, getCurrentWeekStart, getWeekDates, toISO } from "../src/lib/date";
-import type { ProfileProgress, ProgressPoint } from "../src/lib/profileStats";
+import { buildWeighInLogbook } from "../src/lib/weighInLogbook";
 import {
   bodyweightDisplayToKg,
+  bodyweightPlaceholder,
   bodyweightUnitLabel,
   kgToBodyweightDisplay,
 } from "../src/lib/units";
 import { useUnits } from "../src/theme/UnitsContext";
 import { useColors } from "../src/theme/ThemeContext";
-
-const PROGRESS_WEEKS = 8;
-
-function buildWeightSeries(entries: DailyLogEntry[]): ProfileProgress {
-  const byDate: Record<string, DailyLogEntry> = {};
-  entries.forEach((entry) => {
-    if (entry?.date) byDate[String(entry.date).slice(0, 10)] = entry;
-  });
-  const currentWeekStart = getCurrentWeekStart();
-  const weight: ProgressPoint[] = [];
-
-  for (let offset = PROGRESS_WEEKS - 1; offset >= 0; offset -= 1) {
-    const weekStart = addDays(currentWeekStart, -7 * offset);
-    const weekStartIso = toISO(weekStart);
-    const dates = getWeekDates(weekStart);
-    const values = dates
-      .map((date) => byDate[date]?.weightKg)
-      .filter(
-        (value): value is number =>
-          value != null && value !== "" && Number.isFinite(Number(value))
-      )
-      .map(Number)
-      .filter((value) => value >= 25 && value <= 400);
-    const avg = values.length
-      ? values.reduce((sum, value) => sum + value, 0) / values.length
-      : null;
-    weight.push({
-      label: weekStart.toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-      weekStart: weekStartIso,
-      value: avg,
-    });
-  }
-
-  return { weight, steps: [], workouts: [] };
-}
 
 export default function WeighInsScreen() {
   const colors = useColors();
@@ -70,14 +35,9 @@ export default function WeighInsScreen() {
   const dirtyRef = useRef(false);
   const hydratingRef = useRef(false);
 
-  const progress = useMemo(() => buildWeightSeries(entries), [entries]);
-  const recentEntries = useMemo(
-    () =>
-      [...entries]
-        .filter((entry) => entry.weightKg != null && entry.weightKg !== "")
-        .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-        .slice(0, 14),
-    [entries]
+  const logbookMonths = useMemo(
+    () => buildWeighInLogbook(entries, bodyweightUnit),
+    [entries, bodyweightUnit]
   );
 
   const loadAll = useCallback(async () => {
@@ -160,72 +120,71 @@ export default function WeighInsScreen() {
 
   return (
     <Screen>
-      <AppHeader title="Weigh-ins" subtitle="Track weight over time" back />
+      <AppHeader title="Logbook" subtitle="Weigh-ins" back />
 
       <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Weight trend</SectionTitle>
-        <MutedText style={{ marginBottom: 8 }}>
-          Weekly average from your daily check-ins and weigh-ins.
-        </MutedText>
-        {!loading ? (
-          <ProfileProgressChart progress={progress} bodyweightUnit={bodyweightUnit} />
-        ) : (
-          <MutedText>Loading…</MutedText>
-        )}
-      </Card>
-
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Log weight</SectionTitle>
-        <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
-        <View style={styles.field}>
-          <MutedText>Weight ({bodyweightUnitLabel(bodyweightUnit)})</MutedText>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: colors.text,
-                backgroundColor: colors.inputBg,
-                borderColor: colors.border,
-              },
-            ]}
-            value={weightInput}
-            onChangeText={(text) => {
-              dirtyRef.current = true;
-              setWeightInput(text);
-            }}
-            keyboardType="decimal-pad"
-            placeholder={`e.g. ${bodyweightUnit === "lb" ? "180" : "82"}`}
-            placeholderTextColor={colors.muted}
-          />
+        <SectionTitle style={{ marginBottom: 10 }}>Daily weigh in</SectionTitle>
+        <View style={styles.dailyRow}>
+          <View style={styles.dateField}>
+            <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
+          </View>
+          <View style={styles.weightField}>
+            <MutedText style={styles.weightLabel}>Weight ({bodyweightUnitLabel(bodyweightUnit)})</MutedText>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  backgroundColor: colors.inputBg,
+                  borderColor: colors.border,
+                },
+              ]}
+              value={weightInput}
+              onChangeText={(text) => {
+                dirtyRef.current = true;
+                setWeightInput(text);
+              }}
+              keyboardType="decimal-pad"
+              placeholder={bodyweightPlaceholder(bodyweightUnit)}
+              placeholderTextColor={colors.muted}
+            />
+          </View>
         </View>
-        <MutedText>Changes save automatically.</MutedText>
-        {hint ? <MutedText error={hintError} style={{ marginTop: 8 }}>{hint}</MutedText> : null}
+        <MutedText style={{ marginTop: 8 }}>Changes save automatically.</MutedText>
+        {hint ? (
+          <MutedText error={hintError} style={{ marginTop: 8 }}>
+            {hint}
+          </MutedText>
+        ) : null}
       </Card>
 
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Recent entries</SectionTitle>
-        {recentEntries.length === 0 ? (
-          <MutedText>No weigh-ins logged yet.</MutedText>
-        ) : (
-          recentEntries.map((entry) => {
-            const display = kgToBodyweightDisplay(Number(entry.weightKg), bodyweightUnit);
-            return (
-              <View key={String(entry.date)} style={styles.row}>
-                <MutedText>{String(entry.date).slice(0, 10)}</MutedText>
-                <MutedText>
-                  {display != null ? `${display} ${bodyweightUnitLabel(bodyweightUnit)}` : "—"}
-                </MutedText>
-              </View>
-            );
-          })
-        )}
-      </Card>
+      {!loading ? (
+        <WeighInLogbookTable months={logbookMonths} />
+      ) : (
+        <Card>
+          <MutedText>Loading logbook…</MutedText>
+        </Card>
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { gap: 6, marginTop: 12 },
+  dailyRow: {
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "flex-end",
+  },
+  dateField: {
+    flex: 1.1,
+  },
+  weightField: {
+    flex: 1,
+    gap: 6,
+  },
+  weightLabel: {
+    fontSize: 12,
+  },
   input: {
     borderWidth: 1,
     borderRadius: 12,
@@ -233,10 +192,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     fontSize: 16,
     minHeight: 48,
-  },
-  row: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 8,
   },
 });

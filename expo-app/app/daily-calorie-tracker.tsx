@@ -20,14 +20,18 @@ import { MealPlanDayToggle } from "../src/components/MealPlanDayToggle";
 import { MutedText } from "../src/components/MutedText";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
+import { MealPlanPickerModal } from "../src/components/MealPlanPickerModal";
 import { confirmAction } from "../src/lib/confirm";
 import {
   defaultLogMeals,
   loadPlanMealsForTarget,
   MAX_LOG_MEALS,
+  mealPlanPickerOptions,
   normalizeDailyLogFromApi,
+  planMealHasFoods,
   sanitizeMealForLogSave,
   targetPlanFromCheckIn,
+  type MealPlanPickerOption,
 } from "../src/lib/dailyNutritionLog";
 import * as DevDate from "../src/lib/devDate";
 import { apiIngredientToCatalogItem, enrichCatalogItem } from "../src/lib/foodSearch";
@@ -106,6 +110,7 @@ export default function DailyCalorieTrackerScreen() {
     mealIndex: number;
     rowIndex: number;
   } | null>(null);
+  const [planPickerMealIndex, setPlanPickerMealIndex] = useState<number | null>(null);
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -138,9 +143,14 @@ export default function DailyCalorieTrackerScreen() {
     [planMeals, catalog]
   );
   const hasPlanTarget = useMemo(
-    () => planMeals.some((meal) => (meal.rows?.length ?? 0) > 0),
+    () => planMeals.some((meal) => planMealHasFoods(meal)),
     [planMeals]
   );
+  const planPickerOptions = useMemo(
+    () => mealPlanPickerOptions(planMeals, catalog),
+    [planMeals, catalog]
+  );
+  const hasPlanMealsToAdd = planPickerOptions.length > 0;
 
   const persistLog = useCallback(async () => {
     const dateStr = dateRef.current;
@@ -268,6 +278,7 @@ export default function DailyCalorieTrackerScreen() {
     setDate(next);
     setAddingIngredientMealIndex(null);
     setReplacingIngredient(null);
+    setPlanPickerMealIndex(null);
     if (next > maxDate) {
       setStatus("You cannot log food for a future date.", true);
       return;
@@ -404,21 +415,22 @@ export default function DailyCalorieTrackerScreen() {
         setMeals((prev) => prev.filter((_, i) => i !== index));
         setAddingIngredientMealIndex(null);
         setReplacingIngredient(null);
+        setPlanPickerMealIndex(null);
       },
       { confirmLabel: "Delete" }
     );
   };
 
-  const addMealFromPlan = (mealIndex: number) => {
-    const planMeal = planMeals[mealIndex];
+  const addMealFromPlan = (logMealIndex: number, selection: MealPlanPickerOption) => {
+    const planMeal = planMeals[selection.planMealIndex];
     if (!planMeal) {
       setStatus(
-        `No meal ${mealIndex + 1} in your ${targetPlan === "training" ? "training" : "rest"} day plan.`,
+        `That meal is no longer in your ${targetPlan === "training" ? "training" : "rest"} day plan.`,
         true
       );
       return;
     }
-    const view = mealOptionView(planMeal);
+    const view = mealOptionView(planMeal, selection.option);
     if (view.rows.length === 0) {
       setStatus(`"${view.name}" in your plan has no foods yet.`, true);
       return;
@@ -427,8 +439,8 @@ export default function DailyCalorieTrackerScreen() {
     markDirty();
     setMeals((prev) => {
       const next = [...prev];
-      const current = next[mealIndex];
-      next[mealIndex] = {
+      const current = next[logMealIndex];
+      next[logMealIndex] = {
         ...current,
         name: view.name,
         rows: [
@@ -444,13 +456,8 @@ export default function DailyCalorieTrackerScreen() {
     });
     setAddingIngredientMealIndex(null);
     setReplacingIngredient(null);
+    setPlanPickerMealIndex(null);
     setStatus("");
-  };
-
-  const planMealAvailable = (mealIndex: number) => {
-    const planMeal = planMeals[mealIndex];
-    if (!planMeal) return false;
-    return mealOptionView(planMeal).rows.length > 0;
   };
 
   return (
@@ -488,7 +495,7 @@ export default function DailyCalorieTrackerScreen() {
           const rows = meal.rows || [];
           const t = roundMacrosForDisplay(mealTotals(meal, catalog));
           const isAdding = addingIngredientMealIndex === mealIndex;
-          const canAddFromPlan = planMealAvailable(mealIndex);
+          const canAddFromPlan = hasPlanMealsToAdd;
           return (
             <Card key={mealIndex}>
               <View style={styles.mealHeader}>
@@ -679,14 +686,18 @@ export default function DailyCalorieTrackerScreen() {
                     <Text style={{ color: colors.accent, fontWeight: "600" }}>+ Add food</Text>
                   </Pressable>
                   <Pressable
-                    onPress={() => addMealFromPlan(mealIndex)}
+                    onPress={() => {
+                      setReplacingIngredient(null);
+                      setAddingIngredientMealIndex(null);
+                      setPlanPickerMealIndex(mealIndex);
+                    }}
                     disabled={!canAddFromPlan}
                     style={({ pressed }) => [
                       { opacity: !canAddFromPlan ? 0.4 : pressed ? 0.7 : 1 },
                     ]}
                   >
                     <Text style={{ color: colors.accent, fontWeight: "600" }}>
-                      Add meal from plan
+                      Add from meal plan
                     </Text>
                   </Pressable>
                 </View>
@@ -700,6 +711,21 @@ export default function DailyCalorieTrackerScreen() {
           <GhostButton title="+ Add meal" onPress={addMeal} />
         </Card>
       ) : null}
+
+      <MealPlanPickerModal
+        visible={planPickerMealIndex !== null}
+        options={planPickerOptions}
+        targetPlan={targetPlan}
+        mealSlotLabel={
+          planPickerMealIndex != null ? meals[planPickerMealIndex]?.name : undefined
+        }
+        onSelect={(option) => {
+          if (planPickerMealIndex != null) {
+            addMealFromPlan(planPickerMealIndex, option);
+          }
+        }}
+        onClose={() => setPlanPickerMealIndex(null)}
+      />
     </Screen>
   );
 }

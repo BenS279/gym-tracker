@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import type { HeaderElement, HeaderElementKey } from "../lib/clientAppConfig";
 import {
+  dashboardHeaderHasVisibleContent,
   layoutHeaderElements,
   sortHeaderElements,
   type HeaderLayoutItem,
@@ -141,11 +142,16 @@ function DashboardHeaderBar({
   logoUrl: string | null;
 }) {
   const colors = useColors();
+  const renderOpts = { brandTitle, logoUrl, colors };
+
+  if (!dashboardHeaderHasVisibleContent(elements, { brandTitle, logoUrl })) {
+    return null;
+  }
+
   const enabled = sortHeaderElements(elements.filter((el) => el.enabled));
   const startZone = layoutHeaderElements(enabled.filter((el) => el.align === "start"));
   const centerZone = layoutHeaderElements(enabled.filter((el) => el.align === "center"));
   const endZone = layoutHeaderElements(enabled.filter((el) => el.align === "end"));
-  const renderOpts = { brandTitle, logoUrl, colors };
 
   return (
     <View style={styles.wrap}>
