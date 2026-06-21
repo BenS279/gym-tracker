@@ -36,7 +36,7 @@ import {
   type IngredientCatalogItem,
   type Meal,
 } from "../../lib/nutrition/mealMacros";
-import { mealOptionView, resolveActiveOption, sanitizeMealForSave } from "../../lib/nutrition/mealVariants";
+import { mealOptionView, resolveActiveOption, sanitizeMealForSave, hasAlternative, type MealOptionKey } from "../../lib/nutrition/mealVariants";
 import {
   cloneMealsFromDayTemplate,
   dayHasTemplateContent,
@@ -50,6 +50,7 @@ import {
 } from "../../lib/nutrition/mealPlanDay";
 import { MAX_MEALS, MIN_MEALS, normalizeMealsFromApi } from "../../lib/nutrition/normalizeMeals";
 import { InlineIngredientSearch } from "./InlineIngredientSearch";
+import { MealOptionPicker } from "./MealOptionPicker";
 import { MealTemplatePickerModal } from "./MealTemplatePickerModal";
 import { NutritionDayTemplatePickerModal } from "./NutritionDayTemplatePickerModal";
 import { SaveTemplateNameModal } from "./SaveTemplateNameModal";
@@ -123,7 +124,15 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
         items,
         defaultMealsFromCatalog(items)
       );
-      setMeals(loaded.map((m) => ({ ...m, rows: [...m.rows] })));
+      setMeals(
+        loaded.map((m) => ({
+          ...m,
+          rows: [...m.rows],
+          alternative: m.alternative
+            ? { ...m.alternative, rows: [...m.alternative.rows] }
+            : undefined,
+        }))
+      );
       setEditingIndex(null);
       setAddingToMeal(null);
       setReplacing(null);
@@ -207,6 +216,58 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
   const startAddingIngredient = (mealIndex: number) => {
     setReplacing(null);
     setAddingToMeal(mealIndex);
+  };
+
+  const selectMealOption = (mealIndex: number, option: MealOptionKey) => {
+    const meal = meals[mealIndex];
+    if (option === "alternative" && !meal?.alternative) return;
+
+    const next = meals.map((m, i) =>
+      i === mealIndex ? { ...m, activeOption: option } : m
+    );
+    setMeals(next);
+    setReplacing(null);
+    setAddingToMeal(null);
+
+    if (editingIndex !== mealIndex) {
+      void persistMeals(next).catch(() => {
+        /* hint set in persistMeals */
+      });
+    }
+  };
+
+  const addAlternativeMeal = (mealIndex: number) => {
+    setMeals((prev) => {
+      const next = [...prev];
+      const meal = next[mealIndex];
+      next[mealIndex] = {
+        ...meal,
+        alternative: {
+          name: `Alt ${meal.name}`,
+          rows: [],
+        },
+        activeOption: "alternative",
+      };
+      return next;
+    });
+    setReplacing(null);
+    setAddingToMeal(null);
+  };
+
+  const removeAlternativeMeal = (mealIndex: number) => {
+    if (!window.confirm("Remove the alternative meal and its ingredients?")) return;
+    setMeals((prev) => {
+      const next = [...prev];
+      const meal = next[mealIndex];
+      next[mealIndex] = {
+        ...meal,
+        activeOption: "primary",
+        alternative: undefined,
+      };
+      return next;
+    });
+    setReplacing(null);
+    setAddingToMeal(null);
   };
 
   const swapMealIndices = (index: number, from: number, to: number) => {
@@ -371,15 +432,22 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
         const isEditing = editingIndex === mealIndex;
         const view = mealOptionView(meal);
         const slot = roundMacrosForDisplay(slotTotals(meal, catalog));
+        const activeOption = resolveActiveOption(meal);
+        const nameFieldLabel =
+          activeOption === "alternative" ? "Alternative meal name" : "Primary meal name";
         return (
           <div key={mealIndex} className={`nu-meal-card${isEditing ? " is-editing" : ""}`}>
             <div className="nu-meal-head">
-              <div>
+              <div className="nu-meal-head-main">
                 <p className="nu-meal-order">Meal {mealIndex + 1}</p>
-                <h4 className="nu-meal-title">{view.name}</h4>
+                <MealOptionPicker
+                  meal={meal}
+                  onSelectOption={(option) => selectMealOption(mealIndex, option)}
+                />
                 <p className="we-muted">
                   {formatCaloriesDisplay(slot.calories)} kcal · P {formatGramMacroDisplay(slot.protein)} · C{" "}
                   {formatGramMacroDisplay(slot.carbs)} · F {formatGramMacroDisplay(slot.fat)}
+                  {hasAlternative(meal) ? " · active option" : ""}
                 </p>
               </div>
               <div className="nu-meal-head-actions">
@@ -436,8 +504,30 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
             </div>
 
             {isEditing ? (
+              <div className="nu-meal-edit-options">
+                {!hasAlternative(meal) ? (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => addAlternativeMeal(mealIndex)}
+                  >
+                    + Alternative
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="we-remove-link"
+                    onClick={() => removeAlternativeMeal(mealIndex)}
+                  >
+                    Remove alternative
+                  </button>
+                )}
+              </div>
+            ) : null}
+
+            {isEditing ? (
               <label className="we-field-label">
-                Meal name
+                {nameFieldLabel}
                 <input
                   className="we-input"
                   value={view.name}
