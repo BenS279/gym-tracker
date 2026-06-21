@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../../config.js";
-import { getCoachUserId } from "../../middleware/coach-auth.js";
+import { coachPortalAuthMiddleware, getCoachUserId } from "../../middleware/coach-auth.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../../lib/http.js";
 import { loadMealTemplates, upsertMealTemplate } from "../../services/meal-templates.js";
 import {
@@ -10,6 +10,8 @@ import {
 import type { Meal } from "../../services/roadmap-sync.js";
 
 export const coachMealTemplatesRoutes = new Hono();
+
+coachMealTemplatesRoutes.use("*", coachPortalAuthMiddleware);
 
 coachMealTemplatesRoutes.get("/meal-templates", async (c) => {
   const coachId = getCoachUserId(c);

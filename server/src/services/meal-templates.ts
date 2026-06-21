@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { query } from "../db.js";
+import { ensureMealTemplatesSchema } from "../lib/ensure-meal-templates-schema.js";
 import { mealTemplatesTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
 import type { Meal, MealAlternative, MealRow } from "./roadmap-sync.js";
@@ -111,6 +112,7 @@ function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
 }
 
 export async function loadMealTemplates(userId: string): Promise<MealTemplate[]> {
+  await ensureMealTemplatesSchema();
   if (!(await mealTemplatesTableExists())) return [];
   const res = await query<{ templates_json: unknown }>(
     "SELECT templates_json FROM meal_templates WHERE user_id = $1 LIMIT 1",
@@ -129,7 +131,13 @@ export async function loadMealTemplates(userId: string): Promise<MealTemplate[]>
 }
 
 async function saveMealTemplates(userId: string, templates: MealTemplate[]): Promise<void> {
-  if (!(await mealTemplatesTableExists())) return;
+  await ensureMealTemplatesSchema();
+  if (!(await mealTemplatesTableExists())) {
+    jsonError(
+      503,
+      "Meal templates are not set up yet. Run database migrations or contact support."
+    );
+  }
   await query(
     `INSERT INTO meal_templates (user_id, templates_json, updated_at)
      VALUES ($1, $2::jsonb, NOW())
@@ -146,8 +154,12 @@ export async function upsertMealTemplate(
   meal: Meal,
   opts?: { name?: string }
 ): Promise<MealTemplate> {
+  await ensureMealTemplatesSchema();
   if (!(await mealTemplatesTableExists())) {
-    jsonError(503, "Meal templates are not set up yet. Run database migrations.");
+    jsonError(
+      503,
+      "Meal templates are not set up yet. Run database migrations or contact support."
+    );
   }
   if (!mealHasTemplateContent(meal)) {
     jsonError(400, "Add at least one ingredient before saving a template.");
