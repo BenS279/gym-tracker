@@ -59,11 +59,24 @@ export function dayTemplateSummary(template: NutritionDayTemplate): string {
   return `${count} meal${count === 1 ? "" : "s"} · ${dayTemplatePlanLabel(template.planDay)}`;
 }
 
-export function dayTemplatesForPlanDay(
+export function dayTemplateMatchesPlanDay(
+  template: NutritionDayTemplate,
+  planDay: MealPlanDay
+): boolean {
+  return template.planDay === "any" || template.planDay === planDay;
+}
+
+/** All day templates, with ones matching the current tab listed first. */
+export function sortDayTemplatesForPicker(
   templates: NutritionDayTemplate[],
   planDay: MealPlanDay
 ): NutritionDayTemplate[] {
-  return templates.filter((template) => template.planDay === "any" || template.planDay === planDay);
+  return [...templates].sort((a, b) => {
+    const aMatch = dayTemplateMatchesPlanDay(a, planDay) ? 0 : 1;
+    const bMatch = dayTemplateMatchesPlanDay(b, planDay) ? 0 : 1;
+    if (aMatch !== bMatch) return aMatch - bMatch;
+    return (b.savedAt || "").localeCompare(a.savedAt || "");
+  });
 }
 
 export function cloneMealsFromDayTemplate(template: NutritionDayTemplate): Meal[] {
