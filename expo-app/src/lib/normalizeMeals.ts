@@ -20,6 +20,13 @@ function normalizeMealRows(rowsRaw: unknown): MealRow[] {
     .filter((row) => row.ingredientId > 0 && row.weightGrams > 0);
 }
 
+function normalizeAlternative(raw: Record<string, unknown>, fallbackName: string) {
+  return {
+    name: String(raw.name || fallbackName),
+    rows: normalizeMealRows(raw.rows),
+  };
+}
+
 export function normalizeMealsFromApi(
   rawMeals: unknown,
   catalog: IngredientCatalogItem[],
@@ -36,18 +43,41 @@ export function normalizeMealsFromApi(
     const raw = meal as Record<string, unknown>;
     const name = String(raw.name || `Meal ${idx + 1}`);
     const rows = normalizeMealRows(raw.rows);
-    const entry: Meal = { name, rows, activeOption: "primary" };
+    const alternatives = [];
+
+    if (Array.isArray(raw.alternatives)) {
+      for (const item of raw.alternatives) {
+        if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+        alternatives.push(normalizeAlternative(item as Record<string, unknown>, `${name} (alt)`));
+      }
+    }
 
     const altRaw = raw.alternative;
-    if (altRaw != null && typeof altRaw === "object" && !Array.isArray(altRaw)) {
-      const alt = altRaw as Record<string, unknown>;
-      entry.alternative = {
-        name: String(alt.name || `${name} (alt)`),
-        rows: normalizeMealRows(alt.rows),
-      };
-      entry.activeOption =
-        raw.activeOption === "alternative" ? "alternative" : "primary";
+    if (
+      alternatives.length === 0 &&
+      altRaw != null &&
+      typeof altRaw === "object" &&
+      !Array.isArray(altRaw)
+    ) {
+      alternatives.push(normalizeAlternative(altRaw as Record<string, unknown>, `${name} (alt)`));
     }
-    return entry;
+
+    let activeAlternativeIndex: number | null = null;
+    const rawIdx = raw.activeAlternativeIndex;
+    if (rawIdx != null && Number.isInteger(Number(rawIdx))) {
+      const parsed = Number(rawIdx);
+      if (parsed >= 0 && parsed < alternatives.length) activeAlternativeIndex = parsed;
+    } else if (raw.activeOption === "alternative" && alternatives.length > 0) {
+      activeAlternativeIndex = 0;
+    }
+
+    return {
+      name,
+      rows,
+      alternatives,
+      alternative: alternatives[0] ?? null,
+      activeAlternativeIndex,
+      activeOption: activeAlternativeIndex == null ? "primary" : "alternative",
+    } as Meal;
   });
 }

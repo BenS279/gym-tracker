@@ -36,7 +36,7 @@ import {
   type IngredientCatalogItem,
   type Meal,
 } from "../../lib/nutrition/mealMacros";
-import { mealOptionView, resolveActiveOption, sanitizeMealForSave, hasAlternative, type MealOptionKey } from "../../lib/nutrition/mealVariants";
+import { mealOptionView, resolveActiveOption, sanitizeMealForSave, hasAlternative, appendAlternative, removeAlternativeAt, setMealActiveOption, mutateActiveOptionRows, updateActiveOptionName, canAddAlternative, resolveActiveAlternativeIndex, type MealOptionKey } from "../../lib/nutrition/mealVariants";
 import {
   cloneMealsFromDayTemplate,
   dayHasTemplateContent,
@@ -122,12 +122,16 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
       const loaded = normalizeMealsFromApi(
         mealRes.meals,
         items,
-        defaultMealsFromCatalog(items)
+        defaultMealsFromCatalog
       );
       setMeals(
         loaded.map((m) => ({
           ...m,
           rows: [...m.rows],
+          alternatives: m.alternatives?.map((alt) => ({
+            ...alt,
+            rows: [...alt.rows],
+          })),
           alternative: m.alternative
             ? { ...m.alternative, rows: [...m.alternative.rows] }
             : undefined,
@@ -177,16 +181,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
   ) => {
     setMeals((prev) => {
       const next = [...prev];
-      const meal = next[mealIndex];
-      const opt = resolveActiveOption(meal);
-      if (opt === "alternative" && meal.alternative) {
-        next[mealIndex] = {
-          ...meal,
-          alternative: { ...meal.alternative, rows: updater(meal.alternative.rows) },
-        };
-      } else {
-        next[mealIndex] = { ...meal, rows: updater(meal.rows) };
-      }
+      next[mealIndex] = mutateActiveOptionRows(next[mealIndex], updater);
       return next;
     });
   };
@@ -220,10 +215,10 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
 
   const selectMealOption = (mealIndex: number, option: MealOptionKey) => {
     const meal = meals[mealIndex];
-    if (option === "alternative" && !meal?.alternative) return;
+    if (option !== "primary" && (option < 0 || !meal)) return;
 
     const next = meals.map((m, i) =>
-      i === mealIndex ? { ...m, activeOption: option } : m
+      i === mealIndex ? setMealActiveOption(m, option) : m
     );
     setMeals(next);
     setReplacing(null);
@@ -240,30 +235,24 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
     setMeals((prev) => {
       const next = [...prev];
       const meal = next[mealIndex];
-      next[mealIndex] = {
-        ...meal,
-        alternative: {
-          name: `Alt ${meal.name}`,
-          rows: [],
-        },
-        activeOption: "alternative",
-      };
+      next[mealIndex] = appendAlternative(meal, {
+        name: `Alt ${meal.name}`,
+        rows: [],
+      });
       return next;
     });
     setReplacing(null);
     setAddingToMeal(null);
   };
 
-  const removeAlternativeMeal = (mealIndex: number) => {
-    if (!window.confirm("Remove the alternative meal and its ingredients?")) return;
+  const removeActiveAlternative = (mealIndex: number) => {
+    const meal = meals[mealIndex];
+    const idx = resolveActiveAlternativeIndex(meal);
+    if (idx == null) return;
+    if (!window.confirm("Remove this alternative meal and its ingredients?")) return;
     setMeals((prev) => {
       const next = [...prev];
-      const meal = next[mealIndex];
-      next[mealIndex] = {
-        ...meal,
-        activeOption: "primary",
-        alternative: undefined,
-      };
+      next[mealIndex] = removeAlternativeAt(next[mealIndex], idx);
       return next;
     });
     setReplacing(null);
@@ -434,7 +423,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
         const slot = roundMacrosForDisplay(slotTotals(meal, catalog));
         const activeOption = resolveActiveOption(meal);
         const nameFieldLabel =
-          activeOption === "alternative" ? "Alternative meal name" : "Primary meal name";
+          activeOption !== "primary" ? "Alternative meal name" : "Primary meal name";
         return (
           <div key={mealIndex} className={`nu-meal-card${isEditing ? " is-editing" : ""}`}>
             <div className="nu-meal-head">
@@ -505,7 +494,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
 
             {isEditing ? (
               <div className="nu-meal-edit-options">
-                {!hasAlternative(meal) ? (
+                {canAddAlternative(meal) ? (
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
@@ -513,15 +502,16 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                   >
                     + Alternative
                   </button>
-                ) : (
+                ) : null}
+                {resolveActiveAlternativeIndex(meal) != null ? (
                   <button
                     type="button"
                     className="we-remove-link"
-                    onClick={() => removeAlternativeMeal(mealIndex)}
+                    onClick={() => removeActiveAlternative(mealIndex)}
                   >
                     Remove alternative
                   </button>
-                )}
+                ) : null}
               </div>
             ) : null}
 
@@ -535,15 +525,7 @@ export function ClientMealPlanEditor({ clientId, planDay }: Props) {
                     const name = e.target.value;
                     setMeals((prev) => {
                       const next = [...prev];
-                      const m = next[mealIndex];
-                      if (resolveActiveOption(m) === "alternative" && m.alternative) {
-                        next[mealIndex] = {
-                          ...m,
-                          alternative: { ...m.alternative, name },
-                        };
-                      } else {
-                        next[mealIndex] = { ...m, name };
-                      }
+                      next[mealIndex] = updateActiveOptionName(next[mealIndex], name);
                       return next;
                     });
                   }}

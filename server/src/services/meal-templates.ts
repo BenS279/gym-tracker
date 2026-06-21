@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { query } from "../db.js";
 import { ensureMealTemplatesSchema } from "../lib/ensure-meal-templates-schema.js";
 import { mealTemplatesTableExists } from "../lib/db-schema.js";
+import { getMealAlternatives, mealHasAnyIngredientRows } from "../lib/meal-options.js";
 import { jsonError } from "../lib/http.js";
 import type { Meal, MealAlternative, MealRow } from "./roadmap-sync.js";
 
@@ -9,6 +10,7 @@ export interface MealTemplate {
   id: string;
   name: string;
   rows: MealRow[];
+  alternatives?: MealAlternative[];
   alternative?: MealAlternative | null;
   savedAt: string;
   fingerprint: string;
@@ -26,34 +28,30 @@ function rowsFingerprint(rows: MealRow[]): string {
 export function templateFingerprint(template: {
   name: string;
   rows: MealRow[];
+  alternatives?: MealAlternative[];
   alternative?: MealAlternative | null;
 }): string {
-  const alt = template.alternative;
-  const altPart = alt
-    ? `${String(alt.name).trim().toLowerCase()}|${rowsFingerprint(alt.rows ?? [])}`
-    : "";
+  const alts = getMealAlternatives(template);
+  const altPart = alts
+    .map((alt) => `${String(alt.name).trim().toLowerCase()}|${rowsFingerprint(alt.rows ?? [])}`)
+    .join("||");
   return `${String(template.name).trim().toLowerCase()}|${rowsFingerprint(template.rows ?? [])}|${altPart}`;
 }
 
 function mealHasTemplateContent(meal: Meal): boolean {
-  return (meal.rows?.length ?? 0) > 0 || (meal.alternative?.rows?.length ?? 0) > 0;
+  return mealHasAnyIngredientRows(meal);
 }
 
 function snapshotFromMeal(meal: Meal): Omit<MealTemplate, "id" | "savedAt" | "fingerprint"> {
   const name = String(meal.name ?? "").trim() || "Meal";
   const rows = (meal.rows ?? []).filter((r) => r.ingredientId > 0 && r.weightGrams > 0);
-  let alternative: MealAlternative | null = null;
-  if (meal.alternative) {
-    const altRows = (meal.alternative.rows ?? []).filter(
-      (r) => r.ingredientId > 0 && r.weightGrams > 0
-    );
-    alternative = {
-      name: String(meal.alternative.name ?? "").trim() || `${name} (alt)`,
-      rows: altRows,
-    };
-    if (altRows.length === 0) alternative = null;
-  }
-  return { name, rows, alternative };
+  const alternatives = getMealAlternatives(meal)
+    .map((alt) => ({
+      name: String(alt.name ?? "").trim() || `${name} (alt)`,
+      rows: (alt.rows ?? []).filter((r) => r.ingredientId > 0 && r.weightGrams > 0),
+    }))
+    .filter((alt) => alt.rows.length > 0);
+  return { name, rows, alternatives, alternative: alternatives[0] ?? null };
 }
 
 function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
@@ -74,9 +72,8 @@ function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
     }
   }
 
-  let alternative: MealAlternative | null = null;
-  const altRaw = row.alternative;
-  if (altRaw != null && typeof altRaw === "object" && !Array.isArray(altRaw)) {
+  const parseAlt = (altRaw: unknown): MealAlternative | null => {
+    if (altRaw == null || typeof altRaw !== "object" || Array.isArray(altRaw)) return null;
     const alt = altRaw as Record<string, unknown>;
     const altName = String(alt.name ?? "").trim();
     const altRows: MealRow[] = [];
@@ -90,14 +87,28 @@ function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
         altRows.push({ ingredientId, weightGrams });
       }
     }
-    if (altName && altRows.length > 0) {
-      alternative = { name: altName, rows: altRows };
+    if (!altName || altRows.length === 0) return null;
+    return { name: altName, rows: altRows };
+  };
+
+  const alternatives: MealAlternative[] = [];
+  if (Array.isArray(row.alternatives)) {
+    for (const item of row.alternatives) {
+      const alt = parseAlt(item);
+      if (alt) alternatives.push(alt);
     }
   }
+  const legacyAlt = parseAlt(row.alternative);
+  if (alternatives.length === 0 && legacyAlt) alternatives.push(legacyAlt);
 
-  if (rows.length === 0 && !alternative) return null;
+  if (rows.length === 0 && alternatives.length === 0) return null;
 
-  const snapshot = { name, rows, alternative };
+  const snapshot = {
+    name,
+    rows,
+    alternatives,
+    alternative: alternatives[0] ?? null,
+  };
   const fingerprint =
     typeof row.fingerprint === "string" && row.fingerprint
       ? row.fingerprint
@@ -108,7 +119,15 @@ function sanitizeStoredTemplate(raw: unknown): MealTemplate | null {
   const savedAt =
     typeof row.savedAt === "string" && row.savedAt ? row.savedAt : new Date().toISOString();
 
-  return { id, name, rows, alternative, savedAt, fingerprint };
+  return {
+    id,
+    name,
+    rows,
+    alternatives,
+    alternative: alternatives[0] ?? null,
+    savedAt,
+    fingerprint,
+  };
 }
 
 export async function loadMealTemplates(userId: string): Promise<MealTemplate[]> {
@@ -184,6 +203,7 @@ export async function upsertMealTemplate(
       ...prev,
       name: snapshot.name,
       rows: snapshot.rows,
+      alternatives: snapshot.alternatives ?? [],
       alternative: snapshot.alternative ?? null,
       fingerprint,
       savedAt: now,
@@ -223,6 +243,7 @@ export async function mergeMealsIntoTemplates(userId: string, meals: Meal[]): Pr
         ...prev,
         name: snapshot.name,
         rows: snapshot.rows,
+        alternatives: snapshot.alternatives ?? [],
         alternative: snapshot.alternative ?? null,
         fingerprint,
         savedAt: now,

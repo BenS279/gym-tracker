@@ -5,6 +5,11 @@ import {
   planChangesApplyToFromRoadmap,
   resolvePlanChangesWeekStart,
 } from "../lib/plan-changes-week.js";
+import {
+  getMealAlternatives,
+  mealHasAnyIngredientRows,
+  resolveActiveAlternativeIndex,
+} from "../lib/meal-options.js";
 import { upsertUserJson } from "../lib/upsert.js";
 import type { Meal, MealRow } from "./roadmap-sync.js";
 
@@ -58,12 +63,7 @@ function formatRepRange(repMin: number, repMax: number): string {
 
 function isEmptyMealPlan(meals: Meal[] | null | undefined): boolean {
   if (!meals || !Array.isArray(meals)) return true;
-  return meals.every((meal) => {
-    const hasPrimary = Array.isArray(meal.rows) && meal.rows.length > 0;
-    const hasAlt =
-      Array.isArray(meal.alternative?.rows) && (meal.alternative?.rows?.length ?? 0) > 0;
-    return !hasPrimary && !hasAlt;
-  });
+  return meals.every((meal) => !mealHasAnyIngredientRows(meal));
 }
 
 function mealRowKey(mealIndex: number, option: string, row: MealRow): string {
@@ -106,16 +106,16 @@ function collectMealRows(
         grams: row.weightGrams,
       });
     }
-    if (meal.alternative) {
-      const altName = String(meal.alternative.name || `${primaryName} (alt)`).trim();
-      for (const row of meal.alternative.rows ?? []) {
+    getMealAlternatives(meal).forEach((alt, altIndex) => {
+      const altName = String(alt.name || `${primaryName} (alt)`).trim();
+      for (const row of alt.rows ?? []) {
         if (row.ingredientId <= 0 || row.weightGrams <= 0) continue;
-        target.set(mealRowKey(mealIndex, "alternative", row), {
+        target.set(mealRowKey(mealIndex, String(altIndex), row), {
           mealName: altName,
           grams: row.weightGrams,
         });
       }
-    }
+    });
   });
 }
 
@@ -256,24 +256,25 @@ export function diffMealPlanChanges(
 
   next.forEach((meal, mealIndex) => {
     const prevMeal = prev[mealIndex];
-    if (meal.alternative && !prevMeal?.alternative) {
+    const prevAlts = getMealAlternatives(prevMeal ?? {});
+    const nextAlts = getMealAlternatives(meal);
+    for (let i = prevAlts.length; i < nextAlts.length; i++) {
       lines.push(
         formatNoteLine(
           "Nutrition",
-          detail(`Added alternative "${meal.alternative.name}" for ${meal.name}.`),
+          detail(`Added alternative "${nextAlts[i].name}" for ${meal.name}.`),
           todayIso
         )
       );
     }
-    if (
-      prevMeal &&
-      meal.alternative &&
-      meal.activeOption !== prevMeal.activeOption
-    ) {
+
+    const prevActive = resolveActiveAlternativeIndex(prevMeal ?? {});
+    const nextActive = resolveActiveAlternativeIndex(meal);
+    if (prevMeal && prevActive !== nextActive) {
       const label =
-        meal.activeOption === "alternative"
-          ? meal.alternative.name
-          : meal.name;
+        nextActive == null
+          ? meal.name
+          : nextAlts[nextActive]?.name ?? `${meal.name} (alt)`;
       lines.push(
         formatNoteLine(
           "Nutrition",

@@ -1,7 +1,7 @@
 import type { MealPlanDay } from "./mealPlanDay";
 import type { IngredientCatalogItem, Meal } from "./mealMacros";
 import { formatCaloriesDisplay, mealTotals, roundMacrosForDisplay } from "./mealMacros";
-import { mealOptionView, type MealOptionKey } from "./mealVariants";
+import { mealOptionChoices, mealOptionView, type MealOptionKey } from "./mealVariants";
 import { normalizeMealsFromApi } from "./normalizeMeals";
 
 export interface MealPlanPickerOption {
@@ -13,9 +13,9 @@ export interface MealPlanPickerOption {
 }
 
 export function planMealHasFoods(meal: Meal): boolean {
-  if (mealOptionView(meal, "primary").rows.length > 0) return true;
-  if (meal.alternative && mealOptionView(meal, "alternative").rows.length > 0) return true;
-  return false;
+  return mealOptionChoices(meal).some(
+    ({ key }) => mealOptionView(meal, key).rows.length > 0
+  );
 }
 
 export function mealPlanPickerOptions(
@@ -25,21 +25,20 @@ export function mealPlanPickerOptions(
   const options: MealPlanPickerOption[] = [];
 
   planMeals.forEach((meal, planMealIndex) => {
-    (["primary", "alternative"] as const).forEach((option) => {
-      if (option === "alternative" && !meal.alternative) return;
-      const view = mealOptionView(meal, option);
+    mealOptionChoices(meal).forEach(({ key, label }) => {
+      const view = mealOptionView(meal, key);
       if (view.rows.length === 0) return;
 
       const totals = roundMacrosForDisplay(
         mealTotals({ ...meal, name: view.name, rows: view.rows }, catalog)
       );
       const foodLabel = `${view.rows.length} food${view.rows.length === 1 ? "" : "s"}`;
-      const prefix = option === "alternative" ? "Alternative · " : "";
+      const prefix = key !== "primary" ? `${label} · ` : "";
 
       options.push({
-        key: `${planMealIndex}-${option}`,
+        key: `${planMealIndex}-${key === "primary" ? "primary" : key}`,
         planMealIndex,
-        option,
+        option: key,
         name: view.name,
         summary: `${prefix}${formatCaloriesDisplay(totals.calories)} · ${foodLabel}`,
       });

@@ -3,6 +3,7 @@ import { query } from "../db.js";
 import { ensureNutritionDayTemplatesSchema } from "../lib/ensure-nutrition-day-templates-schema.js";
 import { nutritionDayTemplatesTableExists } from "../lib/db-schema.js";
 import { jsonError } from "../lib/http.js";
+import { mealHasAnyIngredientRows } from "../lib/meal-options.js";
 import { sanitizeMealsPayload } from "../lib/meal-plan-payload.js";
 import { templateFingerprint } from "./meal-templates.js";
 import type { Meal } from "./roadmap-sync.js";
@@ -29,6 +30,7 @@ function dayTemplateFingerprint(template: {
     templateFingerprint({
       name: meal.name,
       rows: meal.rows ?? [],
+      alternatives: meal.alternatives,
       alternative: meal.alternative ?? null,
     })
   );
@@ -53,9 +55,7 @@ function sanitizeStoredDayTemplate(raw: unknown): NutritionDayTemplate | null {
     return null;
   }
 
-  const hasContent = meals.some(
-    (meal) => (meal.rows?.length ?? 0) > 0 || (meal.alternative?.rows?.length ?? 0) > 0
-  );
+  const hasContent = meals.some((meal) => mealHasAnyIngredientRows(meal));
   if (!hasContent) return null;
 
   const planDay = sanitizePlanDay(row.planDay);
@@ -129,9 +129,7 @@ export async function upsertNutritionDayTemplate(
   }
 
   const meals = sanitizeMealsPayload(body.meals);
-  const hasContent = meals.some(
-    (meal) => (meal.rows?.length ?? 0) > 0 || (meal.alternative?.rows?.length ?? 0) > 0
-  );
+  const hasContent = meals.some((meal) => mealHasAnyIngredientRows(meal));
   if (!hasContent) {
     jsonError(400, "Add at least one ingredient before saving a day template.");
   }

@@ -1,5 +1,6 @@
 import {
   hasAlternative,
+  mealOptionChoices,
   resolveActiveOption,
   type MealOptionKey,
   type MealWithOptions,
@@ -13,30 +14,26 @@ interface MealOptionPickerProps {
 export function MealOptionPicker({ meal, onSelectOption }: MealOptionPickerProps) {
   const active = resolveActiveOption(meal);
   const primaryLabel = meal.name;
-  const altLabel = meal.alternative?.name ?? "Alternative";
 
   if (!hasAlternative(meal)) {
     return <h4 className="nu-meal-title">{primaryLabel}</h4>;
   }
 
+  const choices = mealOptionChoices(meal);
+
   return (
     <div className="nu-meal-option-picker" role="group" aria-label="Meal option">
-      <button
-        type="button"
-        className={`nu-meal-option-segment${active === "primary" ? " is-active" : ""}`}
-        aria-pressed={active === "primary"}
-        onClick={() => onSelectOption("primary")}
-      >
-        {primaryLabel}
-      </button>
-      <button
-        type="button"
-        className={`nu-meal-option-segment${active === "alternative" ? " is-active" : ""}`}
-        aria-pressed={active === "alternative"}
-        onClick={() => onSelectOption("alternative")}
-      >
-        {altLabel}
-      </button>
+      {choices.map(({ key, label }) => (
+        <button
+          key={key === "primary" ? "primary" : `alt-${key}`}
+          type="button"
+          className={`nu-meal-option-segment${active === key ? " is-active" : ""}`}
+          aria-pressed={active === key}
+          onClick={() => onSelectOption(key)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

@@ -38,9 +38,13 @@ import {
   type Meal,
 } from "../src/lib/mealMacros";
 import {
-  hasAlternative,
+  appendAlternative,
+  canAddAlternative,
+  mutateActiveOptionRows,
   resolveActiveOption,
   sanitizeMealForSave,
+  setMealActiveOption,
+  updateActiveOptionName as applyActiveOptionName,
   type MealOptionKey,
 } from "../src/lib/mealVariants";
 import {
@@ -369,31 +373,20 @@ export default function NutritionPlansScreen() {
     }
   };
 
-  const updateActiveOptionName = (index: number, name: string) => {
+  const renameActiveOption = (index: number, name: string) => {
     setMeals((prev) => {
       const next = [...prev];
-      const meal = next[index];
-      if (resolveActiveOption(meal) === "alternative" && meal.alternative) {
-        next[index] = {
-          ...meal,
-          alternative: {
-            ...meal.alternative,
-            name,
-          },
-        };
-      } else {
-        next[index] = { ...meal, name };
-      }
+      next[index] = applyActiveOptionName(next[index], name);
       return next;
     });
   };
 
   const selectMealOption = async (mealIndex: number, option: MealOptionKey) => {
     const meal = meals[mealIndex];
-    if (option === "alternative" && !meal?.alternative) return;
+    if (option !== "primary" && (option < 0 || !meal)) return;
 
     const next = meals.map((m, i) =>
-      i === mealIndex ? { ...m, activeOption: option } : m
+      i === mealIndex ? setMealActiveOption(m, option) : m
     );
     setMeals(next);
     setReplacingIngredient(null);
@@ -412,14 +405,10 @@ export default function NutritionPlansScreen() {
     setMeals((prev) => {
       const next = [...prev];
       const meal = next[mealIndex];
-      next[mealIndex] = {
-        ...meal,
-        alternative: {
-          name: `Alt ${meal.name}`,
-          rows: [],
-        },
-        activeOption: "alternative",
-      };
+      next[mealIndex] = appendAlternative(meal, {
+        name: `Alt ${meal.name}`,
+        rows: [],
+      });
       return next;
     });
     setReplacingIngredient(null);
@@ -432,19 +421,7 @@ export default function NutritionPlansScreen() {
   ) => {
     setMeals((prev) => {
       const next = [...prev];
-      const meal = next[mealIndex];
-      const opt = resolveActiveOption(meal);
-      if (opt === "alternative" && meal.alternative) {
-        next[mealIndex] = {
-          ...meal,
-          alternative: {
-            ...meal.alternative,
-            rows: updater(meal.alternative.rows),
-          },
-        };
-      } else {
-        next[mealIndex] = { ...meal, rows: updater(meal.rows) };
-      }
+      next[mealIndex] = mutateActiveOptionRows(next[mealIndex], updater);
       return next;
     });
   };
@@ -593,7 +570,7 @@ export default function NutritionPlansScreen() {
 
               {isEditing ? (
                 <View style={styles.mealEditActions}>
-                  {!hasAlternative(meal) ? (
+                  {canAddAlternative(meal) ? (
                     <Pressable
                       onPress={() => addAlternativeMeal(mealIndex)}
                       accessibilityRole="button"
@@ -627,7 +604,7 @@ export default function NutritionPlansScreen() {
               {isEditing && (
                 <View style={styles.field}>
                   <Text style={[styles.label, { color: colors.text }]}>
-                    {resolveActiveOption(meal) === "alternative"
+                    {resolveActiveOption(meal) !== "primary"
                       ? "Alternative meal name"
                       : "Primary meal name"}
                   </Text>
@@ -641,7 +618,7 @@ export default function NutritionPlansScreen() {
                       },
                     ]}
                     value={activeView.name}
-                    onChangeText={(text) => updateActiveOptionName(mealIndex, text)}
+                    onChangeText={(text) => renameActiveOption(mealIndex, text)}
                     autoCorrect={false}
                     autoCapitalize="words"
                   />

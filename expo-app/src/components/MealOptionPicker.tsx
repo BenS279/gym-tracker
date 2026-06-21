@@ -1,7 +1,12 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Meal } from "../lib/mealMacros";
-import { hasAlternative, resolveActiveOption, type MealOptionKey } from "../lib/mealVariants";
+import {
+  hasAlternative,
+  mealOptionChoices,
+  resolveActiveOption,
+  type MealOptionKey,
+} from "../lib/mealVariants";
 import { useColors } from "../theme/ThemeContext";
 
 interface MealOptionPickerProps {
@@ -13,12 +18,10 @@ function Segment({
   label,
   selected,
   onPress,
-  position,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
-  position: "left" | "right";
 }) {
   const colors = useColors();
 
@@ -30,7 +33,6 @@ function Segment({
       accessibilityLabel={`${label}${selected ? ", selected" : ""}`}
       style={({ pressed }) => [
         styles.segment,
-        position === "left" ? styles.segmentLeft : styles.segmentRight,
         {
           backgroundColor: selected ? colors.pillBg : "transparent",
           opacity: pressed ? 0.85 : 1,
@@ -57,7 +59,6 @@ export function MealOptionPicker({ meal, onSelectOption }: MealOptionPickerProps
   const colors = useColors();
   const active = resolveActiveOption(meal);
   const primaryLabel = meal.name;
-  const altLabel = meal.alternative?.name ?? "Alternative";
 
   if (!hasAlternative(meal)) {
     return (
@@ -68,6 +69,8 @@ export function MealOptionPicker({ meal, onSelectOption }: MealOptionPickerProps
       </View>
     );
   }
+
+  const choices = mealOptionChoices(meal);
 
   return (
     <View
@@ -80,19 +83,16 @@ export function MealOptionPicker({ meal, onSelectOption }: MealOptionPickerProps
       ]}
       accessibilityLabel="Meal option"
     >
-      <Segment
-        label={primaryLabel}
-        selected={active === "primary"}
-        onPress={() => onSelectOption("primary")}
-        position="left"
-      />
-      <View style={[styles.divider, { backgroundColor: colors.border }]} />
-      <Segment
-        label={altLabel}
-        selected={active === "alternative"}
-        onPress={() => onSelectOption("alternative")}
-        position="right"
-      />
+      {choices.map((choice, index) => (
+        <React.Fragment key={choice.key === "primary" ? "primary" : `alt-${choice.key}`}>
+          {index > 0 ? <View style={[styles.divider, { backgroundColor: colors.border }]} /> : null}
+          <Segment
+            label={choice.label}
+            selected={active === choice.key}
+            onPress={() => onSelectOption(choice.key)}
+          />
+        </React.Fragment>
+      ))}
     </View>
   );
 }
@@ -110,6 +110,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "stretch",
     borderWidth: 1,
     borderRadius: 10,
@@ -118,15 +119,13 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
-    minWidth: 0,
+    minWidth: 72,
     justifyContent: "center",
     alignItems: "center",
     paddingVertical: 8,
     paddingHorizontal: 8,
     borderRadius: 7,
   },
-  segmentLeft: {},
-  segmentRight: {},
   segmentLabel: {
     fontSize: 14,
     lineHeight: 18,

@@ -2859,6 +2859,7 @@ textarea {
 
 .nu-meal-option-picker {
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 0;
   width: 100%;
@@ -2871,8 +2872,8 @@ textarea {
 }
 
 .nu-meal-option-segment {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: min(120px, 45%);
   padding: 0.45rem 0.6rem;
   border: none;
   border-radius: 7px;

@@ -31,14 +31,27 @@ export interface MealAlternative {
 export interface Meal {
   name: string;
   rows: MealRow[];
+  alternatives?: MealAlternative[];
   alternative?: MealAlternative | null;
   activeOption?: "primary" | "alternative";
+  activeAlternativeIndex?: number | null;
 }
 
 function activeRows(meal: Meal): MealRow[] {
+  const alts = meal.alternatives?.length
+    ? meal.alternatives
+    : meal.alternative
+      ? [meal.alternative]
+      : [];
+
+  if (meal.activeAlternativeIndex != null && alts[meal.activeAlternativeIndex]?.rows) {
+    return alts[meal.activeAlternativeIndex].rows;
+  }
+
   if (meal.activeOption === "alternative" && meal.alternative?.rows) {
     return meal.alternative.rows;
   }
+
   return meal.rows ?? [];
 }
 
@@ -90,6 +103,11 @@ export async function computeMealTotals(meals: Meal[]): Promise<MacroTotals> {
   for (const meal of meals) {
     for (const row of meal.rows ?? []) {
       if (row.ingredientId > 0) ingredientIds.add(row.ingredientId);
+    }
+    for (const alt of meal.alternatives ?? []) {
+      for (const row of alt.rows ?? []) {
+        if (row.ingredientId > 0) ingredientIds.add(row.ingredientId);
+      }
     }
     for (const row of meal.alternative?.rows ?? []) {
       if (row.ingredientId > 0) ingredientIds.add(row.ingredientId);

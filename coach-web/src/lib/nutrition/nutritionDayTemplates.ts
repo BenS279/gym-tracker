@@ -1,6 +1,6 @@
 import type { MealPlanDay } from "./mealPlanDay";
 import type { Meal } from "./mealMacros";
-import { sanitizeMealForSave } from "./mealVariants";
+import { mealHasOptionContent, sanitizeMealForSave, getMealAlternatives } from "./mealVariants";
 
 export type NutritionDayPlanKind = "training" | "rest" | "any";
 
@@ -32,9 +32,7 @@ export function normalizeNutritionDayTemplates(raw: unknown): NutritionDayTempla
       .filter((meal) => meal && typeof meal === "object" && !Array.isArray(meal))
       .map((meal) => sanitizeMealForSave(meal as Meal));
 
-    const hasContent = meals.some(
-      (meal) => (meal.rows?.length ?? 0) > 0 || (meal.alternative?.rows?.length ?? 0) > 0
-    );
+    const hasContent = meals.some((meal) => mealHasOptionContent(meal));
     if (!hasContent) continue;
 
     out.push({
@@ -84,18 +82,14 @@ export function cloneMealsFromDayTemplate(template: NutritionDayTemplate): Meal[
     sanitizeMealForSave({
       ...meal,
       rows: (meal.rows ?? []).map((row) => ({ ...row })),
-      alternative: meal.alternative
-        ? {
-            name: meal.alternative.name,
-            rows: meal.alternative.rows.map((row) => ({ ...row })),
-          }
-        : undefined,
+      alternatives: getMealAlternatives(meal).map((alt) => ({
+        name: alt.name,
+        rows: alt.rows.map((row) => ({ ...row })),
+      })),
     })
   );
 }
 
 export function dayHasTemplateContent(meals: Meal[]): boolean {
-  return meals.some(
-    (meal) => (meal.rows?.length ?? 0) > 0 || (meal.alternative?.rows?.length ?? 0) > 0
-  );
+  return meals.some((meal) => mealHasOptionContent(meal));
 }
