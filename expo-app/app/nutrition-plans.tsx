@@ -508,23 +508,23 @@ export default function NutritionPlansScreen() {
       />
       <CoachManagedPlansBanner user={user} />
 
-      <Card style={styles.pinnedTotalsCard}>
-        <SectionTitle style={styles.pinnedTitle}>{planConfig.dailyTitle}</SectionTitle>
-        <MealPlanDayToggle
-          compact
-          value={planDay}
-          onChange={handlePlanDayChange}
-          leadText="Choose which day type you are eating."
-        />
-        <MacroSummaryGrid items={dailyMacroItems} variant="daily" compact />
-      </Card>
-
       <ScrollView
         style={styles.mealScroll}
         contentContainerStyle={styles.mealScrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
+        <Card style={styles.totalsCard}>
+          <SectionTitle style={styles.totalsTitle}>{planConfig.dailyTitle}</SectionTitle>
+          <MealPlanDayToggle
+            compact
+            value={planDay}
+            onChange={handlePlanDayChange}
+            leadText="Choose which day type you are eating."
+          />
+          <MacroSummaryGrid items={dailyMacroItems} variant="daily" compact />
+        </Card>
+
         {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}
 
         {loading ? (
@@ -922,12 +922,12 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingBottom: 0,
   },
-  pinnedTotalsCard: {
+  totalsCard: {
     paddingVertical: 12,
     gap: 8,
     marginBottom: 0,
   },
-  pinnedTitle: {
+  totalsTitle: {
     marginBottom: 0,
   },
   mealScroll: {

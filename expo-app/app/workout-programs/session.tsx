@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -132,12 +133,40 @@ export default function WorkoutSessionScreen() {
   const [draftSessionNotes, setDraftSessionNotes] = useState("");
   const [savingSetId, setSavingSetId] = useState<number | null>(null);
   const elapsedRef = useRef(0);
+  const elapsedBaseRef = useRef(0);
+  const elapsedAnchorRef = useRef(Date.now());
+  const restEndsAtRef = useRef<number | null>(null);
   const togglingSetRef = useRef<Set<number>>(new Set());
+
+  const syncElapsedFromClock = useCallback(() => {
+    const next =
+      elapsedBaseRef.current +
+      Math.floor((Date.now() - elapsedAnchorRef.current) / 1000);
+    elapsedRef.current = next;
+    setElapsed(next);
+  }, []);
+
+  const syncRestFromClock = useCallback(() => {
+    const endAt = restEndsAtRef.current;
+    if (endAt == null) return;
+    const next = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    setRestLeft(next);
+    if (next <= 0) {
+      restEndsAtRef.current = null;
+    }
+  }, []);
+
+  const startRestTimer = useCallback((seconds: number) => {
+    restEndsAtRef.current = Date.now() + seconds * 1000;
+    setRestLeft(seconds);
+  }, []);
 
   const hydrateFromSession = useCallback((data: WorkoutSessionPayload) => {
     setPayload(data);
-    setElapsed(data.session.elapsedSeconds);
+    elapsedBaseRef.current = data.session.elapsedSeconds;
+    elapsedAnchorRef.current = Date.now();
     elapsedRef.current = data.session.elapsedSeconds;
+    setElapsed(data.session.elapsedSeconds);
     setDraftSessionNotes(data.session.sessionNotes ?? "");
 
     const w: Record<number, string> = {};
@@ -188,21 +217,22 @@ export default function WorkoutSessionScreen() {
   );
 
   useEffect(() => {
-    const t = setInterval(() => {
-      setElapsed((e) => {
-        const next = e + 1;
-        elapsedRef.current = next;
-        return next;
-      });
-    }, 1000);
-    return () => clearInterval(t);
-  }, []);
-
-  useEffect(() => {
-    if (restLeft <= 0) return;
-    const t = setInterval(() => setRestLeft((r) => Math.max(0, r - 1)), 1000);
-    return () => clearInterval(t);
-  }, [restLeft]);
+    const tick = () => {
+      syncElapsedFromClock();
+      syncRestFromClock();
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        tick();
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [syncElapsedFromClock, syncRestFromClock]);
 
   const unit = payload?.weightUnit ?? preferredWeightUnit;
   const ghostPhColor = ghostPlaceholderColor(colors.muted);
@@ -280,7 +310,7 @@ export default function WorkoutSessionScreen() {
         elapsedSeconds: elapsedRef.current,
       });
       if (completed) {
-        setRestLeft(ex.restSeconds || 90);
+        startRestTimer(ex.restSeconds || 90);
       }
     } catch (err) {
       setPayload(previousPayload);
@@ -752,7 +782,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 10,
     minHeight: 56,
-    fontSize: 14,
+    fontSize: 16,
     textAlignVertical: "top",
   },
   statsRow: {
@@ -782,7 +812,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 16,
     minHeight: 40,
     textAlignVertical: "top",
   },
@@ -829,7 +859,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 8,
     paddingVertical: 8,
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: "600",
     textAlign: "center",
     minHeight: 40,
@@ -840,7 +870,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
-    fontSize: 14,
+    fontSize: 16,
     minHeight: 40,
   },
   footer: {
