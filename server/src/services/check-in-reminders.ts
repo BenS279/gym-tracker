@@ -75,8 +75,17 @@ function zonedNowParts(date: Date, timeZone: string) {
     Sat: 6,
   };
   const weekday = weekdayMap[get("weekday")] ?? 0;
-  const hour = Number(get("hour"));
+  let hour = Number(get("hour"));
   const minute = Number(get("minute"));
+  if (hour === 24) hour = 0;
+  if (!Number.isFinite(hour) || hour < 0 || hour > 23) hour = 0;
+  if (!Number.isFinite(minute) || minute < 0 || minute > 59) {
+    return {
+      weekday,
+      minutes: hour * 60,
+      dateIso: `${get("year")}-${get("month")}-${get("day")}`,
+    };
+  }
   const y = get("year");
   const mo = get("month");
   const d = get("day");
@@ -87,8 +96,8 @@ function zonedNowParts(date: Date, timeZone: string) {
   };
 }
 
-function timeInReminderWindow(nowMinutes: number, targetMinutes: number, windowMinutes = 15): boolean {
-  return nowMinutes >= targetMinutes && nowMinutes < targetMinutes + windowMinutes;
+function isReminderDueNow(nowMinutes: number, targetMinutes: number): boolean {
+  return nowMinutes >= targetMinutes;
 }
 
 /** 0 = Sunday … 6 = Saturday. Avoid `|| default` — Sunday is 0. */
@@ -100,7 +109,7 @@ function normalizeWeeklyCheckInDay(value: unknown, defaultDay = 1): number {
 }
 
 const reminderUserThrottle = new Map<string, number>();
-const REMINDER_USER_THROTTLE_MS = 2 * 60 * 1000;
+const REMINDER_USER_THROTTLE_MS = 60 * 1000;
 
 function shouldRunReminderCheckForUser(userId: string, nowMs: number): boolean {
   const last = reminderUserThrottle.get(userId) ?? 0;
@@ -237,35 +246,11 @@ async function markReminderSent(
 }
 
 async function hasDailyCheckInForDate(clientId: string, dateIso: string): Promise<boolean> {
-  const res = await query<{
-    submitted_at: Date | null;
-    weight_kg: string | null;
-    steps: number | null;
-    cardio_calories: string | null;
-    trained_today: boolean | null;
-    daily_energy: number | null;
-    offplan_meal: string | null;
-    notes: string | null;
-    custom_fields_json: unknown;
-  }>(
-    `SELECT submitted_at, weight_kg, steps, cardio_calories, trained_today,
-            daily_energy, offplan_meal, notes, custom_fields_json
-     FROM daily_log WHERE user_id = $1 AND date = $2::date LIMIT 1`,
+  const res = await query<{ submitted_at: Date | null }>(
+    `SELECT submitted_at FROM daily_log WHERE user_id = $1 AND date = $2::date LIMIT 1`,
     [clientId, dateIso]
   );
-  const row = res.rows[0];
-  if (!row) return false;
-  if (row.submitted_at) return true;
-  if (row.weight_kg != null || row.steps != null || row.cardio_calories != null) return true;
-  if (row.trained_today != null || row.daily_energy != null) return true;
-  if (row.offplan_meal || row.notes) return true;
-  const custom = row.custom_fields_json;
-  if (custom && typeof custom === "object" && !Array.isArray(custom)) {
-    return Object.values(custom as Record<string, unknown>).some(
-      (v) => v != null && v !== ""
-    );
-  }
-  return false;
+  return Boolean(res.rows[0]?.submitted_at);
 }
 
 async function hasWeeklyCheckInForWeek(clientId: string, weekStart: string): Promise<boolean> {
@@ -309,21 +294,16 @@ async function processReminderRow(
     weekly_check_in_day: number;
   },
   zoned: ReturnType<typeof zonedNowParts>,
-  weekStart: string,
-  options: { useDayWindow: boolean }
+  weekStart: string
 ): Promise<number> {
   let sent = 0;
   const clientId = row.client_id;
-  const timeOk = (target: number) =>
-    options.useDayWindow
-      ? zoned.minutes >= target
-      : timeInReminderWindow(zoned.minutes, target);
 
   if (row.daily_check_in_reminder_enabled) {
     const target = parseTimeToMinutes(formatTimeFromDb(row.daily_check_in_reminder_time));
     if (
       target != null &&
-      timeOk(target) &&
+      isReminderDueNow(zoned.minutes, target) &&
       !(await reminderAlreadySent(clientId, "daily", zoned.dateIso)) &&
       !(await hasDailyCheckInForDate(clientId, zoned.dateIso))
     ) {
@@ -338,7 +318,7 @@ async function processReminderRow(
     if (
       zoned.weekday === weeklyDay &&
       target != null &&
-      timeOk(target) &&
+      isReminderDueNow(zoned.minutes, target) &&
       !(await reminderAlreadySent(clientId, "weekly", weekStart)) &&
       !(await hasWeeklyCheckInForWeek(clientId, weekStart))
     ) {
@@ -383,7 +363,7 @@ export async function processCheckInRemindersForUser(
   const row = res.rows[0];
   if (!row) return { sent: 0 };
 
-  const sent = await processReminderRow(row, zoned, weekStart, { useDayWindow: true });
+  const sent = await processReminderRow(row, zoned, weekStart);
   return { sent };
 }
 
@@ -421,7 +401,11 @@ export async function processCheckInReminders(now = new Date()): Promise<{ sent:
   let sent = 0;
 
   for (const row of res.rows) {
-    sent += await processReminderRow(row, zoned, weekStart, { useDayWindow: false });
+    try {
+      sent += await processReminderRow(row, zoned, weekStart);
+    } catch (err) {
+      console.error(`check-in reminder failed for client ${row.client_id}:`, err);
+    }
   }
 
   return { sent };
