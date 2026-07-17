@@ -655,58 +655,7 @@ export async function appendRoadmapChangeNotes(
   lines: string[],
   devDateHeader?: string
 ): Promise<void> {
-  if (lines.length === 0) return;
-  if (!(await coachingRoadmapTableExists())) return;
-
-  const today = effectiveTodayIso(devDateHeader);
-  const res = await query<{ roadmap_json: unknown }>(
-    "SELECT roadmap_json FROM coaching_roadmap WHERE user_id = $1 LIMIT 1",
-    [userId]
-  );
-
-  const defaultRoadmap = () => ({
-    startDate: mondayOnOrBefore(today),
-    weekCount: 52,
-    weeks: {} as Record<string, Record<string, unknown>>,
-    planChangesApplyTo: "current_week" as const,
-  });
-
-  const roadmap =
-    res.rows[0]?.roadmap_json && typeof res.rows[0].roadmap_json === "object"
-      ? (res.rows[0].roadmap_json as {
-          startDate?: string;
-          weekCount?: number;
-          weeks?: Record<string, Record<string, unknown>>;
-          planChangesApplyTo?: unknown;
-        })
-      : defaultRoadmap();
-
-  let startDate = String(roadmap.startDate ?? "").trim();
-  if (!isValidDateIso(startDate)) {
-    startDate = mondayOnOrBefore(today);
-    roadmap.startDate = startDate;
-  }
-
-  const applyTo = planChangesApplyToFromRoadmap(roadmap);
-  const weekStart = resolvePlanChangesWeekStart(startDate, today, applyTo);
-  if (!roadmap.weeks || typeof roadmap.weeks !== "object") {
-    roadmap.weeks = {};
-  }
-
-  const existing = (roadmap.weeks[weekStart] ?? {
-    phase: "fat_loss",
-    trainingDays: 5,
-    notes: "",
-  }) as Record<string, unknown>;
-
-  const prevNotes = String(existing.notes ?? "").trim();
-  const block = lines.join("\n");
-  const notes = prevNotes ? `${prevNotes}\n${block}` : block;
-
-  roadmap.weeks[weekStart] = {
-    ...existing,
-    notes: notes.slice(0, 8000),
-  };
-
-  await upsertUserJson("coaching_roadmap", userId, roadmap);
+  void userId;
+  void lines;
+  void devDateHeader;
 }

@@ -55,12 +55,13 @@ export function NavCard({
           styles.iconWrap,
           compact ? styles.iconWrapCompact : null,
           large ? styles.iconWrapLarge : null,
+          halfWidth ? styles.iconWrapHalf : null,
           { backgroundColor: iconBg },
         ]}
       >
         <Ionicons
           name={icon}
-          size={compact ? 20 : large ? 28 : 24}
+          size={compact || halfWidth ? 22 : large ? 28 : 24}
           color={tint}
         />
       </View>
@@ -70,16 +71,17 @@ export function NavCard({
             styles.title,
             compact ? styles.titleCompact : null,
             large ? styles.titleLarge : null,
+            halfWidth ? styles.titleHalf : null,
             { color: colors.text },
           ]}
           numberOfLines={halfWidth ? 2 : compact ? 1 : undefined}
         >
           {title}
         </Text>
-        {description ? (
+        {description && !halfWidth ? (
           <Text
             style={[styles.desc, { color: colors.muted }]}
-            numberOfLines={halfWidth ? 3 : undefined}
+            numberOfLines={undefined}
           >
             {description}
           </Text>
@@ -122,11 +124,13 @@ const styles = StyleSheet.create({
   cardHalf: {
     flex: 1,
     minWidth: 0,
-    minHeight: 72,
+    minHeight: 108,
     flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 8,
-    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
   },
   iconWrap: {
     width: 48,
@@ -145,12 +149,19 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 16,
   },
+  iconWrapHalf: {
+    width: 44,
+    height: 44,
+    borderRadius: 13,
+  },
   body: {
     flex: 1,
     gap: 2,
   },
   bodyHalf: {
     alignSelf: "stretch",
+    alignItems: "center",
+    flex: 0,
   },
   title: {
     fontSize: 16,
@@ -162,6 +173,11 @@ const styles = StyleSheet.create({
   },
   titleLarge: {
     fontSize: 18,
+  },
+  titleHalf: {
+    fontSize: 13,
+    lineHeight: 17,
+    textAlign: "center",
   },
   desc: {
     fontSize: 13,

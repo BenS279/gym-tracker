@@ -85,25 +85,68 @@ export function DailyCheckInWidget({
         { shadowColor: colors.shadow },
       ]}
     >
-      {!sideBySide ? (
+      {!sideBySide && compact ? (
+        <View style={styles.topCompactCentered}>
+          <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+            <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} style={styles.ring}>
+              <Circle
+                cx={ringCenter}
+                cy={ringCenter}
+                r={ringRadius}
+                stroke={colors.streakRingTrack}
+                strokeWidth={5}
+                fill="none"
+              />
+              <Circle
+                cx={ringCenter}
+                cy={ringCenter}
+                r={ringRadius}
+                stroke={colors.streakAccent}
+                strokeWidth={5}
+                fill="none"
+                strokeDasharray={`${ringCirc} ${ringCirc}`}
+                strokeDashoffset={offset}
+                strokeLinecap="round"
+                rotation={-90}
+                origin={`${ringCenter}, ${ringCenter}`}
+              />
+            </Svg>
+            <View style={styles.ringCenter}>
+              <Text style={[styles.count, styles.countCompact, { color: colors.text }]}>{streak}</Text>
+              <Text style={[styles.label, styles.labelCompact, { color: colors.muted }]}>Day Streak</Text>
+            </View>
+            <Text style={styles.flameCompact}>🔥</Text>
+          </View>
+          <View style={styles.copyCompactCentered}>
+            <Text style={[styles.heading, styles.headingCompact, { color: colors.text }]}>{heading}</Text>
+            {!loading && !error ? (
+              <MutedText style={styles.messageCompact} numberOfLines={2}>
+                {message}
+              </MutedText>
+            ) : (
+              <MutedText style={styles.messageCompact}>{message}</MutedText>
+            )}
+          </View>
+        </View>
+      ) : (
+      <>
+      {!sideBySide && !compact ? (
         <Text
           style={[
             styles.widgetTitle,
-            compact ? styles.widgetTitleCompact : null,
             { color: colors.text },
           ]}
         >
           {title}
         </Text>
-      ) : (
+      ) : sideBySide ? (
         <Text style={[styles.widgetTitle, styles.widgetTitleSide, { color: colors.text }]}>
           {title}
         </Text>
-      )}
+      ) : null}
       <View
         style={[
           styles.top,
-          compact && !sideBySide ? styles.topCompact : null,
           sideBySide ? styles.topSideBySide : null,
         ]}
       >
@@ -135,7 +178,6 @@ export function DailyCheckInWidget({
             <Text
               style={[
                 styles.count,
-                tight ? styles.countCompact : null,
                 sideBySide ? styles.countSide : null,
                 large && !sideBySide ? styles.countLarge : null,
                 { color: colors.text },
@@ -149,19 +191,17 @@ export function DailyCheckInWidget({
           </View>
           {!tight ? <Text style={styles.flame}>🔥</Text> : null}
         </View>
-        {!sideBySide && !compact ? (
+        {!sideBySide ? (
         <View style={styles.copy}>
           <Text style={[styles.heading, large ? styles.headingLarge : null, { color: colors.text }]}>
             {heading}
           </Text>
           <MutedText style={styles.message}>{message}</MutedText>
         </View>
-        ) : !sideBySide ? (
-        <View style={styles.copy}>
-          <Text style={[styles.heading, styles.headingCompact, { color: colors.text }]}>{heading}</Text>
-        </View>
         ) : null}
       </View>
+      </>
+      )}
       <Pressable
         onPress={() => router.push("/check-in")}
         style={({ pressed }) => [
@@ -222,8 +262,8 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   cardCompact: {
-    padding: 12,
-    gap: 10,
+    padding: 14,
+    gap: 12,
     borderRadius: 16,
   },
   cardLarge: {
@@ -270,6 +310,32 @@ const styles = StyleSheet.create({
   },
   widgetTitleCompact: {
     fontSize: 11,
+  },
+  topCompactCentered: {
+    alignItems: "center",
+    gap: 10,
+  },
+  copyCompactCentered: {
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  messageCompact: {
+    fontSize: 12,
+    lineHeight: 17,
+    textAlign: "center",
+  },
+  labelCompact: {
+    fontSize: 10,
+    marginTop: 1,
+  },
+  flameCompact: {
+    position: "absolute",
+    bottom: -4,
+    left: "50%",
+    marginLeft: -8,
+    fontSize: 15,
+    lineHeight: 15,
   },
   topCompact: {
     gap: 10,

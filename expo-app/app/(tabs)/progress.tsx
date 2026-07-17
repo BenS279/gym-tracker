@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AppHeader } from "../../src/components/AppHeader";
 import { Card } from "../../src/components/Card";
@@ -103,9 +103,18 @@ export default function ProgressScreen() {
             </MutedText>
             {stats.recentWorkouts.length ? (
               stats.recentWorkouts.map((workout) => (
-                <View
+                <Pressable
                   key={workout.id}
-                  style={[styles.workoutRow, { borderBottomColor: colors.border }]}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/workout-programs/log",
+                      params: { sessionId: String(workout.id) },
+                    } as Href)
+                  }
+                  style={({ pressed }) => [
+                    styles.workoutRow,
+                    { borderBottomColor: colors.border, opacity: pressed ? 0.75 : 1 },
+                  ]}
                 >
                   <View style={[styles.workoutIcon, { backgroundColor: `${colors.accent}18` }]}>
                     <Ionicons name="fitness-outline" size={18} color={colors.accent} />
@@ -119,7 +128,8 @@ export default function ProgressScreen() {
                       {formatWorkoutDuration(workout.elapsedSeconds)}
                     </MutedText>
                   </View>
-                </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+                </Pressable>
               ))
             ) : (
               <MutedText>No completed workouts yet.</MutedText>

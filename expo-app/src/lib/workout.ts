@@ -263,6 +263,10 @@ export async function fetchActiveSession() {
   return data as WorkoutSessionPayload;
 }
 
+export async function fetchWorkoutSession(sessionId: number) {
+  return apiFetch<WorkoutSessionPayload>(`/workout-sessions.php?id=${sessionId}`);
+}
+
 export async function startWorkout(programDayId: number) {
   return apiFetch<WorkoutSessionPayload>("/workout-sessions.php", {
     method: "POST",

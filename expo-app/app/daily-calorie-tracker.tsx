@@ -19,7 +19,6 @@ import { MacroSummaryGrid, type MacroSummaryItem } from "../src/components/Macro
 import { MealPlanDayToggle } from "../src/components/MealPlanDayToggle";
 import { MutedText } from "../src/components/MutedText";
 import { Screen } from "../src/components/Screen";
-import { SectionTitle } from "../src/components/SectionTitle";
 import { MealPlanPickerModal } from "../src/components/MealPlanPickerModal";
 import { confirmAction } from "../src/lib/confirm";
 import {
@@ -468,25 +467,22 @@ export default function DailyCalorieTrackerScreen() {
         back
       />
 
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Today&apos;s progress</SectionTitle>
-        <MutedText style={styles.dateLabel}>Date</MutedText>
-        <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
-        <View style={styles.progressBlock}>
-          <CalorieProgressSummary
-            consumed={consumedTotals}
-            target={hasPlanTarget ? targetTotals : null}
-          />
+      <Card style={styles.topCard}>
+        <View style={styles.topRow}>
+          <View style={styles.dateBlock}>
+            <MutedText style={styles.inlineLabel}>Date</MutedText>
+            <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
+          </View>
         </View>
-        {hint ? <MutedText error={hintError} style={{ marginTop: 10 }}>{hint}</MutedText> : null}
-      </Card>
-
-      <Card>
-        <SectionTitle style={{ marginBottom: 8 }}>Select day</SectionTitle>
-        <MealPlanDayToggle value={targetPlan} onChange={(v) => void handleTargetPlanChange(v)} />
-        <MutedText style={{ marginTop: 8 }}>
-          Choose training or rest day for your calorie goal. Your choice is saved for this date.
-        </MutedText>
+        <CalorieProgressSummary
+          compact
+          consumed={consumedTotals}
+          target={hasPlanTarget ? targetTotals : null}
+        />
+        <View style={styles.dayToggleBlock}>
+          <MealPlanDayToggle compact value={targetPlan} onChange={(v) => void handleTargetPlanChange(v)} />
+        </View>
+        {hint ? <MutedText error={hintError} style={{ marginTop: 6 }}>{hint}</MutedText> : null}
       </Card>
 
       {!loading &&
@@ -730,12 +726,28 @@ export default function DailyCalorieTrackerScreen() {
 }
 
 const styles = StyleSheet.create({
-  dateLabel: {
-    fontSize: 12,
-    marginBottom: 6,
+  topCard: {
+    gap: 10,
+    paddingVertical: 12,
   },
-  progressBlock: {
-    marginTop: 14,
+  topRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  dateBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  inlineLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
+  dayToggleBlock: {
+    marginTop: 2,
   },
   mealHeader: {
     flexDirection: "row",

@@ -110,7 +110,8 @@ export function WeeklyHabitsGrid({
 
   if (sourcedRows) {
     return (
-      <View style={[styles.table, { borderColor: colors.border }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <View style={[styles.table, { borderColor: colors.border, minWidth: compact ? 640 : undefined }]}>
         <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
           <View style={styles.labelCol}>
             <Text style={[styles.headText, { color: colors.muted }]}> </Text>
@@ -168,8 +169,9 @@ export function WeeklyHabitsGrid({
                           ? { color: colors.text, fontWeight: "700" }
                           : { color: colors.muted },
                       ]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
                     >
                       {filled ? text : "—"}
                     </Text>
@@ -184,7 +186,8 @@ export function WeeklyHabitsGrid({
                     { color: colors.accent },
                   ]}
                   numberOfLines={2}
-                  ellipsizeMode="tail"
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                 >
                   {row.average || "—"}
                 </Text>
@@ -193,12 +196,14 @@ export function WeeklyHabitsGrid({
           );
         })}
       </View>
+      </ScrollView>
     );
   }
 
   return (
     <>
-      <View style={[styles.table, { borderColor: colors.border }]}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      <View style={[styles.table, { borderColor: colors.border, minWidth: compact ? 640 : undefined }]}>
         <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
           <View style={styles.labelCol}>
             <Text style={[styles.headText, { color: colors.muted }]}> </Text>
@@ -283,8 +288,9 @@ export function WeeklyHabitsGrid({
                           ? { color: colors.text, fontWeight: "700" }
                           : { color: colors.muted },
                       ]}
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
+                      numberOfLines={2}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
                     >
                       {filled ? text : "—"}
                     </Text>
@@ -299,8 +305,9 @@ export function WeeklyHabitsGrid({
                     compact && styles.avgCellCompact,
                     { color: colors.accent },
                   ]}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                 >
                   {formatAvg(field, entries, bodyweightUnit) || "—"}
                 </Text>
@@ -309,6 +316,7 @@ export function WeeklyHabitsGrid({
           );
         })}
       </View>
+      </ScrollView>
 
       <TextNotePopup popup={textPopup} onClose={() => setTextPopup(null)} />
     </>
@@ -316,12 +324,15 @@ export function WeeklyHabitsGrid({
 }
 
 const COL = {
-  label: 2.3,
-  day: 1,
-  avg: 1.05,
+  label: 1.8,
+  day: 0.85,
+  avg: 0.9,
 } as const;
 
 const styles = StyleSheet.create({
+  scrollContent: {
+    flexGrow: 1,
+  },
   table: {
     width: "100%",
     borderRadius: 12,
@@ -349,14 +360,14 @@ const styles = StyleSheet.create({
   },
   dayCol: {
     flex: COL.day,
-    minWidth: 0,
+    minWidth: 44,
     paddingHorizontal: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   avgCol: {
     flex: COL.avg,
-    minWidth: 0,
+    minWidth: 48,
     paddingLeft: 2,
     alignItems: "center",
     justifyContent: "center",

@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import {
   BACKGROUND_COLOR_OPTIONS,
   BUTTON_COLOR_OPTIONS,
   BUTTON_TEXT_COLOR_OPTIONS,
+  normalizeHex,
   normalizeSettings,
   PRESETS,
   TITLE_COLOR_OPTIONS,
@@ -12,7 +14,6 @@ import {
 import { useTheme } from "../../theme/ThemeContext";
 import { Card } from "../Card";
 import { ColorSwatchPicker } from "../ColorSwatchPicker";
-import { GhostButton } from "../GhostButton";
 import { MutedText } from "../MutedText";
 import { PrimaryButton } from "../PrimaryButton";
 import { SettingsSectionHeader } from "../SettingsSectionHeader";
@@ -41,10 +42,6 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
     [applySettings]
   );
 
-  const setMode = (mode: "dark" | "light") => {
-    updateDraft({ ...draft, mode });
-  };
-
   const save = async () => {
     setSaving(true);
     setHint("");
@@ -59,7 +56,7 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
     }
   };
 
-  const preset = PRESETS[draft.mode];
+  const preset = PRESETS.light;
 
   return (
     <Card>
@@ -68,32 +65,17 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
         actions={<PrimaryButton title="Save theme" onPress={save} loading={saving} />}
       />
       <MutedText style={{ marginTop: 8 }}>
-        Choose light or dark mode, then pick background, button, title, and button text colours
-        from the palettes below.
+        Pick background, button, title, and button text colours from the palettes below, or choose
+        your own custom colour.
       </MutedText>
-
-      <MutedText style={styles.fieldLabel}>Theme mode</MutedText>
-      <View style={styles.modeRow}>
-        <GhostButton
-          title="Dark"
-          active={draft.mode === "dark"}
-          onPress={() => setMode("dark")}
-          style={styles.modeBtn}
-        />
-        <GhostButton
-          title="Light"
-          active={draft.mode === "light"}
-          onPress={() => setMode("light")}
-          style={styles.modeBtn}
-        />
-      </View>
 
       <ColorSwatchPicker
         label="Background colour"
         value={draft.backgroundColor}
-        options={BACKGROUND_COLOR_OPTIONS[draft.mode]}
+        options={BACKGROUND_COLOR_OPTIONS.light}
         defaultPreview={preset.bg}
         onChange={(backgroundColor) => updateDraft({ ...draft, backgroundColor })}
+        allowCustom
       />
 
       <ColorSwatchPicker
@@ -102,14 +84,16 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
         options={BUTTON_COLOR_OPTIONS}
         defaultPreview={preset.buttonBg}
         onChange={(buttonColor) => updateDraft({ ...draft, buttonColor })}
+        allowCustom
       />
 
       <ColorSwatchPicker
         label="Title text colour"
         value={draft.titleColor}
-        options={TITLE_COLOR_OPTIONS[draft.mode]}
+        options={TITLE_COLOR_OPTIONS.light}
         defaultPreview={preset.text}
         onChange={(titleColor) => updateDraft({ ...draft, titleColor })}
+        allowCustom
       />
 
       <ColorSwatchPicker
@@ -118,15 +102,10 @@ export function AppearanceSection({ onSaved }: AppearanceSectionProps) {
         options={BUTTON_TEXT_COLOR_OPTIONS}
         defaultPreview={preset.buttonText}
         onChange={(buttonTextColor) => updateDraft({ ...draft, buttonTextColor })}
+        allowCustom
       />
 
       {hint ? <MutedText error={hintError}>{hint}</MutedText> : null}
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  fieldLabel: { marginTop: 12, marginBottom: 6 },
-  modeRow: { flexDirection: "row", gap: 8, marginBottom: 8 },
-  modeBtn: { flex: 1 },
-});

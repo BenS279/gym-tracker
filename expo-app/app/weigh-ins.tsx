@@ -11,6 +11,7 @@ import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import { WeighInLogbookTable } from "../src/components/WeighInLogbookTable";
 import { type DailyLogEntry } from "../src/lib/dailyFormConfig";
+import { hasDailyCheckInOnHome } from "../src/lib/clientAppConfig";
 import * as DevDate from "../src/lib/devDate";
 import { buildWeighInLogbook } from "../src/lib/weighInLogbook";
 import {
@@ -19,12 +20,16 @@ import {
   bodyweightUnitLabel,
   kgToBodyweightDisplay,
 } from "../src/lib/units";
+import { useClientApp } from "../src/theme/ClientAppContext";
 import { useUnits } from "../src/theme/UnitsContext";
 import { useColors } from "../src/theme/ThemeContext";
+import { Link } from "expo-router";
 
 export default function WeighInsScreen() {
   const colors = useColors();
+  const { config } = useClientApp();
   const { bodyweightUnit } = useUnits();
+  const dailyCheckInOnHome = useMemo(() => hasDailyCheckInOnHome(config), [config]);
   const [date, setDate] = useState("");
   const [maxDate, setMaxDate] = useState("");
   const [weightInput, setWeightInput] = useState("");
@@ -114,44 +119,56 @@ export default function WeighInsScreen() {
     <Screen>
       <AppHeader title="Logbook" subtitle="Weigh-ins" back />
 
-      <Card>
-        <SectionTitle style={{ marginBottom: 10 }}>Daily weigh in</SectionTitle>
-        <View style={styles.field}>
-          <MutedText style={styles.fieldLabel}>Date</MutedText>
-          <CheckInDateField value={date} maxDate={maxDate} onChange={handleDateChange} />
-        </View>
-        <View style={styles.field}>
-          <MutedText style={styles.fieldLabel}>
-            Weight ({bodyweightUnitLabel(bodyweightUnit)})
-          </MutedText>
-          <TextInput
-            style={[
-              styles.input,
-              {
-                color: colors.text,
-                backgroundColor: colors.inputBg,
-                borderColor: colors.border,
-              },
-            ]}
-            value={weightInput}
-            onChangeText={setWeightInput}
-            keyboardType="decimal-pad"
-            placeholder={bodyweightPlaceholder(bodyweightUnit)}
-            placeholderTextColor={colors.muted}
+      {!dailyCheckInOnHome ? (
+        <Card>
+          <SectionTitle style={{ marginBottom: 10 }}>Daily weigh in</SectionTitle>
+          <View style={styles.field}>
+            <MutedText style={styles.fieldLabel}>Date</MutedText>
+            <CheckInDateField value={date} maxDate={maxDate} onChange={handleDateChange} />
+          </View>
+          <View style={styles.field}>
+            <MutedText style={styles.fieldLabel}>
+              Weight ({bodyweightUnitLabel(bodyweightUnit)})
+            </MutedText>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  color: colors.text,
+                  backgroundColor: colors.inputBg,
+                  borderColor: colors.border,
+                },
+              ]}
+              value={weightInput}
+              onChangeText={setWeightInput}
+              keyboardType="decimal-pad"
+              placeholder={bodyweightPlaceholder(bodyweightUnit)}
+              placeholderTextColor={colors.muted}
+            />
+          </View>
+          <PrimaryButton
+            title="Submit"
+            onPress={() => void submitWeight()}
+            loading={saving}
+            style={styles.submitBtn}
           />
-        </View>
-        <PrimaryButton
-          title="Submit"
-          onPress={() => void submitWeight()}
-          loading={saving}
-          style={styles.submitBtn}
-        />
-        {hint ? (
-          <MutedText error={hintError} style={{ marginTop: 8 }}>
-            {hint}
+          {hint ? (
+            <MutedText error={hintError} style={{ marginTop: 8 }}>
+              {hint}
+            </MutedText>
+          ) : null}
+        </Card>
+      ) : (
+        <Card>
+          <MutedText>
+            Log your weight via{" "}
+            <Link href="/check-in" style={{ color: colors.accent }}>
+              Daily Check in
+            </Link>
+            .
           </MutedText>
-        ) : null}
-      </Card>
+        </Card>
+      )}
 
       {!loading ? (
         <WeighInLogbookTable months={logbookMonths} />

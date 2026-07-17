@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { ThemeColorOption, isThemeColorOption, normalizeHex } from "../theme/colors";
 import { useColors } from "../theme/ThemeContext";
 import { MutedText } from "./MutedText";
@@ -11,6 +11,7 @@ interface ColorSwatchPickerProps {
   options: ThemeColorOption[];
   defaultPreview: string;
   onChange: (color: string) => void;
+  allowCustom?: boolean;
 }
 
 function swatchFill(option: ThemeColorOption, defaultPreview: string): string {
@@ -37,9 +38,21 @@ export function ColorSwatchPicker({
   options,
   defaultPreview,
   onChange,
+  allowCustom = false,
 }: ColorSwatchPickerProps) {
   const colors = useColors();
+  const [customOpen, setCustomOpen] = useState(false);
+  const [customDraft, setCustomDraft] = useState("");
   const hasKnownSelection = isThemeColorOption(value, options);
+  const customSelected = allowCustom && value && !hasKnownSelection;
+
+  const applyCustom = () => {
+    const normalized = normalizeHex(customDraft || value);
+    if (normalized) {
+      onChange(normalized);
+      setCustomOpen(false);
+    }
+  };
 
   return (
     <View style={styles.wrap}>
@@ -56,7 +69,10 @@ export function ColorSwatchPicker({
               accessibilityRole="button"
               accessibilityLabel={option.label}
               accessibilityState={{ selected }}
-              onPress={() => onChange(option.color)}
+              onPress={() => {
+                setCustomOpen(false);
+                onChange(option.color);
+              }}
               style={({ pressed }) => [
                 styles.swatchOuter,
                 selected && { borderColor: colors.accent, borderWidth: 2 },
@@ -80,11 +96,72 @@ export function ColorSwatchPicker({
             </Pressable>
           );
         })}
+        {allowCustom ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Custom colour"
+            accessibilityState={{ selected: customSelected }}
+            onPress={() => {
+              setCustomDraft(value || "");
+              setCustomOpen((open) => !open);
+            }}
+            style={({ pressed }) => [
+              styles.swatchOuter,
+              customSelected && { borderColor: colors.accent, borderWidth: 2 },
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View
+              style={[
+                styles.swatch,
+                customSelected
+                  ? { backgroundColor: value }
+                  : styles.customSwatch,
+              ]}
+            >
+              {customSelected ? (
+                <Ionicons name="checkmark" size={18} color={checkColor(value)} />
+              ) : (
+                <Ionicons name="color-palette-outline" size={18} color={colors.muted} />
+              )}
+            </View>
+            <MutedText style={styles.optionLabel} numberOfLines={1}>
+              Custom
+            </MutedText>
+          </Pressable>
+        ) : null}
       </View>
-      {!hasKnownSelection && value ? (
-        <MutedText style={styles.hint}>
-          Saved custom colour is active. Pick a swatch below to replace it.
-        </MutedText>
+      {allowCustom && customOpen ? (
+        <View style={styles.customRow}>
+          <TextInput
+            style={[
+              styles.customInput,
+              {
+                color: colors.text,
+                borderColor: colors.border,
+                backgroundColor: colors.inputBg,
+              },
+            ]}
+            value={customDraft}
+            onChangeText={setCustomDraft}
+            placeholder="#8b5cf6"
+            placeholderTextColor={colors.muted}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={7}
+          />
+          <Pressable
+            onPress={applyCustom}
+            style={[styles.customApply, { backgroundColor: colors.accent }]}
+            accessibilityRole="button"
+            accessibilityLabel="Apply custom colour"
+          >
+            <Ionicons name="checkmark" size={20} color="#fff" />
+          </Pressable>
+        </View>
+      ) : null}
+      {customSelected && !customOpen ? (
+        <MutedText style={styles.hint}>Custom colour active. Tap Custom to change it.</MutedText>
       ) : null}
     </View>
   );
@@ -122,10 +199,37 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     borderColor: "rgba(127, 127, 127, 0.45)",
   },
+  customSwatch: {
+    borderWidth: 1,
+    borderColor: "rgba(127, 127, 127, 0.35)",
+    backgroundColor: "transparent",
+  },
   optionLabel: {
     marginTop: 4,
     fontSize: 11,
     textAlign: "center",
+  },
+  customRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+  },
+  customInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 16,
+    minHeight: 44,
+  },
+  customApply: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   hint: {
     marginTop: 8,

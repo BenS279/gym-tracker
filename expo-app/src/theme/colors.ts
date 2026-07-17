@@ -184,9 +184,8 @@ export function normalizeSettings(raw: unknown): ThemeSettings {
   const base = defaultSettings();
   if (!raw || typeof raw !== "object") return base;
   const obj = raw as Partial<ThemeSettings>;
-  const mode = obj.mode === "light" ? "light" : "dark";
   return {
-    mode,
+    mode: "light",
     backgroundColor: normalizeHex(obj.backgroundColor),
     buttonColor: normalizeHex(obj.buttonColor),
     titleColor: normalizeHex(obj.titleColor),

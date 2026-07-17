@@ -19,7 +19,9 @@ export interface WeighInLogbookMonth {
 
 const MIN_WEIGHT_KG = 25;
 const MAX_WEIGHT_KG = 400;
+/** Happy Scale-style exponential smoothing half-life (days). */
 const SMOOTHING_HALF_LIFE_DAYS = 7;
+const WEEKLY_RATE_WINDOW_DAYS = 7;
 const MIN_RATE_DISPLAY = 0.05;
 
 function parseISODate(iso: string): Date {
@@ -30,6 +32,15 @@ function parseISODate(iso: string): Date {
 function daysBetween(later: string, earlier: string): number {
   const msPerDay = 1000 * 60 * 60 * 24;
   return Math.round((parseISODate(later).getTime() - parseISODate(earlier).getTime()) / msPerDay);
+}
+
+function addDays(iso: string, days: number): string {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 function smoothingFactor(daysSince: number): number {
@@ -48,6 +59,30 @@ function toWeeklyRateDisplay(rateKg: number | null, unit: BodyweightUnit): numbe
   const displayAbs = kgToBodyweightDisplay(Math.abs(rateKg), unit);
   if (displayAbs == null || displayAbs < MIN_RATE_DISPLAY) return null;
   return rateKg > 0 ? displayAbs : -displayAbs;
+}
+
+/** Interpolate trend on the exponential-smoothed line at a past calendar date. */
+function trendKgAtDate(
+  history: Array<{ date: string; trendKg: number }>,
+  targetDate: string
+): number | null {
+  if (history.length === 0) return null;
+  if (targetDate <= history[0].date) return history[0].trendKg;
+  const last = history[history.length - 1];
+  if (targetDate >= last.date) return last.trendKg;
+
+  for (let i = 1; i < history.length; i += 1) {
+    const prev = history[i - 1];
+    const next = history[i];
+    if (targetDate > prev.date && targetDate <= next.date) {
+      const span = daysBetween(next.date, prev.date);
+      if (span <= 0) return next.trendKg;
+      const elapsed = daysBetween(targetDate, prev.date);
+      const ratio = elapsed / span;
+      return prev.trendKg + (next.trendKg - prev.trendKg) * ratio;
+    }
+  }
+  return last.trendKg;
 }
 
 export function formatWeighInValue(value: number): string {
@@ -98,8 +133,16 @@ export function buildWeighInLogbook(
       const daysSince = daysBetween(date, prev.date);
       const alpha = smoothingFactor(daysSince);
       trendKg = prev.trendKg + alpha * (weightKg - prev.trendKg);
-      if (daysSince > 0) {
-        weeklyRateKg = ((trendKg - prev.trendKg) / daysSince) * 7;
+
+      const history = computed.map((row) => ({ date: row.date, trendKg: row.trendKg }));
+      history.push({ date, trendKg });
+      const compareDate = addDays(date, -WEEKLY_RATE_WINDOW_DAYS);
+      const earliest = history[0]?.date;
+      if (earliest && daysBetween(date, earliest) >= WEEKLY_RATE_WINDOW_DAYS) {
+        const pastTrend = trendKgAtDate(history.slice(0, -1), compareDate);
+        if (pastTrend != null) {
+          weeklyRateKg = trendKg - pastTrend;
+        }
       }
     }
 

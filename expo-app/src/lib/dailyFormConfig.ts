@@ -558,7 +558,7 @@ function formatBodyweightAvg(vals: number[], unit: BodyweightUnit): string {
   const avgKg = vals.reduce((s, v) => s + v, 0) / vals.length;
   const display = kgToBodyweightDisplay(avgKg, unit);
   if (display == null) return "";
-  return `${display.toFixed(2)} ${bodyweightUnitLabel(unit).toUpperCase()}`;
+  return display.toFixed(1);
 }
 
 function formatSteps(val: number): string {
@@ -570,7 +570,10 @@ function formatSteps(val: number): string {
 
 function formatStepsAvg(vals: number[]): string {
   if (vals.length === 0) return "";
-  return String(Math.round(vals.reduce((s, v) => s + v, 0) / vals.length));
+  const avg = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
+  if (avg >= 10000) return `${(avg / 1000).toFixed(1)}k`;
+  if (avg >= 1000) return `${Math.round(avg / 100) / 10}k`;
+  return String(avg);
 }
 
 function formatCardio(val: number): string {
