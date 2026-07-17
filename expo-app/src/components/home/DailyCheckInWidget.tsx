@@ -9,9 +9,7 @@ import { checkInCtaBackground, streakCardBackground } from "../../theme/legacySt
 import { CheckInButton, type CheckInButtonVariant } from "./CheckInButton";
 import { MutedText } from "../MutedText";
 
-const FULL_RING_RADIUS = 28;
-const SIDE_RING_RADIUS = 22;
-const LARGE_RING_RADIUS = 36;
+const RING_RADIUS = 36;
 
 interface DailyCheckInWidgetProps {
   title?: string;
@@ -29,7 +27,12 @@ interface DailyCheckInWidgetProps {
   sideBySide?: boolean;
 }
 
+const COMPACT_RING_RADIUS = 28;
+const SIDE_RING_RADIUS = 22;
+const LARGE_RING_RADIUS = 42;
+
 export function DailyCheckInWidget({
+  title = "Daily Check-in",
   streak,
   checkedInToday,
   loading,
@@ -40,13 +43,16 @@ export function DailyCheckInWidget({
   sideBySide = false,
 }: DailyCheckInWidgetProps) {
   const { colors, settings } = useTheme();
+  const tight = sideBySide || compact;
   const ringRadius = sideBySide
     ? SIDE_RING_RADIUS
-    : large
-      ? LARGE_RING_RADIUS
-      : FULL_RING_RADIUS;
+    : compact
+      ? COMPACT_RING_RADIUS
+      : large
+        ? LARGE_RING_RADIUS
+        : RING_RADIUS;
   const ringCirc = 2 * Math.PI * ringRadius;
-  const ringSize = sideBySide ? 56 : large ? 88 : 72;
+  const ringSize = sideBySide ? 56 : compact ? 68 : large ? 100 : 88;
   const ringCenter = ringSize / 2;
   const pct = ringProgress(streak);
   const offset = ringCirc * (1 - pct / 100);
@@ -68,8 +74,9 @@ export function DailyCheckInWidget({
     <View
       style={[
         styles.card,
-        sideBySide ? styles.cardSideBySide : styles.cardFull,
+        compact && !sideBySide ? styles.cardCompact : null,
         large && !sideBySide ? styles.cardLarge : null,
+        sideBySide ? styles.cardSideBySide : null,
         streakCardBackground({
           accent: colors.streakAccent,
           gradientStart: colors.gradientStart,
@@ -78,109 +85,89 @@ export function DailyCheckInWidget({
         { shadowColor: colors.shadow },
       ]}
     >
-      {sideBySide ? (
-        <View style={styles.topSideBySide}>
-          <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
-            <Svg
-              width={ringSize}
-              height={ringSize}
-              viewBox={`0 0 ${ringSize} ${ringSize}`}
-              style={styles.ring}
-            >
-              <Circle
-                cx={ringCenter}
-                cy={ringCenter}
-                r={ringRadius}
-                stroke={colors.streakRingTrack}
-                strokeWidth={5}
-                fill="none"
-              />
-              <Circle
-                cx={ringCenter}
-                cy={ringCenter}
-                r={ringRadius}
-                stroke={colors.streakAccent}
-                strokeWidth={5}
-                fill="none"
-                strokeDasharray={`${ringCirc} ${ringCirc}`}
-                strokeDashoffset={offset}
-                strokeLinecap="round"
-                rotation={-90}
-                origin={`${ringCenter}, ${ringCenter}`}
-              />
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text style={[styles.countSide, { color: colors.text }]}>{streak}</Text>
-            </View>
-          </View>
-        </View>
+      {!sideBySide ? (
+        <Text
+          style={[
+            styles.widgetTitle,
+            compact ? styles.widgetTitleCompact : null,
+            { color: colors.text },
+          ]}
+        >
+          {title}
+        </Text>
       ) : (
-        <View style={styles.topFull}>
-          <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
-            <Svg
-              width={ringSize}
-              height={ringSize}
-              viewBox={`0 0 ${ringSize} ${ringSize}`}
-              style={styles.ring}
-            >
-              <Circle
-                cx={ringCenter}
-                cy={ringCenter}
-                r={ringRadius}
-                stroke={colors.streakRingTrack}
-                strokeWidth={5}
-                fill="none"
-              />
-              <Circle
-                cx={ringCenter}
-                cy={ringCenter}
-                r={ringRadius}
-                stroke={colors.streakAccent}
-                strokeWidth={5}
-                fill="none"
-                strokeDasharray={`${ringCirc} ${ringCirc}`}
-                strokeDashoffset={offset}
-                strokeLinecap="round"
-                rotation={-90}
-                origin={`${ringCenter}, ${ringCenter}`}
-              />
-            </Svg>
-            <View style={styles.ringCenter}>
-              <Text
-                style={[
-                  styles.count,
-                  large ? styles.countLarge : null,
-                  { color: colors.text },
-                ]}
-              >
-                {streak}
-              </Text>
-              <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
-            </View>
-            <Text style={styles.flame}>🔥</Text>
-          </View>
-          <View style={styles.copyFull}>
+        <Text style={[styles.widgetTitle, styles.widgetTitleSide, { color: colors.text }]}>
+          {title}
+        </Text>
+      )}
+      <View
+        style={[
+          styles.top,
+          compact && !sideBySide ? styles.topCompact : null,
+          sideBySide ? styles.topSideBySide : null,
+        ]}
+      >
+        <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+          <Svg width={ringSize} height={ringSize} viewBox={`0 0 ${ringSize} ${ringSize}`} style={styles.ring}>
+            <Circle
+              cx={ringCenter}
+              cy={ringCenter}
+              r={ringRadius}
+              stroke={colors.streakRingTrack}
+              strokeWidth={tight ? 5 : 7}
+              fill="none"
+            />
+            <Circle
+              cx={ringCenter}
+              cy={ringCenter}
+              r={ringRadius}
+              stroke={colors.streakAccent}
+              strokeWidth={tight ? 5 : 7}
+              fill="none"
+              strokeDasharray={`${ringCirc} ${ringCirc}`}
+              strokeDashoffset={offset}
+              strokeLinecap="round"
+              rotation={-90}
+              origin={`${ringCenter}, ${ringCenter}`}
+            />
+          </Svg>
+          <View style={styles.ringCenter}>
             <Text
               style={[
-                styles.heading,
-                large ? styles.headingLarge : null,
+                styles.count,
+                tight ? styles.countCompact : null,
+                sideBySide ? styles.countSide : null,
+                large && !sideBySide ? styles.countLarge : null,
                 { color: colors.text },
               ]}
             >
+              {streak}
+            </Text>
+            {!tight ? (
+              <Text style={[styles.label, { color: colors.muted }]}>Day Streak</Text>
+            ) : null}
+          </View>
+          {!tight ? <Text style={styles.flame}>🔥</Text> : null}
+        </View>
+        {!sideBySide && !compact ? (
+          <View style={styles.copy}>
+            <Text style={[styles.heading, large ? styles.headingLarge : null, { color: colors.text }]}>
               {heading}
             </Text>
-            <MutedText style={styles.message} numberOfLines={2}>
-              {message}
-            </MutedText>
+            <MutedText style={styles.message}>{message}</MutedText>
           </View>
-        </View>
-      )}
-
+        ) : !sideBySide ? (
+          <View style={styles.copy}>
+            <Text style={[styles.heading, styles.headingCompact, { color: colors.text }]}>{heading}</Text>
+          </View>
+        ) : null}
+      </View>
       <Pressable
         onPress={() => router.push("/check-in")}
         style={({ pressed }) => [
           styles.cta,
-          sideBySide ? styles.ctaSideBySide : compact ? styles.ctaCompact : null,
+          tight ? styles.ctaCompact : null,
+          sideBySide ? styles.ctaSideBySide : null,
           sideBySide ? styles.ctaPushBottom : null,
           checkInCtaBackground({
             buttonBg: colors.buttonBg,
@@ -211,7 +198,6 @@ export function DailyCheckInWidget({
           />
         ) : null}
       </Pressable>
-
       {weeklyButton && !sideBySide ? (
         <CheckInButton
           href="/weekly-check-in"
@@ -226,35 +212,98 @@ export function DailyCheckInWidget({
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
+    padding: 18,
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.2,
     shadowRadius: 24,
     elevation: 3,
+    gap: 14,
   },
-  cardFull: {
-    padding: 14,
-    gap: 12,
+  cardCompact: {
+    padding: 12,
+    gap: 10,
+    borderRadius: 16,
   },
   cardLarge: {
-    padding: 18,
-    gap: 14,
+    padding: 22,
+    gap: 18,
   },
   cardSideBySide: {
     flex: 1,
     padding: 10,
     gap: 8,
+    borderRadius: 16,
     minHeight: 168,
   },
-  topFull: {
-    alignItems: "center",
-    gap: 10,
+  widgetTitleSide: {
+    fontSize: 10,
+    textAlign: "center",
+    alignSelf: "center",
   },
   topSideBySide: {
-    flex: 1,
+    flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
+    flex: 1,
+    gap: 4,
+  },
+  countSide: {
+    fontSize: 18,
+    lineHeight: 18,
+  },
+  ctaSideBySide: {
+    minHeight: 40,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 6,
+    borderRadius: 12,
+  },
+  ctaPushBottom: {
+    marginTop: "auto",
+  },
+  ctaTextSide: {
+    fontSize: 13,
+    flex: 0,
+    textAlign: "left",
+  },
+  widgetTitleCompact: {
+    fontSize: 11,
+  },
+  topCompact: {
+    gap: 10,
+  },
+  countCompact: {
+    fontSize: 20,
+    lineHeight: 20,
+  },
+  countLarge: {
+    fontSize: 30,
+    lineHeight: 30,
+  },
+  headingCompact: {
+    fontSize: 14,
+    marginBottom: 0,
+  },
+  headingLarge: {
+    fontSize: 19,
+  },
+  ctaCompact: {
+    minHeight: 44,
+    paddingVertical: 10,
+  },
+  widgetTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.02,
+    textTransform: "uppercase",
+    opacity: 0.85,
+  },
+  top: {
+    flexDirection: "row",
+    gap: 16,
+    alignItems: "center",
   },
   ringWrap: {
     position: "relative",
@@ -272,80 +321,45 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   count: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: "800",
-    lineHeight: 22,
-  },
-  countLarge: {
-    fontSize: 28,
-    lineHeight: 28,
-  },
-  countSide: {
-    fontSize: 18,
-    fontWeight: "800",
-    lineHeight: 18,
+    lineHeight: 26,
   },
   label: {
     marginTop: 2,
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "600",
   },
   flame: {
     position: "absolute",
-    bottom: -4,
+    bottom: -2,
     left: "50%",
     marginLeft: -8,
-    fontSize: 15,
-    lineHeight: 15,
+    fontSize: 16,
+    lineHeight: 16,
   },
-  copyFull: {
-    alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
-    width: "100%",
+  copy: {
+    flex: 1,
+    minWidth: 0,
   },
   heading: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "700",
-    textAlign: "center",
-  },
-  headingLarge: {
-    fontSize: 18,
+    marginBottom: 6,
   },
   message: {
-    fontSize: 12,
-    lineHeight: 17,
-    textAlign: "center",
+    fontSize: 13,
+    lineHeight: 19,
   },
   cta: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     width: "100%",
-    minHeight: 48,
-    paddingVertical: 10,
+    minHeight: 52,
+    paddingVertical: 12,
     paddingHorizontal: 16,
     borderRadius: 14,
-  },
-  ctaCompact: {
-    minHeight: 44,
-    paddingVertical: 8,
-  },
-  ctaSideBySide: {
-    minHeight: 40,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    gap: 6,
-    borderRadius: 12,
-    marginTop: "auto",
-  },
-  ctaPushBottom: {
-    marginTop: "auto",
-  },
-  ctaTextSide: {
-    fontSize: 13,
-    flex: 0,
-    textAlign: "left",
   },
   ctaPressed: {
     transform: [{ translateY: 1 }],

@@ -21,6 +21,7 @@ import { addDays, formatWeekRange, getWeekDates, mondayOfWeek } from "../src/lib
 import { hasDailyCheckInOnHome } from "../src/lib/clientAppConfig";
 import { fetchCompletedSessions } from "../src/lib/workout";
 import {
+  buildDailyCaloriesHabitRow,
   buildSourcedWeeklyHabits,
   type SourcedHabitRow,
 } from "../src/lib/weeklyHabitsSources";
@@ -43,6 +44,7 @@ export default function WeeklyHabitsScreen() {
   const [fields, setFields] = useState<FormField[]>([]);
   const [entriesByDate, setEntriesByDate] = useState<Record<string, DailyLogEntry>>({});
   const [sourcedRows, setSourcedRows] = useState<SourcedHabitRow[]>([]);
+  const [dailyCaloriesRow, setDailyCaloriesRow] = useState<SourcedHabitRow | null>(null);
   const [weekStart, setWeekStart] = useState(() => mondayOfWeek(new Date()));
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
@@ -51,6 +53,7 @@ export default function WeeklyHabitsScreen() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
+      const weekDates = getWeekDates(weekStart);
       const logData = await apiFetch<{ entries: DailyLogEntry[] }>("/daily-log.php");
       const map: Record<string, DailyLogEntry> = {};
       (logData.entries || []).forEach((e) => {
@@ -58,27 +61,38 @@ export default function WeeklyHabitsScreen() {
       });
       setEntriesByDate(map);
 
+      const [nutritionData, catalogData] = await Promise.all([
+        apiFetch<{ entries: Array<{ date?: string; meals?: unknown }> }>("/daily-nutrition-log.php"),
+        apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php"),
+      ]);
+      const nutritionByDate: Record<string, { meals?: unknown }> = {};
+      (nutritionData.entries || []).forEach((entry) => {
+        if (entry?.date) nutritionByDate[String(entry.date).slice(0, 10)] = entry;
+      });
+      const catalog = catalogData.ingredients ?? [];
+      const fetchJson = (path: string) => apiFetch<{ meals: unknown }>(path);
+
+      const caloriesRow = await buildDailyCaloriesHabitRow({
+        weekDates,
+        entriesByDate: map,
+        nutritionByDate,
+        catalog,
+        config,
+        fetchJson,
+      });
+      setDailyCaloriesRow(caloriesRow);
+
       if (useSourcedHabits) {
-        const weekDates = getWeekDates(weekStart);
-        const [sessions, nutritionData, catalogData] = await Promise.all([
-          fetchCompletedSessions(100),
-          apiFetch<{ entries: Array<{ date?: string; meals?: unknown }> }>(
-            "/daily-nutrition-log.php"
-          ),
-          apiFetch<{ ingredients: IngredientCatalogItem[] }>("/ingredients.php"),
-        ]);
-        const nutritionByDate: Record<string, { meals?: unknown }> = {};
-        (nutritionData.entries || []).forEach((entry) => {
-          if (entry?.date) nutritionByDate[String(entry.date).slice(0, 10)] = entry;
-        });
+        const sessions = await fetchCompletedSessions(100);
         const rows = await buildSourcedWeeklyHabits({
           weekDates,
           entriesByDate: map,
           nutritionByDate,
-          catalog: catalogData.ingredients ?? [],
+          catalog,
           sessions,
           bodyweightUnit,
           config,
+          fetchJson,
         });
         setSourcedRows(rows);
         setFields([]);
@@ -182,16 +196,35 @@ export default function WeeklyHabitsScreen() {
               tracker, weigh-ins, or water intake in your coach app.
             </MutedText>
           )
-        ) : !hintError && activeFields.length > 0 ? (
+        ) : !hintError && (activeFields.length > 0 || dailyCaloriesRow) ? (
           <WeeklyHabitsGrid
             fields={activeFields}
             entries={entries}
+            extraRows={dailyCaloriesRow ? [dailyCaloriesRow] : []}
             bodyweightUnit={bodyweightUnit}
           />
         ) : !hintError ? (
           <MutedText>No fields enabled. Turn fields on in Settings.</MutedText>
         ) : null}
       </Card>
+
+      {!useSourcedHabits && !loading && dailyCaloriesRow ? (
+        <Card style={compact ? styles.compactCard : undefined}>
+          <SectionTitle style={{ marginBottom: 10 }}>Weekly averages</SectionTitle>
+          <View style={styles.summaryList}>
+            <View
+              style={[styles.summaryRow, { borderBottomColor: colors.border }]}
+            >
+              <Text style={[styles.summaryLabel, { color: colors.muted }]}>
+                {dailyCaloriesRow.label}
+              </Text>
+              <Text style={[styles.summaryValue, { color: colors.text }]}>
+                {dailyCaloriesRow.average || "—"}
+              </Text>
+            </View>
+          </View>
+        </Card>
+      ) : null}
 
       {useSourcedHabits && !loading && sourcedRows.length > 0 ? (
         <Card style={compact ? styles.compactCard : undefined}>

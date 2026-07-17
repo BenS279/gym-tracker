@@ -24,6 +24,7 @@ interface WeeklyHabitsGridProps {
   fields?: FormField[];
   entries?: (DailyLogEntry | null)[];
   sourcedRows?: SourcedHabitRow[];
+  extraRows?: SourcedHabitRow[];
   bodyweightUnit?: BodyweightUnit;
 }
 
@@ -118,6 +119,7 @@ export function WeeklyHabitsGrid({
   fields = [],
   entries = [],
   sourcedRows,
+  extraRows = [],
   bodyweightUnit = "kg",
 }: WeeklyHabitsGridProps) {
   const colors = useColors();
@@ -154,13 +156,14 @@ export function WeeklyHabitsGrid({
   );
 
   if (sourcedRows) {
+    const allRows = [...sourcedRows];
     return (
       <HabitsTable
         textPopup={textPopup}
         setTextPopup={setTextPopup}
         headCells={headRow}
-        rows={sourcedRows.map((row, rowIdx) => {
-          const isLast = rowIdx === sourcedRows.length - 1;
+        rows={allRows.map((row, rowIdx) => {
+          const isLast = rowIdx === allRows.length - 1;
           return (
             <View
               key={row.key}
@@ -224,14 +227,9 @@ export function WeeklyHabitsGrid({
     );
   }
 
-  return (
-    <HabitsTable
-      textPopup={textPopup}
-      setTextPopup={setTextPopup}
-      headCells={headRow}
-      rows={fields.map((field, rowIdx) => {
+  const formRows = fields.map((field, rowIdx) => {
         const expandableText = isExpandableTextField(field);
-        const isLast = rowIdx === fields.length - 1;
+        const isLast = rowIdx === fields.length - 1 && extraRows.length === 0;
         return (
           <View
             key={field.key}
@@ -317,7 +315,79 @@ export function WeeklyHabitsGrid({
             </View>
           </View>
         );
-      })}
+      });
+
+  const extraRowNodes = extraRows.map((row, rowIdx) => {
+    const isLast = rowIdx === extraRows.length - 1;
+    return (
+      <View
+        key={row.key}
+        style={[
+          styles.row,
+          !isLast && styles.rowBorder,
+          !isLast && { borderBottomColor: colors.border },
+        ]}
+      >
+        <View style={styles.labelCol}>
+          <Text
+            style={[
+              styles.rowLabel,
+              compact && styles.rowLabelCompact,
+              { color: colors.text },
+            ]}
+            numberOfLines={2}
+          >
+            {row.label}
+          </Text>
+        </View>
+        {row.cells.map((text, idx) => {
+          const filled = text.length > 0;
+          return (
+            <View key={`${row.key}-${idx}`} style={styles.dayCol}>
+              <Text
+                style={[
+                  styles.cell,
+                  compact && styles.cellCompact,
+                  filled ? { color: colors.text, fontWeight: "700" } : { color: colors.muted },
+                ]}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {filled ? text : "—"}
+              </Text>
+            </View>
+          );
+        })}
+        <View style={styles.avgCol}>
+          <Text
+            style={[
+              styles.avgCell,
+              compact && styles.avgCellCompact,
+              { color: colors.accent },
+            ]}
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+          >
+            {row.average || "—"}
+          </Text>
+        </View>
+      </View>
+    );
+  });
+
+  return (
+    <HabitsTable
+      textPopup={textPopup}
+      setTextPopup={setTextPopup}
+      headCells={headRow}
+      rows={
+        <>
+          {formRows}
+          {extraRowNodes}
+        </>
+      }
     />
   );
 }

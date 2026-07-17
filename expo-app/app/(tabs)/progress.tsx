@@ -68,6 +68,7 @@ export default function ProgressScreen() {
       <AppHeader
         title="Progress"
         subtitle="Charts and workout history from your logs."
+        back
       />
 
       {loading && !stats ? (

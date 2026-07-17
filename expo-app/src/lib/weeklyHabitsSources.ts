@@ -1,7 +1,12 @@
 import type { DailyLogEntry } from "./dailyFormConfig";
 import type { ClientAppModuleKey, CoachClientAppConfig } from "./clientAppConfig";
-import { normalizeDailyLogFromApi } from "./dailyNutritionLog";
+import {
+  loadPlanMealsForTarget,
+  normalizeDailyLogFromApi,
+  targetPlanFromCheckIn,
+} from "./dailyNutritionLog";
 import { dailyTotalsFromMeals, formatCaloriesDisplay, type IngredientCatalogItem } from "./mealMacros";
+import type { MealPlanDay } from "./mealPlanDay";
 import { fetchCompletedSessions, type CompletedSessionSummary } from "./workout";
 import {
   bodyweightUnitLabel,
@@ -101,6 +106,111 @@ function dailyCaloriesFromNutritionEntry(
   return calories > 0 ? calories : null;
 }
 
+interface NutritionPlanTargets {
+  training: number;
+  rest: number;
+}
+
+async function loadNutritionPlanTargets(
+  catalog: IngredientCatalogItem[],
+  fetchJson: (path: string) => Promise<{ meals: unknown }>
+): Promise<NutritionPlanTargets | null> {
+  const [trainingMeals, restMeals] = await Promise.all([
+    loadPlanMealsForTarget("training", catalog, fetchJson),
+    loadPlanMealsForTarget("rest", catalog, fetchJson),
+  ]);
+  const training = Math.round(dailyTotalsFromMeals(trainingMeals, catalog).calories);
+  const rest = Math.round(dailyTotalsFromMeals(restMeals, catalog).calories);
+  if (training <= 0 && rest <= 0) return null;
+  return { training, rest };
+}
+
+function planTargetCalories(
+  plan: MealPlanDay,
+  targets: NutritionPlanTargets | null
+): number | null {
+  if (!targets) return null;
+  const calories = plan === "rest" ? targets.rest : targets.training;
+  return calories > 0 ? calories : null;
+}
+
+function dailyCaloriesForDate(params: {
+  date: string;
+  trackerEnabled: boolean;
+  nutritionPlansEnabled: boolean;
+  nutritionByDate: Record<string, { meals?: unknown }>;
+  entriesByDate: Record<string, DailyLogEntry>;
+  catalog: IngredientCatalogItem[];
+  planTargets: NutritionPlanTargets | null;
+}): number | null {
+  const {
+    date,
+    trackerEnabled,
+    nutritionPlansEnabled,
+    nutritionByDate,
+    entriesByDate,
+    catalog,
+    planTargets,
+  } = params;
+
+  if (trackerEnabled) {
+    const tracked = dailyCaloriesFromNutritionEntry(nutritionByDate[date], catalog);
+    if (tracked != null) return tracked;
+  }
+
+  if (nutritionPlansEnabled) {
+    const plan = targetPlanFromCheckIn(entriesByDate[date]?.trainedToday);
+    return planTargetCalories(plan, planTargets);
+  }
+
+  return null;
+}
+
+export async function buildDailyCaloriesHabitRow(params: {
+  weekDates: string[];
+  entriesByDate: Record<string, DailyLogEntry>;
+  nutritionByDate: Record<string, { meals?: unknown }>;
+  catalog: IngredientCatalogItem[];
+  config: Pick<CoachClientAppConfig, "modules"> | null | undefined;
+  fetchJson: (path: string) => Promise<{ meals: unknown }>;
+}): Promise<SourcedHabitRow | null> {
+  const { weekDates, entriesByDate, nutritionByDate, catalog, config, fetchJson } = params;
+  const trackerEnabled = isClientModuleEnabled(config, "daily_calorie_tracker");
+  const nutritionPlansEnabled = isClientModuleEnabled(config, "nutrition_plans");
+
+  if (!trackerEnabled && !nutritionPlansEnabled) {
+    return null;
+  }
+
+  const planTargets = nutritionPlansEnabled
+    ? await loadNutritionPlanTargets(catalog, fetchJson)
+    : null;
+
+  const calorieValues = weekDates.map((date) =>
+    dailyCaloriesForDate({
+      date,
+      trackerEnabled,
+      nutritionPlansEnabled,
+      nutritionByDate,
+      entriesByDate,
+      catalog,
+      planTargets,
+    })
+  );
+
+  const filled = calorieValues.filter((value): value is number => value != null);
+  if (filled.length === 0) {
+    return null;
+  }
+
+  return {
+    key: "daily_calories",
+    label: "Daily calories",
+    cells: calorieValues.map((value) => (value != null ? formatCaloriesDisplay(value) : "")),
+    average: formatCaloriesAverage(filled),
+  };
+}
+
 function formatWaterAverage(values: number[]): string {
   const avg = average(values);
   if (avg == null) return "";
@@ -121,9 +231,18 @@ export async function buildSourcedWeeklyHabits(params: {
   sessions: CompletedSessionSummary[];
   bodyweightUnit: BodyweightUnit;
   config: Pick<CoachClientAppConfig, "modules"> | null | undefined;
+  fetchJson: (path: string) => Promise<{ meals: unknown }>;
 }): Promise<SourcedHabitRow[]> {
-  const { weekDates, entriesByDate, nutritionByDate, catalog, sessions, bodyweightUnit, config } =
-    params;
+  const {
+    weekDates,
+    entriesByDate,
+    nutritionByDate,
+    catalog,
+    sessions,
+    bodyweightUnit,
+    config,
+    fetchJson,
+  } = params;
   const workoutDays = workoutDatesInWeek(sessions, weekDates);
   const waterByDate = await Promise.all(
     weekDates.map(async (date) => ({ date, liters: await getWaterLiters(date) }))
@@ -154,18 +273,16 @@ export async function buildSourcedWeeklyHabits(params: {
     });
   }
 
-  if (isClientModuleEnabled(config, "daily_calorie_tracker")) {
-    const calorieValues = weekDates.map((date) =>
-      dailyCaloriesFromNutritionEntry(nutritionByDate[date], catalog)
-    );
-    rows.push({
-      key: "daily_calories",
-      label: "Daily calories",
-      cells: calorieValues.map((value) => (value != null ? formatCaloriesDisplay(value) : "")),
-      average: formatCaloriesAverage(
-        calorieValues.filter((value): value is number => value != null)
-      ),
-    });
+  const dailyCaloriesRow = await buildDailyCaloriesHabitRow({
+    weekDates,
+    entriesByDate,
+    nutritionByDate,
+    catalog,
+    config,
+    fetchJson,
+  });
+  if (dailyCaloriesRow) {
+    rows.push(dailyCaloriesRow);
   }
 
   if (isClientModuleEnabled(config, "weigh_ins")) {
