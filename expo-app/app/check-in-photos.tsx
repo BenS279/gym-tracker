@@ -10,11 +10,11 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { AppHeader } from "../../src/components/AppHeader";
-import { Card } from "../../src/components/Card";
-import { MutedText } from "../../src/components/MutedText";
-import { Screen } from "../../src/components/Screen";
-import { SectionTitle } from "../../src/components/SectionTitle";
+import { AppHeader } from "../src/components/AppHeader";
+import { Card } from "../src/components/Card";
+import { MutedText } from "../src/components/MutedText";
+import { Screen } from "../src/components/Screen";
+import { SectionTitle } from "../src/components/SectionTitle";
 import {
   fetchWeeklyCheckInPhotos,
   formatWeekLabel,
@@ -23,8 +23,8 @@ import {
   photoForEntry,
   type PhotoSlotKey,
   type WeeklyCheckInPhotoEntry,
-} from "../../src/lib/weeklyCheckInPhotos";
-import { useColors } from "../../src/theme/ThemeContext";
+} from "../src/lib/weeklyCheckInPhotos";
+import { useColors } from "../src/theme/ThemeContext";
 
 export default function CheckInPhotosScreen() {
   const colors = useColors();
