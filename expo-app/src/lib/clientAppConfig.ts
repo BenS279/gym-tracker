@@ -9,6 +9,9 @@ export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 
 export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
 
+/** When weekly check-in is nested inside the daily widget — when to show its button. */
+export type ClientAppWeeklyButtonVisibility = "always" | "check_in_day";
+
 export type HeaderElementKey = "logo" | "title" | "notifications" | "settings";
 
 export type HeaderElementAlign = "start" | "center" | "end";
@@ -60,6 +63,7 @@ export interface ClientAppModule {
   moduleLayout?: ClientAppModuleLayout;
   moduleSize?: ClientAppModuleSize;
   widgetDisplay?: ClientAppWidgetDisplay;
+  weeklyButtonVisibility?: ClientAppWeeklyButtonVisibility;
 }
 
 export interface CoachClientAppConfig {
@@ -233,6 +237,23 @@ export function weeklyNestedInDaily(modules: ClientAppModule[]): ClientAppModule
   return weekly;
 }
 
+/** 0 = Sunday … 6 = Saturday — matches coach weekly check-in day. */
+export function isWeeklyCheckInDay(weeklyCheckInDay: number, now = new Date()): boolean {
+  const day = Math.trunc(weeklyCheckInDay);
+  if (!Number.isFinite(day) || day < 0 || day > 6) return false;
+  return now.getDay() === day;
+}
+
+export function shouldShowNestedWeeklyButton(
+  dailyModule: Pick<ClientAppModule, "weeklyButtonVisibility">,
+  weeklyCheckInDay: number,
+  now = new Date()
+): boolean {
+  const mode = dailyModule.weeklyButtonVisibility ?? "always";
+  if (mode === "always") return true;
+  return isWeeklyCheckInDay(weeklyCheckInDay, now);
+}
+
 const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   key: "daily_checkin",
   enabled: true,
@@ -249,6 +270,7 @@ const DEFAULT_DAILY_CHECKIN_MODULE: ClientAppModule = {
   moduleLayout: "inherit",
   moduleSize: "inherit",
   widgetDisplay: "full",
+  weeklyButtonVisibility: "always",
 };
 
 /** Keep widget modules on valid sections and force widget keys to stay widgets. */
@@ -271,6 +293,7 @@ export function normalizeHomeModules(
       moduleLayout: mod.moduleLayout ?? "inherit",
       moduleSize: mod.moduleSize ?? "inherit",
       widgetDisplay: mod.widgetDisplay ?? "full",
+      weeklyButtonVisibility: mod.weeklyButtonVisibility,
     };
   });
 }

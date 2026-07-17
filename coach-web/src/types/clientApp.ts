@@ -9,6 +9,9 @@ export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 /** Full card widget vs compact CTA button (daily / weekly check-in only). */
 export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
 
+/** When weekly check-in is nested inside the daily widget — when to show its button. */
+export type ClientAppWeeklyButtonVisibility = "always" | "check_in_day";
+
 export type ClientAppModuleKind = "nav" | "widget";
 
 export type ClientAppModuleKey =
@@ -51,6 +54,8 @@ export interface ClientAppModule {
   moduleSize: ClientAppModuleSize;
   /** Full streak/card widget or a simple CTA button (check-in modules only). */
   widgetDisplay: ClientAppWidgetDisplay;
+  /** When weekly check-in is nested in daily — always show its button or only on check-in days. */
+  weeklyButtonVisibility?: ClientAppWeeklyButtonVisibility;
 }
 
 export interface ClientAppSection {

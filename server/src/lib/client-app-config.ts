@@ -7,6 +7,7 @@ export type ClientAppLayout = "standard" | "compact" | "minimal" | "minimal_comp
 export type ClientAppModuleLayout = "inherit" | "standard" | "compact" | "minimal";
 export type ClientAppModuleSize = "inherit" | "half" | "compact" | "large";
 export type ClientAppWidgetDisplay = "full" | "button" | "minimal";
+export type ClientAppWeeklyButtonVisibility = "always" | "check_in_day";
 export type ClientAppModuleKind = "nav" | "widget";
 export type ClientAppModuleKey =
   | "home"
@@ -49,6 +50,8 @@ export interface ClientAppModule {
   moduleSize: ClientAppModuleSize;
   /** Full card widget or simple CTA button (check-in modules only). */
   widgetDisplay: ClientAppWidgetDisplay;
+  /** When weekly check-in is nested in daily — always show its button or only on check-in days. */
+  weeklyButtonVisibility?: ClientAppWeeklyButtonVisibility;
 }
 
 export interface ClientAppSection {
@@ -368,6 +371,7 @@ function defaultModules(): ClientAppModule[] {
     moduleLayout: "inherit",
     moduleSize: "inherit",
     widgetDisplay: "full",
+    weeklyButtonVisibility: key === "daily_checkin" ? "always" : undefined,
   }));
 }
 
@@ -729,6 +733,17 @@ function sanitizeModuleSize(raw: unknown): ClientAppModuleSize {
   return "inherit";
 }
 
+function sanitizeWeeklyButtonVisibility(
+  key: ClientAppModuleKey,
+  raw: unknown,
+  fallback: ClientAppWeeklyButtonVisibility = "always"
+): ClientAppWeeklyButtonVisibility | undefined {
+  if (key !== "daily_checkin") return undefined;
+  if (raw === "check_in_day") return "check_in_day";
+  if (raw === "always") return "always";
+  return fallback;
+}
+
 function sanitizeWidgetDisplay(
   key: ClientAppModuleKey,
   raw: unknown
@@ -809,6 +824,11 @@ function sanitizeModule(raw: unknown, fallback: ClientAppModule): ClientAppModul
     widgetDisplay: sanitizeWidgetDisplay(
       key,
       row.widgetDisplay ?? fallback.widgetDisplay
+    ),
+    weeklyButtonVisibility: sanitizeWeeklyButtonVisibility(
+      key,
+      row.weeklyButtonVisibility,
+      fallback.weeklyButtonVisibility ?? "always"
     ),
   };
 }

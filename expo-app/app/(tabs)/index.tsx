@@ -18,6 +18,7 @@ import {
   resolveModuleDisplayScale,
   type ModuleDisplayScale,
   weeklyNestedInDaily,
+  shouldShowNestedWeeklyButton,
   type ClientAppLayout,
   type ClientAppModule,
   type ClientAppModuleKey,
@@ -36,6 +37,7 @@ import { WaterIntakeWidget } from "../../src/components/home/WaterIntakeWidget";
 import { useAuth } from "../../src/theme/AuthContext";
 import { useClientApp } from "../../src/theme/ClientAppContext";
 import { useColors } from "../../src/theme/ThemeContext";
+import { loadWeeklyConfig } from "../../src/lib/weeklyFormConfig";
 
 function weeklyButtonVariant(
   nestedWeekly: ClientAppModule | null
@@ -252,6 +254,7 @@ export default function HomeScreen() {
   const [checkedInToday, setCheckedInToday] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [weeklyCheckInDay, setWeeklyCheckInDay] = useState(1);
   const hasLoadedRef = useRef(false);
 
   const needsStreak = useMemo(() => {
@@ -328,7 +331,7 @@ export default function HomeScreen() {
 
   const sections = useMemo(() => buildHomeSections(config), [config]);
 
-  const nestedWeekly = useMemo(() => {
+  const nestedWeeklyRaw = useMemo(() => {
     if (!config?.modules?.length) return null;
     const sectionDefs = config.sections?.length
       ? config.sections
@@ -339,6 +342,33 @@ export default function HomeScreen() {
     );
     return weeklyNestedInDaily(mods);
   }, [config]);
+
+  const dailyCheckInModule = useMemo(
+    () => config?.modules?.find((m) => m.key === "daily_checkin") ?? null,
+    [config?.modules]
+  );
+
+  const nestedWeekly = useMemo(() => {
+    if (!nestedWeeklyRaw || !dailyCheckInModule) return null;
+    if (!shouldShowNestedWeeklyButton(dailyCheckInModule, weeklyCheckInDay)) return null;
+    return nestedWeeklyRaw;
+  }, [nestedWeeklyRaw, dailyCheckInModule, weeklyCheckInDay]);
+
+  const loadWeeklyCheckInDay = useCallback(async () => {
+    if (!nestedWeeklyRaw) return;
+    try {
+      const { weeklyCheckInDay: day } = await loadWeeklyConfig();
+      setWeeklyCheckInDay(day);
+    } catch {
+      /* keep previous day */
+    }
+  }, [nestedWeeklyRaw]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadWeeklyCheckInDay();
+    }, [loadWeeklyCheckInDay])
+  );
 
   const globalLayout = config?.layout;
   const { compact: sectionCompact } = resolveHomeLayoutStyle(globalLayout);

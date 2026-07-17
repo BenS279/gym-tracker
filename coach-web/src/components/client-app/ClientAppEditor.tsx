@@ -1202,13 +1202,60 @@ export function ClientAppEditor() {
                           <span>Include weekly check-in button</span>
                         </label>
                         {weeklyNestedInDaily(config.modules) ? (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() => selectModule("weekly_check_in")}
-                          >
-                            Edit weekly button label
-                          </button>
+                          <>
+                            <div className="field" style={{ marginTop: "0.75rem", marginBottom: 0 }}>
+                              <label>Weekly button visibility</label>
+                              <p className="muted client-app-field-hint" style={{ marginBottom: "0.5rem" }}>
+                                Uses the client&apos;s weekly check-in day from Weekly check-ins.
+                              </p>
+                              <div className="client-app-theme-toggle">
+                                <button
+                                  type="button"
+                                  className={[
+                                    "btn btn-sm",
+                                    (config.modules.find((m) => m.key === "daily_checkin")
+                                      ?.weeklyButtonVisibility ?? "always") === "always"
+                                      ? "active"
+                                      : "btn-secondary",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                  onClick={() =>
+                                    patchModule("daily_checkin", { weeklyButtonVisibility: "always" })
+                                  }
+                                >
+                                  Always show
+                                </button>
+                                <button
+                                  type="button"
+                                  className={[
+                                    "btn btn-sm",
+                                    config.modules.find((m) => m.key === "daily_checkin")
+                                      ?.weeklyButtonVisibility === "check_in_day"
+                                      ? "active"
+                                      : "btn-secondary",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                  onClick={() =>
+                                    patchModule("daily_checkin", {
+                                      weeklyButtonVisibility: "check_in_day",
+                                    })
+                                  }
+                                >
+                                  Check-in days only
+                                </button>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              style={{ marginTop: "0.75rem" }}
+                              onClick={() => selectModule("weekly_check_in")}
+                            >
+                              Edit weekly button label
+                            </button>
+                          </>
                         ) : null}
                       </div>
                     ) : null}
