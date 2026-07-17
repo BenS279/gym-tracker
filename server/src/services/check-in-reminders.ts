@@ -91,6 +91,24 @@ function timeInReminderWindow(nowMinutes: number, targetMinutes: number, windowM
   return nowMinutes >= targetMinutes && nowMinutes < targetMinutes + windowMinutes;
 }
 
+/** 0 = Sunday … 6 = Saturday. Avoid `|| default` — Sunday is 0. */
+function normalizeWeeklyCheckInDay(value: unknown, defaultDay = 1): number {
+  if (value == null || value === "") return defaultDay;
+  const n = Math.trunc(Number(value));
+  if (!Number.isFinite(n) || n < 0 || n > 6) return defaultDay;
+  return n;
+}
+
+const reminderUserThrottle = new Map<string, number>();
+const REMINDER_USER_THROTTLE_MS = 2 * 60 * 1000;
+
+function shouldRunReminderCheckForUser(userId: string, nowMs: number): boolean {
+  const last = reminderUserThrottle.get(userId) ?? 0;
+  if (nowMs - last < REMINDER_USER_THROTTLE_MS) return false;
+  reminderUserThrottle.set(userId, nowMs);
+  return true;
+}
+
 export async function getClientCheckInReminderSettings(
   clientId: string
 ): Promise<CheckInReminderSettings> {
@@ -128,7 +146,7 @@ export async function getClientCheckInReminderSettings(
     dailyReminderTime: formatTimeFromDb(row.daily_check_in_reminder_time),
     weeklyReminderEnabled: Boolean(row.weekly_check_in_reminder_enabled),
     weeklyReminderTime: formatTimeFromDb(row.weekly_check_in_reminder_time),
-    weeklyCheckInDay: Math.min(6, Math.max(0, Math.trunc(Number(row.weekly_check_in_day) || 1))),
+    weeklyCheckInDay: normalizeWeeklyCheckInDay(row.weekly_check_in_day),
   };
 }
 
@@ -281,6 +299,101 @@ async function sendWeeklyReminder(clientId: string, weekStart: string): Promise<
   await markReminderSent(clientId, "weekly", weekStart);
 }
 
+async function processReminderRow(
+  row: {
+    client_id: string;
+    daily_check_in_reminder_enabled: boolean;
+    daily_check_in_reminder_time: string;
+    weekly_check_in_reminder_enabled: boolean;
+    weekly_check_in_reminder_time: string;
+    weekly_check_in_day: number;
+  },
+  zoned: ReturnType<typeof zonedNowParts>,
+  weekStart: string,
+  options: { useDayWindow: boolean }
+): Promise<number> {
+  let sent = 0;
+  const clientId = row.client_id;
+  const timeOk = (target: number) =>
+    options.useDayWindow
+      ? zoned.minutes >= target
+      : timeInReminderWindow(zoned.minutes, target);
+
+  if (row.daily_check_in_reminder_enabled) {
+    const target = parseTimeToMinutes(formatTimeFromDb(row.daily_check_in_reminder_time));
+    if (
+      target != null &&
+      timeOk(target) &&
+      !(await reminderAlreadySent(clientId, "daily", zoned.dateIso)) &&
+      !(await hasDailyCheckInForDate(clientId, zoned.dateIso))
+    ) {
+      await sendDailyReminder(clientId, zoned.dateIso);
+      sent += 1;
+    }
+  }
+
+  if (row.weekly_check_in_reminder_enabled) {
+    const weeklyDay = normalizeWeeklyCheckInDay(row.weekly_check_in_day);
+    const target = parseTimeToMinutes(formatTimeFromDb(row.weekly_check_in_reminder_time));
+    if (
+      zoned.weekday === weeklyDay &&
+      target != null &&
+      timeOk(target) &&
+      !(await reminderAlreadySent(clientId, "weekly", weekStart)) &&
+      !(await hasWeeklyCheckInForWeek(clientId, weekStart))
+    ) {
+      await sendWeeklyReminder(clientId, weekStart);
+      sent += 1;
+    }
+  }
+
+  return sent;
+}
+
+export async function processCheckInRemindersForUser(
+  clientId: string,
+  now = new Date()
+): Promise<{ sent: number }> {
+  if (!(await reminderSettingsAvailable())) {
+    return { sent: 0 };
+  }
+
+  const zoned = zonedNowParts(now, REMINDER_TZ);
+  const weekStart = mondayOnOrBefore(zoned.dateIso);
+
+  const res = await query<{
+    client_id: string;
+    daily_check_in_reminder_enabled: boolean;
+    daily_check_in_reminder_time: string;
+    weekly_check_in_reminder_enabled: boolean;
+    weekly_check_in_reminder_time: string;
+    weekly_check_in_day: number;
+  }>(
+    `SELECT client_id, daily_check_in_reminder_enabled, daily_check_in_reminder_time::text,
+            weekly_check_in_reminder_enabled, weekly_check_in_reminder_time::text,
+            weekly_check_in_day
+     FROM coach_clients
+     WHERE client_id = $1
+       AND status = 'active'
+       AND (daily_check_in_reminder_enabled = TRUE OR weekly_check_in_reminder_enabled = TRUE)
+     LIMIT 1`,
+    [clientId]
+  );
+
+  const row = res.rows[0];
+  if (!row) return { sent: 0 };
+
+  const sent = await processReminderRow(row, zoned, weekStart, { useDayWindow: true });
+  return { sent };
+}
+
+export function processCheckInRemindersForUserFireAndForget(clientId: string): void {
+  if (!shouldRunReminderCheckForUser(clientId, Date.now())) return;
+  void processCheckInRemindersForUser(clientId).catch((err) => {
+    console.error("check-in reminder processing failed:", err);
+  });
+}
+
 export async function processCheckInReminders(now = new Date()): Promise<{ sent: number }> {
   if (!(await reminderSettingsAvailable())) {
     return { sent: 0 };
@@ -308,35 +421,7 @@ export async function processCheckInReminders(now = new Date()): Promise<{ sent:
   let sent = 0;
 
   for (const row of res.rows) {
-    const clientId = row.client_id;
-
-    if (row.daily_check_in_reminder_enabled) {
-      const target = parseTimeToMinutes(formatTimeFromDb(row.daily_check_in_reminder_time));
-      if (
-        target != null &&
-        timeInReminderWindow(zoned.minutes, target) &&
-        !(await reminderAlreadySent(clientId, "daily", zoned.dateIso)) &&
-        !(await hasDailyCheckInForDate(clientId, zoned.dateIso))
-      ) {
-        await sendDailyReminder(clientId, zoned.dateIso);
-        sent += 1;
-      }
-    }
-
-    if (row.weekly_check_in_reminder_enabled) {
-      const weeklyDay = Math.min(6, Math.max(0, Math.trunc(Number(row.weekly_check_in_day) || 1)));
-      const target = parseTimeToMinutes(formatTimeFromDb(row.weekly_check_in_reminder_time));
-      if (
-        zoned.weekday === weeklyDay &&
-        target != null &&
-        timeInReminderWindow(zoned.minutes, target) &&
-        !(await reminderAlreadySent(clientId, "weekly", weekStart)) &&
-        !(await hasWeeklyCheckInForWeek(clientId, weekStart))
-      ) {
-        await sendWeeklyReminder(clientId, weekStart);
-        sent += 1;
-      }
-    }
+    sent += await processReminderRow(row, zoned, weekStart, { useDayWindow: false });
   }
 
   return { sent };

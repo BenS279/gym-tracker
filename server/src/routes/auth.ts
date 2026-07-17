@@ -15,6 +15,7 @@ import { authMiddleware, getAuthUserId } from "../middleware/auth.js";
 import { attemptLogin } from "../services/login-attempt.js";
 import { fetchMemberCoachingStatus } from "../services/coaching-access.js";
 import { touchUserActive } from "../services/user-activity.js";
+import { processCheckInRemindersForUserFireAndForget } from "../services/check-in-reminders.js";
 import { checkForgotPasswordRateLimit, checkSignupRateLimit } from "../lib/rate-limit.js";
 import {
   clearAuthSession,
@@ -202,6 +203,9 @@ authRoutes.post("/login", async (c) => {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [row.id]);
     }
     await touchUserActive(row.id);
+    if (row.role === "user") {
+      processCheckInRemindersForUserFireAndForget(row.id);
+    }
 
     const includeRefreshInBody = body.client === "native" || body.client === "mobile";
     const session = await issueAuthSession(
@@ -350,6 +354,9 @@ authRoutes.post("/register", async (c) => {
       await query(`UPDATE users SET last_login_at = NOW() WHERE id = $1`, [user.id]);
     }
     await touchUserActive(user.id);
+    if (user.role === "user") {
+      processCheckInRemindersForUserFireAndForget(user.id);
+    }
 
     const includeRefreshInBody = body.client === "native" || body.client === "mobile";
     const session = await issueAuthSession(
@@ -456,7 +463,11 @@ authRoutes.post("/users", (c) =>
 );
 
 authRoutes.post("/ping", authMiddleware, async (c) => {
-  await touchUserActive(getAuthUserId(c));
+  const userId = getAuthUserId(c);
+  await touchUserActive(userId);
+  if (c.get("role") === "user") {
+    processCheckInRemindersForUserFireAndForget(userId);
+  }
   return c.json({ ok: true });
 });
 

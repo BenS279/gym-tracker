@@ -6,6 +6,7 @@ import { useFonts } from "expo-font";
 import { Ionicons } from "@expo/vector-icons";
 import { PRESETS } from "../src/theme/colors";
 import { AuthProvider, useAuth } from "../src/theme/AuthContext";
+import { NotificationProvider } from "../src/theme/NotificationContext";
 import { ClientAppProvider } from "../src/theme/ClientAppContext";
 import { ThemeProvider, useTheme } from "../src/theme/ThemeContext";
 import { UnitsProvider } from "../src/theme/UnitsContext";
@@ -191,6 +192,7 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
+      <NotificationProvider>
       <ClientAppProvider>
         <ThemeProvider>
           <UnitsProvider>
@@ -205,6 +207,7 @@ export default function RootLayout() {
           </UnitsProvider>
         </ThemeProvider>
       </ClientAppProvider>
+      </NotificationProvider>
     </AuthProvider>
   );
 }

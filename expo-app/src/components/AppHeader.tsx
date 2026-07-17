@@ -10,6 +10,7 @@ import {
   type HeaderLayoutItem,
 } from "../lib/headerLayout";
 import { useClientAppBranding, useClientAppHeader } from "../theme/ClientAppContext";
+import { useNotifications } from "../theme/NotificationContext";
 import { useColors } from "../theme/ThemeContext";
 import { panelGradient } from "../theme/legacyStyles";
 
@@ -27,11 +28,13 @@ function HeaderIconButton({
   label,
   onPress,
   compact = false,
+  badgeCount = 0,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
   compact?: boolean;
+  badgeCount?: number;
 }) {
   const colors = useColors();
   const iconStyle = [
@@ -44,10 +47,16 @@ function HeaderIconButton({
       shadowColor: colors.shadow,
     },
   ];
+  const showBadge = badgeCount > 0;
 
   return (
     <Pressable style={iconStyle} onPress={onPress} accessibilityLabel={label}>
       <Ionicons name={icon} size={compact ? 20 : 22} color={colors.text} />
+      {showBadge ? (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{badgeCount > 99 ? "99+" : String(badgeCount)}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -59,9 +68,11 @@ function renderHeaderElementContent(
     logoUrl: string | null;
     colors: ReturnType<typeof useColors>;
     compact?: boolean;
+    unreadCount?: number;
+    onOpenNotifications?: () => void;
   }
 ) {
-  const { brandTitle, logoUrl, colors, compact = false } = opts;
+  const { brandTitle, logoUrl, colors, compact = false, unreadCount = 0, onOpenNotifications } = opts;
 
   switch (key) {
     case "logo":
@@ -88,7 +99,8 @@ function renderHeaderElementContent(
           icon="notifications-outline"
           label="Notifications"
           compact={compact}
-          onPress={() => router.push("/notifications")}
+          badgeCount={unreadCount}
+          onPress={() => (onOpenNotifications ? void onOpenNotifications() : router.push("/notifications"))}
         />
       );
     case "settings":
@@ -111,6 +123,8 @@ function renderLayoutItem(
     brandTitle: string;
     logoUrl: string | null;
     colors: ReturnType<typeof useColors>;
+    unreadCount?: number;
+    onOpenNotifications?: () => void;
   }
 ) {
   if (item.type === "pair") {
@@ -142,7 +156,14 @@ function DashboardHeaderBar({
   logoUrl: string | null;
 }) {
   const colors = useColors();
-  const renderOpts = { brandTitle, logoUrl, colors };
+  const { unreadCount, openNotifications } = useNotifications();
+  const renderOpts = {
+    brandTitle,
+    logoUrl,
+    colors,
+    unreadCount,
+    onOpenNotifications: openNotifications,
+  };
 
   if (!dashboardHeaderHasVisibleContent(elements, { brandTitle, logoUrl })) {
     return null;
@@ -181,6 +202,7 @@ export function AppHeader({
   const colors = useColors();
   const branding = useClientAppBranding();
   const header = useClientAppHeader();
+  const { unreadCount, openNotifications } = useNotifications();
   const brandTitle = header.title.trim() || branding.appName;
   const displayTitle = title ?? brandTitle;
 
@@ -235,7 +257,8 @@ export function AppHeader({
             <HeaderIconButton
               icon="notifications-outline"
               label="Notifications"
-              onPress={() => router.push("/notifications")}
+              badgeCount={unreadCount}
+              onPress={() => void openNotifications()}
             />
           ) : null}
           {showSettingsButton ? (
@@ -351,6 +374,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
+    position: "relative",
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.2,
     shadowRadius: 16,
@@ -359,5 +383,25 @@ const styles = StyleSheet.create({
   iconBtnCompact: {
     width: 38,
     height: 38,
+  },
+  badge: {
+    position: "absolute",
+    top: -4,
+    right: -4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: "#ef4444",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#ffffff",
+  },
+  badgeText: {
+    color: "#ffffff",
+    fontSize: 10,
+    fontWeight: "800",
+    lineHeight: 12,
   },
 });

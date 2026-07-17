@@ -8,6 +8,7 @@ import { Screen } from "../src/components/Screen";
 import { apiFetch } from "../src/api/client";
 import { navigateFromNotification } from "../src/lib/notificationNavigation";
 import { useTheme } from "../src/theme/ThemeContext";
+import { useNotifications } from "../src/theme/NotificationContext";
 
 interface NotificationItem {
   id: number;
@@ -30,6 +31,7 @@ function formatWhen(iso: string): string {
 
 export default function NotificationsScreen() {
   const { colors } = useTheme();
+  const { refreshUnreadCount, clearUnreadCount } = useNotifications();
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -46,12 +48,17 @@ export default function NotificationsScreen() {
       }>("/notifications.php");
       setItems(data.notifications);
       setUnreadCount(data.unreadCount);
+      if (data.unreadCount === 0) {
+        clearUnreadCount();
+      } else {
+        void refreshUnreadCount();
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load notifications.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clearUnreadCount, refreshUnreadCount]);
 
   useEffect(() => {
     void load();
@@ -61,6 +68,7 @@ export default function NotificationsScreen() {
     setBusy(true);
     try {
       await apiFetch("/notifications.php", { method: "PATCH", body: { all: true } });
+      clearUnreadCount();
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update notifications.");

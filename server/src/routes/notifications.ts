@@ -6,6 +6,7 @@ import {
   listUserNotifications,
   markNotificationsRead,
 } from "../services/user-notifications.js";
+import { processCheckInRemindersForUser } from "../services/check-in-reminders.js";
 
 export const notificationsRoutes = new Hono();
 
@@ -14,6 +15,7 @@ notificationsRoutes.use("*", authMiddleware);
 notificationsRoutes.get("/", async (c) => {
   const userId = getAuthUserId(c);
   try {
+    await processCheckInRemindersForUser(userId);
     const limit = Number(c.req.query("limit") ?? "30");
     const data = await listUserNotifications(userId, limit);
     return c.json(data);
