@@ -28,6 +28,7 @@ import { publicPortalRoutes } from "./routes/public-portal.js";
 import { publicSiteConfigRoutes } from "./routes/public-site-config.js";
 import { messagesRoutes } from "./routes/messages.js";
 import { notificationsRoutes } from "./routes/notifications.js";
+import { pushRoutes } from "./routes/push.js";
 import { bodyMeasurementsRoutes } from "./routes/body-measurements.js";
 import { coachResourcesRoutes } from "./routes/coach-resources.js";
 import { challengesRoutes } from "./routes/challenges.js";
@@ -120,6 +121,7 @@ const phpRoutes: Array<[string, Hono]> = [
   ["/client-app-config.php", clientAppConfigRoutes],
   ["/messages.php", messagesRoutes],
   ["/notifications.php", notificationsRoutes],
+  ["/push.php", pushRoutes],
   ["/body-measurements.php", bodyMeasurementsRoutes],
   ["/coach-resources.php", coachResourcesRoutes],
   ["/challenges.php", challengesRoutes],
@@ -133,7 +135,11 @@ function mountProtectedRoute(basePath: string, routes: Hono): void {
 }
 
 for (const [path, routes] of phpRoutes) {
-  mountProtectedRoute(path, routes);
+  if (path === "/push.php") {
+    api.route(path, routes);
+  } else {
+    mountProtectedRoute(path, routes);
+  }
 }
 
 if (API_PREFIX) {

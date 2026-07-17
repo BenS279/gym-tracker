@@ -189,6 +189,10 @@ export async function userNotificationsTableExists(): Promise<boolean> {
   return tableExists("user_notifications");
 }
 
+export async function webPushSubscriptionsTableExists(): Promise<boolean> {
+  return tableExists("web_push_subscriptions");
+}
+
 export async function usersHasCoachCode(): Promise<boolean> {
   return columnExists("users", "coach_code");
 }

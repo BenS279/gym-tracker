@@ -5,6 +5,7 @@ import {
   validateNotificationBody,
   validateNotificationTitle,
 } from "../lib/input-security.js";
+import { sendWebPushToUserFireAndForget } from "./web-push.js";
 
 export interface UserNotificationRow {
   id: number;
@@ -68,6 +69,13 @@ export async function createUserNotification(input: {
       input.linkPath?.trim() || null,
     ]
   );
+
+  sendWebPushToUserFireAndForget(input.userId, {
+    title,
+    body: body ?? "",
+    url: input.linkPath?.trim() || "/notifications",
+    tag: input.type,
+  });
 }
 
 export async function listUserNotifications(

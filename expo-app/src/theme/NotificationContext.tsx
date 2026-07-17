@@ -6,9 +6,16 @@ import React, {
   useMemo,
   useState,
 } from "react";
-import { AppState } from "react-native";
-import { router } from "expo-router";
+import { AppState, Platform } from "react-native";
+import { router, usePathname } from "expo-router";
 import { apiFetch } from "../api/client";
+import { subscribeNotificationRefresh } from "../lib/notificationRefresh";
+import {
+  getWebPushStatus,
+  isWebPushSupported,
+  registerWebPush,
+  subscribeServiceWorkerMessages,
+} from "../lib/webPush";
 import { useAuth } from "./AuthContext";
 
 interface NotificationContextValue {
@@ -16,13 +23,19 @@ interface NotificationContextValue {
   refreshUnreadCount: () => Promise<void>;
   openNotifications: () => Promise<void>;
   clearUnreadCount: () => void;
+  webPushStatus: ReturnType<typeof getWebPushStatus>;
+  enableWebPush: () => Promise<"granted" | "denied" | "unsupported" | "skipped">;
 }
 
 const NotificationContext = createContext<NotificationContextValue | null>(null);
 
+const POLL_MS = 30_000;
+
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
+  const pathname = usePathname();
   const [unreadCount, setUnreadCount] = useState(0);
+  const [webPushStatus, setWebPushStatus] = useState(getWebPushStatus());
 
   const refreshUnreadCount = useCallback(async () => {
     if (!user) {
@@ -53,6 +66,12 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     router.push("/notifications");
   }, [user, unreadCount]);
 
+  const enableWebPush = useCallback(async () => {
+    const result = await registerWebPush({ requestPermission: true });
+    setWebPushStatus(getWebPushStatus());
+    return result;
+  }, []);
+
   useEffect(() => {
     if (!user) {
       setUnreadCount(0);
@@ -63,7 +82,11 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
     const interval = setInterval(() => {
       void refreshUnreadCount();
-    }, 60_000);
+    }, POLL_MS);
+
+    const unsubRefresh = subscribeNotificationRefresh(() => {
+      void refreshUnreadCount();
+    });
 
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "active") {
@@ -71,11 +94,46 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       }
     });
 
+    let removeVisibility: (() => void) | undefined;
+    let removeSwMessages: (() => void) | undefined;
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      const onVisible = () => {
+        if (document.visibilityState === "visible") {
+          void refreshUnreadCount();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisible);
+      window.addEventListener("focus", onVisible);
+      removeVisibility = () => {
+        document.removeEventListener("visibilitychange", onVisible);
+        window.removeEventListener("focus", onVisible);
+      };
+
+      removeSwMessages = subscribeServiceWorkerMessages(() => {
+        void refreshUnreadCount();
+      });
+
+      if (isWebPushSupported()) {
+        void registerWebPush().then(() => {
+          setWebPushStatus(getWebPushStatus());
+        });
+      }
+    }
+
     return () => {
       clearInterval(interval);
+      unsubRefresh();
       sub.remove();
+      removeVisibility?.();
+      removeSwMessages?.();
     };
   }, [user, refreshUnreadCount]);
+
+  useEffect(() => {
+    if (user) {
+      void refreshUnreadCount();
+    }
+  }, [pathname, user, refreshUnreadCount]);
 
   const value = useMemo(
     () => ({
@@ -83,8 +141,10 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
       refreshUnreadCount,
       openNotifications,
       clearUnreadCount,
+      webPushStatus,
+      enableWebPush,
     }),
-    [unreadCount, refreshUnreadCount, openNotifications, clearUnreadCount]
+    [unreadCount, refreshUnreadCount, openNotifications, clearUnreadCount, webPushStatus, enableWebPush]
   );
 
   return (

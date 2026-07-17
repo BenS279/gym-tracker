@@ -15,5 +15,6 @@
       "type": "image/x-icon",
       "purpose": "any"
     }
-  ]
+  ],
+  "prefer_related_applications": false
 }
