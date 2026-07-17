@@ -72,9 +72,9 @@ export async function assertMemberCanEditPlans(userId: string): Promise<void> {
   }
 }
 
-/** Members may edit the daily check-in form unless coach plan management is enabled. */
+/** Members may edit the daily check-in form only when not on a coach roster. */
 export function memberCanEditCheckInForm(status: MemberCoachingStatus): boolean {
-  return !coachManagesMemberPlans(status);
+  return !status.isCoached;
 }
 
 export async function assertMemberCanEditCheckInForm(userId: string): Promise<void> {

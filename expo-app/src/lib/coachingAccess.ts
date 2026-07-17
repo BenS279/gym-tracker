@@ -20,9 +20,9 @@ export function canManageNutritionPlans(user: AuthUser | null | undefined): bool
   return !coachManagesMemberPlans(user);
 }
 
-/** Edit daily check-in form in settings — blocked only when coach manages plans. */
+/** Edit daily check-in form in settings — blocked for coached clients (coach configures shared form). */
 export function canManageCheckInForm(user: AuthUser | null | undefined): boolean {
-  return !coachManagesMemberPlans(user);
+  return !user?.coaching?.isCoached;
 }
 
 /** Cardio & steps targets in settings — blocked only when coach manages plans. */

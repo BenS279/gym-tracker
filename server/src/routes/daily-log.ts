@@ -4,6 +4,7 @@ import { getAuthUserId } from "../middleware/auth.js";
 import { query } from "../db.js";
 import { effectiveTodayIso } from "../lib/dates.js";
 import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
+import { getDailyFormForUser } from "../services/check-in-form-templates.js";
 
 const CUSTOM_KEY = /^custom_[a-z0-9]{6,16}$/;
 
@@ -65,11 +66,8 @@ function normalizeRow(row: DailyLogRow | undefined): Record<string, unknown> | n
 }
 
 async function loadCustomFieldDefinitions(userId: string): Promise<Record<string, string>> {
-  const res = await query<{ fields_json: unknown }>(
-    "SELECT fields_json FROM check_in_form WHERE user_id = $1 LIMIT 1",
-    [userId]
-  );
-  const decoded = res.rows[0]?.fields_json;
+  const form = await getDailyFormForUser(userId);
+  const decoded = form.fields;
   if (!Array.isArray(decoded)) {
     return {};
   }

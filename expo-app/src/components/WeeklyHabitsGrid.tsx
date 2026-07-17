@@ -34,20 +34,15 @@ interface TextPopupState {
 }
 
 const COMPACT_WIDTH = 720;
-const MAX_INLINE_CHARS_COMPACT = 8;
-const MAX_INLINE_CHARS = 12;
+const DAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 
 function isExpandableTextField(field: FormField): boolean {
   return field.type === "text" || field.type === "textarea";
 }
 
-function maxInlineChars(compact: boolean): number {
-  return compact ? MAX_INLINE_CHARS_COMPACT : MAX_INLINE_CHARS;
-}
-
 function isLongText(text: string, compact: boolean): boolean {
   if (text.includes("\n")) return true;
-  return text.length > maxInlineChars(compact);
+  return text.length > (compact ? 10 : 14);
 }
 
 function cellText(field: FormField, val: unknown, bodyweightUnit: BodyweightUnit): string {
@@ -95,6 +90,30 @@ function TextNotePopup({
   );
 }
 
+function HabitsTable({
+  headCells,
+  rows,
+  textPopup,
+  setTextPopup,
+}: {
+  headCells: React.ReactNode;
+  rows: React.ReactNode;
+  textPopup: TextPopupState | null;
+  setTextPopup: (v: TextPopupState | null) => void;
+}) {
+  const colors = useColors();
+
+  return (
+    <>
+      <View style={[styles.table, { borderColor: colors.border }]}>
+        {headCells}
+        {rows}
+      </View>
+      <TextNotePopup popup={textPopup} onClose={() => setTextPopup(null)} />
+    </>
+  );
+}
+
 export function WeeklyHabitsGrid({
   fields = [],
   entries = [],
@@ -106,35 +125,41 @@ export function WeeklyHabitsGrid({
   const compact = width < COMPACT_WIDTH;
   const [textPopup, setTextPopup] = useState<TextPopupState | null>(null);
 
-  const dayLabels = DAY_LABELS.map((label) => (compact ? label.slice(0, 3) : label));
+  const dayLabels = compact
+    ? DAY_INITIALS
+    : DAY_LABELS.map((label) => label.slice(0, 3));
+
+  const headRow = (
+    <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
+      <View style={styles.labelCol}>
+        <Text style={[styles.headText, { color: colors.muted }]}> </Text>
+      </View>
+      {dayLabels.map((label, idx) => (
+        <View key={`${label}-${idx}`} style={styles.dayCol}>
+          <Text
+            style={[
+              styles.headText,
+              compact && styles.headTextCompact,
+              { color: colors.muted },
+            ]}
+          >
+            {label}
+          </Text>
+        </View>
+      ))}
+      <View style={styles.avgCol}>
+        <Text style={[styles.headText, styles.avgHead, { color: colors.muted }]}>Avg</Text>
+      </View>
+    </View>
+  );
 
   if (sourcedRows) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <View style={[styles.table, { borderColor: colors.border, minWidth: compact ? 640 : undefined }]}>
-        <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
-          <View style={styles.labelCol}>
-            <Text style={[styles.headText, { color: colors.muted }]}> </Text>
-          </View>
-          {dayLabels.map((label) => (
-            <View key={label} style={styles.dayCol}>
-              <Text
-                style={[
-                  styles.headText,
-                  compact && styles.headTextCompact,
-                  { color: colors.muted },
-                ]}
-              >
-                {label}
-              </Text>
-            </View>
-          ))}
-          <View style={styles.avgCol}>
-            <Text style={[styles.headText, styles.avgHead, { color: colors.muted }]}>Avg</Text>
-          </View>
-        </View>
-
-        {sourcedRows.map((row, rowIdx) => {
+      <HabitsTable
+        textPopup={textPopup}
+        setTextPopup={setTextPopup}
+        headCells={headRow}
+        rows={sourcedRows.map((row, rowIdx) => {
           const isLast = rowIdx === sourcedRows.length - 1;
           return (
             <View
@@ -171,7 +196,7 @@ export function WeeklyHabitsGrid({
                       ]}
                       numberOfLines={2}
                       adjustsFontSizeToFit
-                      minimumFontScale={0.75}
+                      minimumFontScale={0.7}
                     >
                       {filled ? text : "—"}
                     </Text>
@@ -187,7 +212,7 @@ export function WeeklyHabitsGrid({
                   ]}
                   numberOfLines={2}
                   adjustsFontSizeToFit
-                  minimumFontScale={0.75}
+                  minimumFontScale={0.7}
                 >
                   {row.average || "—"}
                 </Text>
@@ -195,144 +220,115 @@ export function WeeklyHabitsGrid({
             </View>
           );
         })}
-      </View>
-      </ScrollView>
+      />
     );
   }
 
   return (
-    <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-      <View style={[styles.table, { borderColor: colors.border, minWidth: compact ? 640 : undefined }]}>
-        <View style={[styles.row, styles.headRow, { borderBottomColor: colors.border }]}>
-          <View style={styles.labelCol}>
-            <Text style={[styles.headText, { color: colors.muted }]}> </Text>
-          </View>
-          {dayLabels.map((label) => (
-            <View key={label} style={styles.dayCol}>
+    <HabitsTable
+      textPopup={textPopup}
+      setTextPopup={setTextPopup}
+      headCells={headRow}
+      rows={fields.map((field, rowIdx) => {
+        const expandableText = isExpandableTextField(field);
+        const isLast = rowIdx === fields.length - 1;
+        return (
+          <View
+            key={field.key}
+            style={[
+              styles.row,
+              !isLast && styles.rowBorder,
+              !isLast && { borderBottomColor: colors.border },
+            ]}
+          >
+            <View style={styles.labelCol}>
               <Text
                 style={[
-                  styles.headText,
-                  compact && styles.headTextCompact,
-                  { color: colors.muted },
+                  styles.rowLabel,
+                  compact && styles.rowLabelCompact,
+                  { color: colors.text },
                 ]}
+                numberOfLines={2}
               >
-                {label}
+                {field.label}
               </Text>
             </View>
-          ))}
-          <View style={styles.avgCol}>
-            <Text style={[styles.headText, styles.avgHead, { color: colors.muted }]}>Avg</Text>
-          </View>
-        </View>
 
-        {fields.map((field, rowIdx) => {
-          const expandableText = isExpandableTextField(field);
-          const isLast = rowIdx === fields.length - 1;
-          return (
-            <View
-              key={field.key}
-              style={[
-                styles.row,
-                !isLast && styles.rowBorder,
-                !isLast && { borderBottomColor: colors.border },
-              ]}
-            >
-              <View style={styles.labelCol}>
-                <Text
-                  style={[
-                    styles.rowLabel,
-                    compact && styles.rowLabelCompact,
-                    { color: colors.text },
-                  ]}
-                  numberOfLines={2}
-                >
-                  {field.label}
-                </Text>
-              </View>
+            {entries.map((entry, idx) => {
+              const val = entry ? entry[field.key] : null;
+              const text = cellText(field, val, bodyweightUnit);
+              const filled = text.length > 0;
+              const dayLabel = DAY_LABELS[idx] ?? `Day ${idx + 1}`;
 
-              {entries.map((entry, idx) => {
-                const val = entry ? entry[field.key] : null;
-                const text = cellText(field, val, bodyweightUnit);
-                const filled = text.length > 0;
-                const dayLabel = dayLabels[idx] ?? DAY_LABELS[idx];
-
-                if (expandableText && filled && isLongText(text, compact)) {
-                  return (
-                    <View key={`${field.key}-${idx}`} style={styles.dayCol}>
-                      <Pressable
-                        style={styles.noteBtn}
-                        onPress={() =>
-                          setTextPopup({
-                            title: field.label,
-                            subtitle: dayLabel,
-                            text,
-                          })
-                        }
-                        accessibilityRole="button"
-                        accessibilityLabel={`View ${field.label} for ${dayLabel}`}
-                      >
-                        <Ionicons name="document-text-outline" size={20} color={colors.accent} />
-                      </Pressable>
-                    </View>
-                  );
-                }
-
+              if (expandableText && filled && isLongText(text, compact)) {
                 return (
                   <View key={`${field.key}-${idx}`} style={styles.dayCol}>
-                    <Text
-                      style={[
-                        styles.cell,
-                        compact && styles.cellCompact,
-                        filled
-                          ? { color: colors.text, fontWeight: "700" }
-                          : { color: colors.muted },
-                      ]}
-                      numberOfLines={2}
-                      adjustsFontSizeToFit
-                      minimumFontScale={0.75}
+                    <Pressable
+                      style={styles.noteBtn}
+                      onPress={() =>
+                        setTextPopup({
+                          title: field.label,
+                          subtitle: dayLabel,
+                          text,
+                        })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${field.label} for ${dayLabel}`}
                     >
-                      {filled ? text : "—"}
-                    </Text>
+                      <Ionicons name="document-text-outline" size={18} color={colors.accent} />
+                    </Pressable>
                   </View>
                 );
-              })}
+              }
 
-              <View style={styles.avgCol}>
-                <Text
-                  style={[
-                    styles.avgCell,
-                    compact && styles.avgCellCompact,
-                    { color: colors.accent },
-                  ]}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.75}
-                >
-                  {formatAvg(field, entries, bodyweightUnit) || "—"}
-                </Text>
-              </View>
+              return (
+                <View key={`${field.key}-${idx}`} style={styles.dayCol}>
+                  <Text
+                    style={[
+                      styles.cell,
+                      compact && styles.cellCompact,
+                      filled
+                        ? { color: colors.text, fontWeight: "700" }
+                        : { color: colors.muted },
+                    ]}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                  >
+                    {filled ? text : "—"}
+                  </Text>
+                </View>
+              );
+            })}
+
+            <View style={styles.avgCol}>
+              <Text
+                style={[
+                  styles.avgCell,
+                  compact && styles.avgCellCompact,
+                  { color: colors.accent },
+                ]}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {formatAvg(field, entries, bodyweightUnit) || "—"}
+              </Text>
             </View>
-          );
-        })}
-      </View>
-      </ScrollView>
-
-      <TextNotePopup popup={textPopup} onClose={() => setTextPopup(null)} />
-    </>
+          </View>
+        );
+      })}
+    />
   );
 }
 
 const COL = {
-  label: 1.8,
-  day: 0.85,
-  avg: 0.9,
+  label: 1.55,
+  day: 0.72,
+  avg: 0.78,
 } as const;
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    flexGrow: 1,
-  },
   table: {
     width: "100%",
     borderRadius: 12,
@@ -342,10 +338,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    minHeight: 46,
+    minHeight: 44,
   },
   headRow: {
-    minHeight: 38,
+    minHeight: 34,
     borderBottomWidth: 1,
   },
   rowBorder: {
@@ -354,69 +350,69 @@ const styles = StyleSheet.create({
   labelCol: {
     flex: COL.label,
     minWidth: 0,
-    paddingRight: 6,
+    paddingRight: 4,
     paddingLeft: 2,
     justifyContent: "center",
   },
   dayCol: {
     flex: COL.day,
-    minWidth: 44,
-    paddingHorizontal: 2,
+    minWidth: 0,
+    paddingHorizontal: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   avgCol: {
     flex: COL.avg,
-    minWidth: 48,
+    minWidth: 0,
     paddingLeft: 2,
     alignItems: "center",
     justifyContent: "center",
   },
   headText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
     textAlign: "center",
     width: "100%",
   },
   headTextCompact: {
-    fontSize: 12,
+    fontSize: 11,
   },
   avgHead: {
     textAlign: "center",
   },
   rowLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
-    lineHeight: 18,
+    lineHeight: 16,
   },
   rowLabelCompact: {
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 12,
+    lineHeight: 15,
   },
   cell: {
-    fontSize: 14,
-    lineHeight: 18,
+    fontSize: 12,
+    lineHeight: 15,
     textAlign: "center",
     width: "100%",
   },
   cellCompact: {
-    fontSize: 13,
-    lineHeight: 17,
+    fontSize: 11,
+    lineHeight: 14,
   },
   avgCell: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "800",
     textAlign: "center",
     width: "100%",
   },
   avgCellCompact: {
-    fontSize: 12,
+    fontSize: 11,
   },
   noteBtn: {
     alignItems: "center",
     justifyContent: "center",
-    minWidth: 32,
-    minHeight: 32,
+    minWidth: 28,
+    minHeight: 28,
     borderRadius: 8,
   },
   overlay: {

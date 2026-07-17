@@ -23,7 +23,6 @@ import {
 import { useClientApp } from "../src/theme/ClientAppContext";
 import { useUnits } from "../src/theme/UnitsContext";
 import { useColors } from "../src/theme/ThemeContext";
-import { Link } from "expo-router";
 
 export default function WeighInsScreen() {
   const colors = useColors();
@@ -158,17 +157,7 @@ export default function WeighInsScreen() {
             </MutedText>
           ) : null}
         </Card>
-      ) : (
-        <Card>
-          <MutedText>
-            Log your weight via{" "}
-            <Link href="/check-in" style={{ color: colors.accent }}>
-              Daily Check in
-            </Link>
-            .
-          </MutedText>
-        </Card>
-      )}
+      ) : null}
 
       {!loading ? (
         <WeighInLogbookTable months={logbookMonths} />
