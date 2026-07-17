@@ -96,6 +96,14 @@ export default function ProgressScreen() {
           </Card>
 
           <Card>
+            <SectionTitle>Check-in photos</SectionTitle>
+            <MutedText style={styles.cardIntro}>
+              Weekly progress photos from your check-ins. Compare any two weeks side by side.
+            </MutedText>
+            <NavButton title="View check-in photos" href="/check-in-photos" />
+          </Card>
+
+          <Card>
             <SectionTitle>Recent workouts</SectionTitle>
             <MutedText style={styles.cardIntro}>
               {stats.totalWorkoutMinutes > 0

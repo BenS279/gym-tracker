@@ -44,6 +44,7 @@ function ThemedApp() {
         <Stack.Screen name="check-in" />
         <Stack.Screen name="weekly-check-in" />
         <Stack.Screen name="weekly-habits" />
+        <Stack.Screen name="check-in-photos" />
         <Stack.Screen name="cardio-steps" />
         <Stack.Screen name="nutrition-plans" />
         <Stack.Screen name="daily-calorie-tracker" />

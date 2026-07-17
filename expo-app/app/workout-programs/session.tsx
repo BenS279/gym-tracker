@@ -20,6 +20,7 @@ import {
   abandonWorkout,
   completeWorkout,
   fetchActiveSession,
+  fetchPreviousSessionSummary,
   lastSetPlaceholder,
   patchExerciseNotes,
   patchSetLog,
@@ -30,6 +31,10 @@ import {
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
 import { markAdvanceAfterCompletedWorkout } from "../../src/lib/workoutPlanDaySelection";
+import {
+  buildWorkoutFinishSummary,
+  stashWorkoutFinishSummary,
+} from "../../src/lib/workoutFinishSummary";
 import { kgToLiftDisplay } from "../../src/lib/units";
 import { useColors } from "../../src/theme/ThemeContext";
 import { useUnits } from "../../src/theme/UnitsContext";
@@ -362,17 +367,30 @@ export default function WorkoutSessionScreen() {
     setExitModalOpen(true);
   };
 
+  const finishAndCelebrate = async () => {
+    if (!payload) return;
+    const previousMeta = await fetchPreviousSessionSummary(payload.session.programDayId).catch(
+      () => null
+    );
+    const summary = buildWorkoutFinishSummary(payload, elapsedRef.current, previousMeta);
+    await completeWorkout({
+      sessionId: payload.session.id,
+      elapsedSeconds: elapsedRef.current,
+      sessionNotes: draftSessionNotes.trim() || undefined,
+    });
+    await stashWorkoutFinishSummary(payload.session.id, summary);
+    await markAdvanceAfterCompletedWorkout(payload.session.programDayId);
+    router.replace({
+      pathname: "/workout-programs/summary",
+      params: { sessionId: String(payload.session.id) },
+    });
+  };
+
   const handleFinish = async () => {
     if (!payload) return;
     setFinishing(true);
     try {
-      await completeWorkout({
-        sessionId: payload.session.id,
-        elapsedSeconds: elapsedRef.current,
-        sessionNotes: draftSessionNotes.trim() || undefined,
-      });
-      await markAdvanceAfterCompletedWorkout(payload.session.programDayId);
-      router.replace("/workout-programs");
+      await finishAndCelebrate();
     } catch (err) {
       Alert.alert("Error", err instanceof Error ? err.message : "Could not finish.");
     } finally {
@@ -385,14 +403,8 @@ export default function WorkoutSessionScreen() {
     setExitAction("complete");
     setExitError("");
     try {
-      await completeWorkout({
-        sessionId: payload.session.id,
-        elapsedSeconds: elapsedRef.current,
-        sessionNotes: draftSessionNotes.trim() || undefined,
-      });
-      await markAdvanceAfterCompletedWorkout(payload.session.programDayId);
+      await finishAndCelebrate();
       setExitModalOpen(false);
-      router.replace("/workout-programs");
     } catch (err) {
       setExitError(err instanceof Error ? err.message : "Could not complete workout.");
     } finally {

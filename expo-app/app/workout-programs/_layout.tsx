@@ -7,6 +7,7 @@ export default function WorkoutProgramsLayout() {
       <Stack.Screen name="plan" />
       <Stack.Screen name="session" />
       <Stack.Screen name="log" />
+      <Stack.Screen name="summary" />
     </Stack>
   );
 }

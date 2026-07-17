@@ -10,6 +10,7 @@ import { ClientCheckInsPanel } from "../components/checkins/ClientCheckInsPanel"
 import { ClientWeeklyCheckInsPanel } from "../components/checkins/ClientWeeklyCheckInsPanel";
 import { ClientOverviewPanel } from "../components/overview/ClientOverviewPanel";
 import { ClientCardioTargetsEditor } from "../components/settings/ClientCardioTargetsEditor";
+import { ClientCheckInRemindersEditor } from "../components/settings/ClientCheckInRemindersEditor";
 import { PlanControlToggle } from "../components/PlanControlToggle";
 import { useAuth } from "../auth";
 import { avatarHueFromId } from "../lib/avatarHue";
@@ -187,6 +188,10 @@ export function ClientDetailPage() {
                 Cardio &amp; steps targets
               </h3>
               <ClientCardioTargetsEditor clientId={client.id} />
+              <h3 style={{ margin: "1.5rem 0 0.75rem", fontSize: "0.95rem" }}>
+                Check-in reminders
+              </h3>
+              <ClientCheckInRemindersEditor clientId={client.id} />
             </>
           )}
           {tab === "Messages" && (

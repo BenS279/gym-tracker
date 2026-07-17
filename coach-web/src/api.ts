@@ -774,6 +774,33 @@ export function saveClientWeeklyCheckInDay(
   });
 }
 
+export interface CheckInReminderSettings {
+  dailyReminderEnabled: boolean;
+  dailyReminderTime: string;
+  weeklyReminderEnabled: boolean;
+  weeklyReminderTime: string;
+  weeklyCheckInDay: number;
+}
+
+export function fetchClientCheckInReminders(
+  clientId: string
+): Promise<{ settings: CheckInReminderSettings }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/check-in-reminders`);
+}
+
+export function saveClientCheckInReminders(
+  clientId: string,
+  body: Partial<CheckInReminderSettings> & {
+    dailyReminderEnabled?: boolean;
+    weeklyReminderEnabled?: boolean;
+  }
+): Promise<{ settings: CheckInReminderSettings }> {
+  return apiFetch(`/clients/${encodeURIComponent(clientId)}/check-in-reminders`, {
+    method: "PATCH",
+    body,
+  });
+}
+
 export function markWeeklyCheckInReviewed(
   clientId: string,
   weekStart: string

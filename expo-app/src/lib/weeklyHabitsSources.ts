@@ -8,6 +8,7 @@ import {
 import { dailyTotalsFromMeals, formatCaloriesDisplay, type IngredientCatalogItem } from "./mealMacros";
 import type { MealPlanDay } from "./mealPlanDay";
 import { fetchCompletedSessions, type CompletedSessionSummary } from "./workout";
+import { countsForStreak } from "./homeStreak";
 import {
   bodyweightUnitLabel,
   kgToBodyweightDisplay,
@@ -152,6 +153,10 @@ function dailyCaloriesForDate(params: {
     catalog,
     planTargets,
   } = params;
+
+  if (!countsForStreak(entriesByDate[date])) {
+    return null;
+  }
 
   if (trackerEnabled) {
     const tracked = dailyCaloriesFromNutritionEntry(nutritionByDate[date], catalog);

@@ -85,21 +85,11 @@ export function DailyCheckInWidget({
         { shadowColor: colors.shadow },
       ]}
     >
-      {!sideBySide ? (
-        <Text
-          style={[
-            styles.widgetTitle,
-            compact ? styles.widgetTitleCompact : null,
-            { color: colors.text },
-          ]}
-        >
-          {title}
-        </Text>
-      ) : (
+      {sideBySide ? (
         <Text style={[styles.widgetTitle, styles.widgetTitleSide, { color: colors.text }]}>
           {title}
         </Text>
-      )}
+      ) : null}
       <View
         style={[
           styles.top,

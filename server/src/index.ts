@@ -48,6 +48,7 @@ import {
   publicHealthCheck,
 } from "./lib/health.js";
 import { refreshBillingSettingsCache } from "./lib/stripe-config.js";
+import { processCheckInReminders } from "./services/check-in-reminders.js";
 
 /** Set to `/api` on DigitalOcean so the static site can use `/` on the same domain. */
 const API_PREFIX = (process.env.API_PATH_PREFIX ?? "").replace(/\/$/, "");
@@ -180,5 +181,15 @@ console.log(`YourPT.app API listening on http://localhost:${port}${listenPath}`)
 void refreshBillingSettingsCache().catch((err) => {
   console.warn("Billing settings cache not loaded:", err instanceof Error ? err.message : err);
 });
+
+const REMINDER_INTERVAL_MS = 15 * 60 * 1000;
+void processCheckInReminders().catch((err) => {
+  console.warn("Check-in reminder pass failed:", err instanceof Error ? err.message : err);
+});
+setInterval(() => {
+  void processCheckInReminders().catch((err) => {
+    console.warn("Check-in reminder pass failed:", err instanceof Error ? err.message : err);
+  });
+}, REMINDER_INTERVAL_MS);
 
 serve({ fetch: root.fetch, port });

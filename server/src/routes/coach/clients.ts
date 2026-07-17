@@ -27,6 +27,7 @@ import {
 import { clientCardioTargetsRoutes } from "./client-cardio-targets.js";
 import { clientSupplementsRoutes } from "./client-supplements.js";
 import { clientCheckInFormRoutes } from "./client-check-in-form.js";
+import { clientCheckInRemindersRoutes } from "./client-check-in-reminders.js";
 import { clientWeeklyCheckInsRoutes } from "./client-weekly-check-ins.js";
 import { clientDailyLogRoutes } from "./client-daily-log.js";
 import { clientDailyNutritionLogRoutes } from "./client-daily-nutrition-log.js";
@@ -46,6 +47,7 @@ coachClientsRoutes.route("/:clientId/daily-nutrition-log", clientDailyNutritionL
 coachClientsRoutes.route("/:clientId/cardio-targets", clientCardioTargetsRoutes);
 coachClientsRoutes.route("/:clientId/supplements", clientSupplementsRoutes);
 coachClientsRoutes.route("/:clientId/check-in-form", clientCheckInFormRoutes);
+coachClientsRoutes.route("/:clientId/check-in-reminders", clientCheckInRemindersRoutes);
 coachClientsRoutes.route("/:clientId/weekly-check-ins", clientWeeklyCheckInsRoutes);
 coachClientsRoutes.get("/:clientId/ingredients/search", handleClientIngredientSearch);
 coachClientsRoutes.post("/:clientId/ingredients/submit", handleClientIngredientSubmit);

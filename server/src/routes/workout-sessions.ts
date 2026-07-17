@@ -85,6 +85,40 @@ async function fetchPreviousSets(userId: string, programDayId: number) {
   return map;
 }
 
+async function fetchPreviousSessionSummary(userId: string, programDayId: number) {
+  const sessionId = await fetchLastCompletedSessionId(userId, programDayId);
+  if (!sessionId) return null;
+
+  const sessRes = await query<{ elapsedSeconds: number }>(
+    `SELECT elapsed_seconds AS "elapsedSeconds"
+     FROM workout_sessions WHERE id = $1 AND user_id = $2 LIMIT 1`,
+    [sessionId, userId]
+  );
+  const elapsedSeconds = Math.max(0, Number(sessRes.rows[0]?.elapsedSeconds) || 0);
+
+  const unit = await getWeightUnit(userId);
+  const setsRes = await query<{ weightKg: string | null; reps: number | null }>(
+    `SELECT sl.weight_kg AS "weightKg", sl.reps
+     FROM session_exercises se
+     JOIN set_logs sl ON sl.session_exercise_id = se.id
+     WHERE se.session_id = $1 AND sl.completed = TRUE`,
+    [sessionId]
+  );
+
+  let volume = 0;
+  for (const row of setsRes.rows) {
+    if (row.reps == null || row.reps <= 0) continue;
+    const display =
+      row.weightKg != null ? kgToDisplay(Number(row.weightKg), unit) ?? 0 : 0;
+    volume += display * row.reps;
+  }
+
+  return {
+    elapsedSeconds,
+    volume: Math.round(volume),
+  };
+}
+
 async function fetchPreviousExerciseNotes(userId: string, programDayId: number) {
   const sessionId = await fetchLastCompletedSessionId(userId, programDayId);
   if (!sessionId) return {};
@@ -306,6 +340,12 @@ workoutSessionsRoutes.get("/", async (c) => {
     const programDayId = Math.trunc(Number(c.req.query("previousForDay") || 0));
     if (programDayId > 0) {
       const previous = await fetchPreviousSets(userId, programDayId);
+      return c.json({ previous });
+    }
+
+    const summaryDayId = Math.trunc(Number(c.req.query("previousSummaryForDay") || 0));
+    if (summaryDayId > 0) {
+      const previous = await fetchPreviousSessionSummary(userId, summaryDayId);
       return c.json({ previous });
     }
 

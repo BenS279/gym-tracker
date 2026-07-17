@@ -8,6 +8,7 @@ const MEMBER_ROUTES: Record<string, string> = {
   "/resources": "/resources",
   "/check-in": "/check-in",
   "/weekly-check-in": "/weekly-check-in",
+  "/check-in-photos": "/check-in-photos",
   "/profile/coaching": "/profile/coaching",
   "/nutrition-plans": "/nutrition-plans",
   "/workout-programs": "/workout-programs",

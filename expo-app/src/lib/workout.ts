@@ -324,6 +324,13 @@ export async function patchExerciseNotes(payload: {
   });
 }
 
+export async function fetchPreviousSessionSummary(programDayId: number) {
+  const data = await apiFetch<{
+    previous: { volume: number; elapsedSeconds: number } | null;
+  }>(`/workout-sessions.php?previousSummaryForDay=${programDayId}`);
+  return data.previous;
+}
+
 export async function completeWorkout(payload: {
   sessionId: number;
   elapsedSeconds: number;
