@@ -8,6 +8,7 @@ import {
   fieldsToPayload,
   getDefaultFields,
   isCustomField,
+  isLockedDailyField,
   isValidFieldType,
   MAX_CUSTOM_FIELDS,
   normalizeFields,
@@ -50,7 +51,7 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
     setFields((prev) => {
       const next = prev.slice();
       const current = next[index];
-      if (!current) return prev;
+      if (!current || isLockedDailyField(current)) return prev;
       if (patch.type && isValidFieldType(patch.type)) {
         next[index] = { ...current, ...patch, type: patch.type };
       } else {
@@ -61,8 +62,12 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
   }
 
   function moveField(index: number, direction: -1 | 1) {
+    const field = fields[index];
+    if (field && isLockedDailyField(field)) return;
     const target = index + direction;
     if (target < 0 || target >= fields.length) return;
+    const targetField = fields[target];
+    if (targetField && isLockedDailyField(targetField)) return;
     const copy = fields.slice();
     [copy[index], copy[target]] = [copy[target], copy[index]];
     setFields(copy.map((field, order) => ({ ...field, order })));
@@ -137,7 +142,8 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
         <div className="panel-body">
           <p className="muted" style={{ marginTop: 0, fontSize: "0.8125rem" }}>
             Same fields as Settings → Daily tracking → Daily check in form in the member app.
-            Coached clients cannot edit this themselves.
+            Coached clients cannot edit this themselves. Bodyweight, Steps, Cardio completed, and
+            Trained today are fixed — they power weekly progress and cannot be changed.
           </p>
 
           <div className="table-wrap">
@@ -152,32 +158,44 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
                 </tr>
               </thead>
               <tbody>
-                {fields.map((field, idx) => (
-                  <tr key={field.key}>
+                {fields.map((field, idx) => {
+                  const locked = isLockedDailyField(field);
+                  return (
+                  <tr key={field.key} className={locked ? "form-editor-row-locked" : undefined}>
                     <td>
-                      <input
-                        className="form-inline-input"
-                        value={field.label}
-                        onChange={(e) => updateField(idx, { label: e.target.value })}
-                      />
+                      {locked ? (
+                        <span title="Fixed field">{field.label}</span>
+                      ) : (
+                        <input
+                          className="form-inline-input"
+                          value={field.label}
+                          onChange={(e) => updateField(idx, { label: e.target.value })}
+                        />
+                      )}
                     </td>
                     <td>
-                      <select
-                        className="form-inline-input"
-                        value={field.type}
-                        onChange={(e) =>
-                          updateField(idx, { type: e.target.value as FormField["type"] })
-                        }
-                      >
-                        {FIELD_INPUT_TYPES.map((t) => (
-                          <option key={t} value={t}>
-                            {FIELD_TYPE_LABELS[t]}
-                          </option>
-                        ))}
-                      </select>
+                      {locked ? (
+                        <span className="muted">{FIELD_TYPE_LABELS[field.type]}</span>
+                      ) : (
+                        <select
+                          className="form-inline-input"
+                          value={field.type}
+                          onChange={(e) =>
+                            updateField(idx, { type: e.target.value as FormField["type"] })
+                          }
+                        >
+                          {FIELD_INPUT_TYPES.map((t) => (
+                            <option key={t} value={t}>
+                              {FIELD_TYPE_LABELS[t]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td>
-                      {fieldShowsPlaceholder(field.type) ? (
+                      {locked ? (
+                        <span className="muted">{field.placeholder || "—"}</span>
+                      ) : fieldShowsPlaceholder(field.type) ? (
                         <input
                           className="form-inline-input"
                           value={field.placeholder || ""}
@@ -191,6 +209,7 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
                       <input
                         type="checkbox"
                         checked={field.enabled}
+                        disabled={locked}
                         onChange={(e) => updateField(idx, { enabled: e.target.checked })}
                       />
                     </td>
@@ -199,7 +218,7 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={idx === 0}
+                          disabled={locked || idx === 0}
                           onClick={() => moveField(idx, -1)}
                         >
                           Up
@@ -207,7 +226,7 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={idx === fields.length - 1}
+                          disabled={locked || idx === fields.length - 1}
                           onClick={() => moveField(idx, 1)}
                         >
                           Down
@@ -224,7 +243,8 @@ export function DailyCheckInFormEditor({ clientId, clientName }: DailyCheckInFor
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

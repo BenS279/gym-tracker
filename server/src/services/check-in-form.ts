@@ -3,6 +3,14 @@ import { jsonError } from "../lib/http.js";
 
 const CUSTOM_KEY = /^custom_[a-z0-9]{6,16}$/;
 
+/** Core daily fields used by weekly progress — coaches cannot change type, label, or visibility. */
+const LOCKED_DAILY_FIELD_KEYS = new Set([
+  "weightKg",
+  "steps",
+  "cardioCalories",
+  "trainedToday",
+]);
+
 export function defaultCheckInFields() {
   return [
     { key: "weightKg", type: "number", label: "Bodyweight (kg)", placeholder: "e.g. 83.4", enabled: true, order: 0 },
@@ -39,8 +47,21 @@ export function defaultWeeklyCheckInFields() {
 function sanitizeBuiltinField(
   def: Record<string, unknown>,
   saved: Record<string, unknown>,
-  allowedTypes: string[]
+  allowedTypes: string[],
+  lockCoreDailyFields = false
 ) {
+  const key = String(def.key);
+  if (lockCoreDailyFields && LOCKED_DAILY_FIELD_KEYS.has(key)) {
+    return {
+      key,
+      type: String(def.type),
+      label: String(def.label).slice(0, 120),
+      placeholder: String(def.placeholder ?? "").slice(0, 160),
+      enabled: true,
+      order: Math.trunc(Number(def.order)),
+    };
+  }
+
   const label = String(saved.label ?? def.label ?? "").trim() || String(def.label);
   const placeholder = Object.prototype.hasOwnProperty.call(saved, "placeholder")
     ? String(saved.placeholder ?? "").trim()
@@ -97,7 +118,8 @@ function sanitizeCustomField(item: Record<string, unknown>, allowedTypes: string
 function sanitizeFieldsBody(
   body: Record<string, unknown>,
   defaults: Array<Record<string, unknown>>,
-  allowedTypes: string[]
+  allowedTypes: string[],
+  lockCoreDailyFields = false
 ) {
   if (!Array.isArray(body.fields)) {
     jsonError(400, "fields must be an array.");
@@ -115,7 +137,7 @@ function sanitizeFieldsBody(
     const key = String(row.key ?? "").trim();
     if (!key) continue;
     if (defaultsByKey[key]) {
-      out.push(sanitizeBuiltinField(defaultsByKey[key], row, allowedTypes));
+      out.push(sanitizeBuiltinField(defaultsByKey[key], row, allowedTypes, lockCoreDailyFields));
       continue;
     }
     const custom = sanitizeCustomField(row, allowedTypes);
@@ -129,12 +151,22 @@ function sanitizeFieldsBody(
     jsonError(400, "Too many custom fields (max 20).");
   }
 
+  if (lockCoreDailyFields) {
+    for (const def of defaults) {
+      const key = String(def.key);
+      if (!LOCKED_DAILY_FIELD_KEYS.has(key)) continue;
+      if (!out.some((field) => String(field.key) === key)) {
+        out.push(sanitizeBuiltinField(def, def, allowedTypes, true));
+      }
+    }
+  }
+
   out.sort((a, b) => Number(a.order) - Number(b.order));
   return out.map((field, index) => ({ ...field, order: index }));
 }
 
 export function sanitizeCheckInFields(body: Record<string, unknown>) {
-  return sanitizeFieldsBody(body, defaultCheckInFields(), allowedDailyFieldTypes());
+  return sanitizeFieldsBody(body, defaultCheckInFields(), allowedDailyFieldTypes(), true);
 }
 
 export function sanitizeWeeklyCheckInFields(body: Record<string, unknown>) {

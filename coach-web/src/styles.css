@@ -1183,6 +1183,14 @@ textarea {
   vertical-align: middle;
 }
 
+.form-editor-row-locked td {
+  background: color-mix(in srgb, var(--bg-muted, #f3f4f6) 65%, transparent);
+}
+
+.form-editor-row-locked td:first-child span {
+  font-weight: 600;
+}
+
 .form-preview-fields {
   display: flex;
   flex-direction: column;

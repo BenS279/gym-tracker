@@ -74,6 +74,19 @@ const DEFAULT_FIELDS: FormField[] = [
 
 const KNOWN_KEYS = new Set(DEFAULT_FIELDS.map((f) => f.key));
 
+/** Core daily fields tied to weekly progress, habits, and roadmap — not editable by coaches. */
+export const LOCKED_DAILY_FIELD_KEYS = new Set([
+  "weightKg",
+  "steps",
+  "cardioCalories",
+  "trainedToday",
+]);
+
+export function isLockedDailyField(field: FormField | string): boolean {
+  const key = typeof field === "string" ? field : field.key;
+  return LOCKED_DAILY_FIELD_KEYS.has(key);
+}
+
 export function isValidFieldType(type: unknown, weekly = false): type is FieldType {
   const allowed = weekly ? WEEKLY_FIELD_INPUT_TYPES : DAILY_FIELD_INPUT_TYPES;
   return typeof type === "string" && allowed.includes(type as FieldType);
@@ -117,6 +130,9 @@ function normalizeBuiltinField(
   saved: Partial<FormField>,
   weekly: boolean
 ): FormField {
+  if (!weekly && isLockedDailyField(def.key)) {
+    return { ...def, enabled: true, order: def.order };
+  }
   const type = isValidFieldType(saved.type, weekly) ? saved.type : def.type;
   const label = String(saved.label ?? def.label).trim();
   return {

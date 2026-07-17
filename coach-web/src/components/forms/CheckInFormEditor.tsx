@@ -9,6 +9,7 @@ import {
   getDefaultFields,
   getDefaultWeeklyFields,
   isCustomField,
+  isLockedDailyField,
   isValidFieldType,
   MAX_CUSTOM_FIELDS,
   normalizeFields,
@@ -62,7 +63,7 @@ export function CheckInFormEditor({
     setFields((prev) => {
       const next = prev.slice();
       const current = next[index];
-      if (!current) return prev;
+      if (!current || (!weekly && isLockedDailyField(current))) return prev;
       if (patch.type && isValidFieldType(patch.type, weekly)) {
         next[index] = { ...current, ...patch, type: patch.type };
       } else {
@@ -73,8 +74,12 @@ export function CheckInFormEditor({
   }
 
   function moveField(index: number, direction: -1 | 1) {
+    const field = fields[index];
+    if (field && !weekly && isLockedDailyField(field)) return;
     const target = index + direction;
     if (target < 0 || target >= fields.length) return;
+    const targetField = fields[target];
+    if (targetField && !weekly && isLockedDailyField(targetField)) return;
     const copy = fields.slice();
     [copy[index], copy[target]] = [copy[target], copy[index]];
     setFields(copy.map((field, order) => ({ ...field, order })));
@@ -153,6 +158,13 @@ export function CheckInFormEditor({
           <p className="muted" style={{ marginTop: 0, fontSize: "0.8125rem" }}>
             One shared form for every client on your roster. Coached clients cannot edit these in
             their app settings.
+            {!weekly ? (
+              <>
+                {" "}
+                Bodyweight, Steps, Cardio completed, and Trained today are fixed — they power weekly
+                progress and cannot be changed.
+              </>
+            ) : null}
           </p>
           <div className="table-wrap">
             <table className="data-table form-editor-table">
@@ -166,32 +178,44 @@ export function CheckInFormEditor({
                 </tr>
               </thead>
               <tbody>
-                {fields.map((field, idx) => (
-                  <tr key={field.key}>
+                {fields.map((field, idx) => {
+                  const locked = !weekly && isLockedDailyField(field);
+                  return (
+                  <tr key={field.key} className={locked ? "form-editor-row-locked" : undefined}>
                     <td>
-                      <input
-                        className="form-inline-input"
-                        value={field.label}
-                        onChange={(e) => updateField(idx, { label: e.target.value })}
-                      />
+                      {locked ? (
+                        <span title="Fixed field">{field.label}</span>
+                      ) : (
+                        <input
+                          className="form-inline-input"
+                          value={field.label}
+                          onChange={(e) => updateField(idx, { label: e.target.value })}
+                        />
+                      )}
                     </td>
                     <td>
-                      <select
-                        className="form-inline-input"
-                        value={field.type}
-                        onChange={(e) =>
-                          updateField(idx, { type: e.target.value as FormField["type"] })
-                        }
-                      >
-                        {fieldTypes.map((t) => (
-                          <option key={t} value={t}>
-                            {FIELD_TYPE_LABELS[t]}
-                          </option>
-                        ))}
-                      </select>
+                      {locked ? (
+                        <span className="muted">{FIELD_TYPE_LABELS[field.type]}</span>
+                      ) : (
+                        <select
+                          className="form-inline-input"
+                          value={field.type}
+                          onChange={(e) =>
+                            updateField(idx, { type: e.target.value as FormField["type"] })
+                          }
+                        >
+                          {fieldTypes.map((t) => (
+                            <option key={t} value={t}>
+                              {FIELD_TYPE_LABELS[t]}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                     <td>
-                      {fieldShowsPlaceholder(field.type) ? (
+                      {locked ? (
+                        <span className="muted">{field.placeholder || "—"}</span>
+                      ) : fieldShowsPlaceholder(field.type) ? (
                         <input
                           className="form-inline-input"
                           value={field.placeholder || ""}
@@ -205,6 +229,7 @@ export function CheckInFormEditor({
                       <input
                         type="checkbox"
                         checked={field.enabled}
+                        disabled={locked}
                         onChange={(e) => updateField(idx, { enabled: e.target.checked })}
                       />
                     </td>
@@ -213,7 +238,7 @@ export function CheckInFormEditor({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={idx === 0}
+                          disabled={locked || idx === 0}
                           onClick={() => moveField(idx, -1)}
                         >
                           Up
@@ -221,7 +246,7 @@ export function CheckInFormEditor({
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
-                          disabled={idx === fields.length - 1}
+                          disabled={locked || idx === fields.length - 1}
                           onClick={() => moveField(idx, 1)}
                         >
                           Down
@@ -238,7 +263,8 @@ export function CheckInFormEditor({
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
