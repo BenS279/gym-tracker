@@ -1,0 +1,833 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useFocusEffect } from "expo-router";
+import { apiFetch } from "../src/api/client";
+import { AppHeader } from "../src/components/AppHeader";
+import { Card } from "../src/components/Card";
+import { CheckInDateField } from "../src/components/CheckInDateField";
+import { GhostButton } from "../src/components/GhostButton";
+import { MutedText } from "../src/components/MutedText";
+import { PrimaryButton } from "../src/components/PrimaryButton";
+import { Screen } from "../src/components/Screen";
+import { SectionTitle } from "../src/components/SectionTitle";
+import * as DevDate from "../src/lib/devDate";
+import { pickImageDataUrl } from "../src/lib/pickImage";
+import {
+  EMPTY_HORMONES,
+  HORMONE_FIELDS,
+  doseUnitLabel,
+  emptyPedEntry,
+  formatDelta,
+  formatValue,
+  type PedBloodworkEntry,
+  type PedBloodworkHormones,
+  type PedCompareResult,
+  type PedCompoundDefinition,
+  type PedCompoundDose,
+  type PedCompoundId,
+  type PedPlanEstimate,
+} from "../src/lib/pedTracker";
+import { useColors } from "../src/theme/ThemeContext";
+
+type TabKey = "log" | "compare" | "plan";
+
+function TabSegment({
+  label,
+  selected,
+  onPress,
+  position,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  position: "left" | "middle" | "right";
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.segment,
+        position === "left" ? styles.segmentLeft : null,
+        position === "right" ? styles.segmentRight : null,
+        {
+          backgroundColor: selected ? colors.pillBg : "transparent",
+          opacity: pressed ? 0.85 : 1,
+        },
+      ]}
+    >
+      <Text
+        style={[
+          styles.segmentLabel,
+          { color: selected ? colors.text : colors.muted, fontWeight: selected ? "700" : "500" },
+        ]}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function HormoneField({
+  label,
+  unit,
+  value,
+  onChange,
+}: {
+  label: string;
+  unit: string;
+  value: number | null;
+  onChange: (value: number | null) => void;
+}) {
+  const colors = useColors();
+  return (
+    <View style={styles.field}>
+      <MutedText>
+        {label} ({unit})
+      </MutedText>
+      <TextInput
+        style={[
+          styles.input,
+          { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+        ]}
+        value={value != null ? String(value) : ""}
+        onChangeText={(text) => {
+          const trimmed = text.trim();
+          if (!trimmed) {
+            onChange(null);
+            return;
+          }
+          const n = Number(trimmed.replace(",", "."));
+          onChange(Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null);
+        }}
+        keyboardType="decimal-pad"
+        placeholder="Optional"
+        placeholderTextColor={colors.muted}
+      />
+    </View>
+  );
+}
+
+function DatePickerRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (date: string) => void;
+}) {
+  const colors = useColors();
+  return (
+    <View style={styles.field}>
+      <MutedText>{label}</MutedText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        {options.map((date) => {
+          const selected = date === value;
+          return (
+            <Pressable
+              key={date}
+              onPress={() => onChange(date)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: selected ? colors.pillBg : colors.inputBg,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={{ color: selected ? colors.text : colors.muted, fontWeight: selected ? "700" : "500" }}>
+                {date}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+function CompoundEditor({
+  compounds,
+  catalog,
+  selected,
+  onChangeSelected,
+}: {
+  compounds: PedCompoundDose[];
+  catalog: PedCompoundDefinition[];
+  selected: PedCompoundDose[];
+  onChangeSelected: (next: PedCompoundDose[]) => void;
+}) {
+  const colors = useColors();
+
+  const toggleCompound = (compound: PedCompoundDefinition) => {
+    const exists = selected.find((item) => item.compoundId === compound.id);
+    if (exists) {
+      onChangeSelected(selected.filter((item) => item.compoundId !== compound.id));
+      return;
+    }
+    onChangeSelected([
+      ...selected,
+      { compoundId: compound.id, dose: compound.recommended.typical },
+    ]);
+  };
+
+  const updateDose = (compoundId: PedCompoundId, text: string) => {
+    const trimmed = text.trim();
+    const dose = trimmed ? Number(trimmed.replace(",", ".")) : 0;
+    onChangeSelected(
+      selected.map((item) =>
+        item.compoundId === compoundId
+          ? { ...item, dose: Number.isFinite(dose) && dose > 0 ? Math.round(dose * 10) / 10 : item.dose }
+          : item
+      )
+    );
+  };
+
+  return (
+    <View style={{ gap: 10 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+        {catalog.map((compound) => {
+          const active = selected.some((item) => item.compoundId === compound.id);
+          return (
+            <Pressable
+              key={compound.id}
+              onPress={() => toggleCompound(compound)}
+              style={[
+                styles.chip,
+                {
+                  backgroundColor: active ? colors.pillBg : colors.inputBg,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={{ color: active ? colors.text : colors.muted, fontWeight: active ? "700" : "500" }}>
+                {compound.name}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+      {selected.map((item) => {
+        const def = catalog.find((row) => row.id === item.compoundId);
+        if (!def) return null;
+        return (
+          <View key={item.compoundId} style={styles.field}>
+            <MutedText>
+              {def.name} ({doseUnitLabel(def.doseUnit)})
+            </MutedText>
+            <TextInput
+              style={[
+                styles.input,
+                { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+              ]}
+              value={String(item.dose)}
+              onChangeText={(text) => updateDose(item.compoundId, text)}
+              keyboardType="decimal-pad"
+            />
+            <MutedText style={{ fontSize: 12 }}>
+              Typical: {def.recommended.min}–{def.recommended.max} ({def.recommended.typical} typical)
+            </MutedText>
+          </View>
+        );
+      })}
+      {compounds.length > 0 ? (
+        <MutedText style={{ fontSize: 12 }}>
+          Saved stack:{" "}
+          {compounds
+            .map((item) => {
+              const def = catalog.find((row) => row.id === item.compoundId);
+              return def ? `${def.name} ${item.dose} ${doseUnitLabel(def.doseUnit)}` : null;
+            })
+            .filter(Boolean)
+            .join(" · ") || "None"}
+        </MutedText>
+      ) : null}
+    </View>
+  );
+}
+
+export default function PedTrackerScreen() {
+  const colors = useColors();
+  const [tab, setTab] = useState<TabKey>("log");
+  const [catalog, setCatalog] = useState<PedCompoundDefinition[]>([]);
+  const [date, setDate] = useState("");
+  const [maxDate, setMaxDate] = useState("");
+  const [entry, setEntry] = useState<PedBloodworkEntry>(() => emptyPedEntry(""));
+  const [history, setHistory] = useState<PedBloodworkEntry[]>([]);
+  const [hint, setHint] = useState("");
+  const [hintError, setHintError] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const dirtyRef = useRef(false);
+  const hydratingRef = useRef(false);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [compareA, setCompareA] = useState("");
+  const [compareB, setCompareB] = useState("");
+  const [compareResult, setCompareResult] = useState<PedCompareResult | null>(null);
+  const [compareLoading, setCompareLoading] = useState(false);
+
+  const [planned, setPlanned] = useState<PedCompoundDose[]>([]);
+  const [planResult, setPlanResult] = useState<PedPlanEstimate | null>(null);
+  const [planLoading, setPlanLoading] = useState(false);
+
+  const historyDates = useMemo(() => history.map((row) => row.date), [history]);
+
+  const loadCatalog = useCallback(async () => {
+    const data = await apiFetch<{ compounds: PedCompoundDefinition[] }>("/ped-tracker.php/compounds");
+    setCatalog(data.compounds || []);
+  }, []);
+
+  const loadHistory = useCallback(async () => {
+    const data = await apiFetch<{ entries: PedBloodworkEntry[] }>("/ped-tracker.php");
+    const entries = data.entries || [];
+    setHistory(entries);
+    return entries;
+  }, []);
+
+  const loadDate = useCallback(async (dateStr: string) => {
+    hydratingRef.current = true;
+    dirtyRef.current = false;
+    const data = await apiFetch<{ entry: PedBloodworkEntry | null }>(
+      `/ped-tracker.php?date=${encodeURIComponent(dateStr)}`
+    );
+    setEntry(data.entry ?? emptyPedEntry(dateStr));
+    hydratingRef.current = false;
+  }, []);
+
+  const bootstrap = useCallback(async () => {
+    const today = await DevDate.todayISO();
+    setMaxDate(today);
+    setDate(today);
+    await Promise.all([loadCatalog(), loadHistory(), loadDate(today)]);
+  }, [loadCatalog, loadDate, loadHistory]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setLoading(true);
+      bootstrap()
+        .catch((err) => {
+          setHint(err instanceof Error ? err.message : "Could not load PED tracker.");
+          setHintError(true);
+        })
+        .finally(() => setLoading(false));
+    }, [bootstrap])
+  );
+
+  useEffect(() => {
+    if (historyDates.length >= 2) {
+      setCompareA((prev) => prev || historyDates[1]);
+      setCompareB((prev) => prev || historyDates[0]);
+    } else if (historyDates.length === 1) {
+      setCompareA(historyDates[0]);
+      setCompareB(historyDates[0]);
+    }
+  }, [historyDates]);
+
+  const save = useCallback(async () => {
+    if (!date || !dirtyRef.current) return;
+    try {
+      await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, {
+        method: "POST",
+        body: {
+          labName: entry.labName,
+          bloodworkPhoto: entry.bloodworkPhoto,
+          hormones: entry.hormones,
+          bodyFatPercent: entry.bodyFatPercent,
+          compounds: entry.compounds,
+          pinsPerWeek: entry.pinsPerWeek,
+          notes: entry.notes,
+        },
+      });
+      dirtyRef.current = false;
+      setHint("Saved.");
+      setHintError(false);
+      await loadHistory();
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not save.");
+      setHintError(true);
+    }
+  }, [date, entry, loadHistory]);
+
+  useEffect(() => {
+    if (hydratingRef.current || !dirtyRef.current || tab !== "log") return;
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void save();
+    }, 700);
+    return () => {
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    };
+  }, [entry, date, save, tab]);
+
+  const handleDateChange = async (next: string) => {
+    setDate(next);
+    try {
+      await loadDate(next);
+      setHint("");
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not load day.");
+      setHintError(true);
+    }
+  };
+
+  const updateHormone = (key: keyof PedBloodworkHormones, value: number | null) => {
+    dirtyRef.current = true;
+    setEntry((prev) => ({
+      ...prev,
+      hormones: { ...prev.hormones, [key]: value },
+    }));
+  };
+
+  const updateEntryField = <K extends keyof PedBloodworkEntry>(key: K, value: PedBloodworkEntry[K]) => {
+    dirtyRef.current = true;
+    setEntry((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handlePickPhoto = async () => {
+    try {
+      const dataUrl = await pickImageDataUrl();
+      if (!dataUrl) return;
+      updateEntryField("bloodworkPhoto", dataUrl);
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not attach photo.");
+      setHintError(true);
+    }
+  };
+
+  const runCompare = async () => {
+    if (!compareA || !compareB || compareA === compareB) {
+      setHint("Choose two different bloodwork dates.");
+      setHintError(true);
+      return;
+    }
+    setCompareLoading(true);
+    try {
+      const data = await apiFetch<PedCompareResult>(
+        `/ped-tracker.php/compare?dateA=${encodeURIComponent(compareA)}&dateB=${encodeURIComponent(compareB)}`
+      );
+      setCompareResult(data);
+      setHint("");
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not compare bloodwork.");
+      setHintError(true);
+    } finally {
+      setCompareLoading(false);
+    }
+  };
+
+  const runPlan = async () => {
+    if (!planned.length) {
+      setHint("Add at least one planned compound.");
+      setHintError(true);
+      return;
+    }
+    setPlanLoading(true);
+    try {
+      const data = await apiFetch<PedPlanEstimate>("/ped-tracker.php/plan", {
+        method: "POST",
+        body: { plannedCompounds: planned },
+      });
+      setPlanResult(data);
+      setHint("");
+    } catch (err) {
+      setHint(err instanceof Error ? err.message : "Could not generate plan.");
+      setHintError(true);
+    } finally {
+      setPlanLoading(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <AppHeader
+        title="PED Tracker"
+        subtitle="Bloodwork, comparisons, and cycle planning"
+        back
+      />
+
+      <Card>
+        <View
+          style={[
+            styles.segmented,
+            { backgroundColor: colors.inputBg, borderColor: colors.border },
+          ]}
+        >
+          <TabSegment label="Log" selected={tab === "log"} onPress={() => setTab("log")} position="left" />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <TabSegment
+            label="Compare"
+            selected={tab === "compare"}
+            onPress={() => setTab("compare")}
+            position="middle"
+          />
+          <View style={[styles.divider, { backgroundColor: colors.border }]} />
+          <TabSegment label="Plan" selected={tab === "plan"} onPress={() => setTab("plan")} position="right" />
+        </View>
+        <MutedText style={{ marginTop: 10, fontSize: 12 }}>
+          Educational tracking only — not medical advice. Work with a physician for labs and dosing.
+        </MutedText>
+      </Card>
+
+      {tab === "log" ? (
+        <>
+          <Card>
+            <SectionTitle style={{ marginBottom: 8 }}>Bloodwork entry</SectionTitle>
+            <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
+
+            <View style={styles.field}>
+              <MutedText>Lab name</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={entry.labName ?? ""}
+                onChangeText={(text) => updateEntryField("labName", text.trim() || null)}
+                placeholder="Optional"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
+            {HORMONE_FIELDS.map(({ key, label, unit }) => (
+              <HormoneField
+                key={key}
+                label={label}
+                unit={unit}
+                value={entry.hormones[key]}
+                onChange={(value) => updateHormone(key, value)}
+              />
+            ))}
+
+            <View style={styles.field}>
+              <MutedText>Estimated body fat (%)</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={entry.bodyFatPercent != null ? String(entry.bodyFatPercent) : ""}
+                onChangeText={(text) => {
+                  const trimmed = text.trim();
+                  if (!trimmed) {
+                    updateEntryField("bodyFatPercent", null);
+                    return;
+                  }
+                  const n = Number(trimmed.replace(",", "."));
+                  updateEntryField(
+                    "bodyFatPercent",
+                    Number.isFinite(n) && n >= 3 && n <= 60 ? Math.round(n * 10) / 10 : null
+                  );
+                }}
+                keyboardType="decimal-pad"
+                placeholder="Optional"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <MutedText>Pinning frequency (pins per week)</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={entry.pinsPerWeek != null ? String(entry.pinsPerWeek) : ""}
+                onChangeText={(text) => {
+                  const trimmed = text.trim();
+                  if (!trimmed) {
+                    updateEntryField("pinsPerWeek", null);
+                    return;
+                  }
+                  const n = Math.trunc(Number(trimmed));
+                  updateEntryField(
+                    "pinsPerWeek",
+                    Number.isFinite(n) && n >= 0 && n <= 21 ? n : null
+                  );
+                }}
+                keyboardType="number-pad"
+                placeholder="Optional"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
+            <SectionTitle style={{ marginTop: 16, marginBottom: 8 }}>Current compounds</SectionTitle>
+            <CompoundEditor
+              compounds={entry.compounds}
+              catalog={catalog}
+              selected={entry.compounds}
+              onChangeSelected={(next) => updateEntryField("compounds", next)}
+            />
+
+            <View style={[styles.field, { marginTop: 12 }]}>
+              <MutedText>Bloodwork photo</MutedText>
+              {entry.bloodworkPhoto ? (
+                <Image source={{ uri: entry.bloodworkPhoto }} style={styles.photo} resizeMode="contain" />
+              ) : null}
+              <GhostButton title={entry.bloodworkPhoto ? "Replace photo" : "Upload bloodwork"} onPress={() => void handlePickPhoto()} />
+            </View>
+
+            <View style={styles.field}>
+              <MutedText>Notes</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  styles.notesInput,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={entry.notes ?? ""}
+                onChangeText={(text) => updateEntryField("notes", text.trim() || null)}
+                placeholder="Symptoms, AI use, training phase, etc."
+                placeholderTextColor={colors.muted}
+                multiline
+              />
+            </View>
+
+            {hint ? <MutedText error={hintError} style={{ marginTop: 8 }}>{hint}</MutedText> : null}
+          </Card>
+
+          <Card>
+            <SectionTitle style={{ marginBottom: 8 }}>History</SectionTitle>
+            {loading ? (
+              <MutedText>Loading…</MutedText>
+            ) : history.length === 0 ? (
+              <MutedText>No bloodwork logged yet.</MutedText>
+            ) : (
+              history.map((row) => (
+                <Pressable
+                  key={row.date}
+                  onPress={() => void handleDateChange(row.date)}
+                  style={({ pressed }) => [
+                    styles.historyRow,
+                    { opacity: pressed ? 0.8 : 1, borderBottomColor: colors.border },
+                  ]}
+                >
+                  <Text style={{ color: colors.text, fontWeight: "600" }}>{row.date}</Text>
+                  <MutedText>
+                    T: {formatValue(row.hormones.totalTestosterone, "ng/dL")} · E2:{" "}
+                    {formatValue(row.hormones.estradiol, "pg/mL")}
+                    {row.bodyFatPercent != null ? ` · BF ${row.bodyFatPercent}%` : ""}
+                  </MutedText>
+                  {row.compounds.length ? (
+                    <MutedText style={{ fontSize: 12 }}>
+                      {row.compounds.length} compound{row.compounds.length === 1 ? "" : "s"} logged
+                    </MutedText>
+                  ) : null}
+                </Pressable>
+              ))
+            )}
+          </Card>
+        </>
+      ) : null}
+
+      {tab === "compare" ? (
+        <Card>
+          <SectionTitle style={{ marginBottom: 8 }}>Compare bloodwork</SectionTitle>
+          {historyDates.length < 2 ? (
+            <MutedText>Log at least two bloodwork entries to compare changes.</MutedText>
+          ) : (
+            <>
+              <DatePickerRow label="Earlier date" value={compareA} options={historyDates} onChange={setCompareA} />
+              <DatePickerRow label="Later date" value={compareB} options={historyDates} onChange={setCompareB} />
+              <PrimaryButton title="Compare" onPress={() => void runCompare()} loading={compareLoading} style={{ marginTop: 12 }} />
+
+              {compareResult ? (
+                <View style={{ marginTop: 16, gap: 10 }}>
+                  <MutedText>
+                    Comparing {compareResult.dateA} → {compareResult.dateB}
+                  </MutedText>
+                  {compareResult.bodyFatDelta != null ? (
+                    <MutedText>Body fat change: {formatDelta(compareResult.bodyFatDelta)}%</MutedText>
+                  ) : null}
+                  {compareResult.compoundChanges.map((line) => (
+                    <MutedText key={line} style={{ fontSize: 12 }}>
+                      {line}
+                    </MutedText>
+                  ))}
+                  {compareResult.hormoneDiffs.map((row) => {
+                    if (row.valueA == null && row.valueB == null) return null;
+                    return (
+                      <View key={row.key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
+                        <Text style={{ color: colors.text, fontWeight: "600" }}>{row.label}</Text>
+                        <MutedText>
+                          {formatValue(row.valueA, row.unit)} → {formatValue(row.valueB, row.unit)}
+                        </MutedText>
+                        <Text
+                          style={{
+                            color:
+                              row.delta == null
+                                ? colors.muted
+                                : row.delta > 0
+                                  ? colors.accent
+                                  : row.delta < 0
+                                    ? colors.error
+                                    : colors.muted,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {formatDelta(row.delta)} {row.unit}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+            </>
+          )}
+          {hint && tab === "compare" ? (
+            <MutedText error={hintError} style={{ marginTop: 8 }}>
+              {hint}
+            </MutedText>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {tab === "plan" ? (
+        <>
+          <Card>
+            <SectionTitle style={{ marginBottom: 8 }}>Cycle planner</SectionTitle>
+            <MutedText style={{ marginBottom: 10 }}>
+              Uses your most recent bloodwork as a baseline and estimates likely lab shifts from planned doses.
+            </MutedText>
+            <CompoundEditor
+              compounds={[]}
+              catalog={catalog}
+              selected={planned}
+              onChangeSelected={setPlanned}
+            />
+            <PrimaryButton
+              title="Estimate bloodwork"
+              onPress={() => void runPlan()}
+              loading={planLoading}
+              style={{ marginTop: 12 }}
+            />
+          </Card>
+
+          {planResult ? (
+            <Card>
+              <SectionTitle style={{ marginBottom: 8 }}>Estimated outcomes</SectionTitle>
+              {planResult.baselineDate ? (
+                <MutedText>Baseline: {planResult.baselineDate}</MutedText>
+              ) : (
+                <MutedText>No baseline bloodwork — using typical starting values.</MutedText>
+              )}
+
+              {planResult.recommendations.map((rec) => (
+                <View key={rec.compoundId} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
+                  <Text style={{ color: colors.text, fontWeight: "600" }}>{rec.name}</Text>
+                  <MutedText>
+                    Planned {rec.plannedDose} · typical {rec.recommended.min}–{rec.recommended.max}
+                  </MutedText>
+                  <MutedText style={{ fontSize: 12 }}>{rec.recommended.note}</MutedText>
+                  {!rec.withinRange ? (
+                    <Text style={{ color: colors.error, fontWeight: "600" }}>Outside typical range</Text>
+                  ) : null}
+                </View>
+              ))}
+
+              {HORMONE_FIELDS.map(({ key, label }) => {
+                const estimate = planResult.estimates[key];
+                if (estimate.value == null) return null;
+                return (
+                  <View key={key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
+                    <Text style={{ color: colors.text, fontWeight: "600" }}>{label}</Text>
+                    <MutedText>
+                      Est. {formatValue(estimate.value, estimate.unit)}
+                      {estimate.delta != null ? ` (${formatDelta(estimate.delta)})` : ""}
+                    </MutedText>
+                    <MutedText style={{ fontSize: 12 }}>{estimate.note}</MutedText>
+                  </View>
+                );
+              })}
+
+              {planResult.warnings.map((warning) => (
+                <MutedText key={warning} error style={{ marginTop: 6 }}>
+                  {warning}
+                </MutedText>
+              ))}
+
+              <MutedText style={{ marginTop: 12, fontSize: 12 }}>{planResult.disclaimer}</MutedText>
+            </Card>
+          ) : null}
+
+          {hint && tab === "plan" ? (
+            <Card>
+              <MutedText error={hintError}>{hint}</MutedText>
+            </Card>
+          ) : null}
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  segmented: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    borderWidth: 1,
+    borderRadius: 10,
+    padding: 3,
+  },
+  segment: {
+    flex: 1,
+    minHeight: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    borderRadius: 8,
+  },
+  segmentLeft: {},
+  segmentRight: {},
+  segmentLabel: { fontSize: 14 },
+  divider: { width: 1, marginVertical: 6 },
+  field: { gap: 6, marginTop: 12 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 16,
+    minHeight: 48,
+  },
+  notesInput: {
+    minHeight: 88,
+    textAlignVertical: "top",
+  },
+  chipRow: { gap: 8, paddingVertical: 4 },
+  chip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  photo: {
+    width: "100%",
+    height: 220,
+    borderRadius: 12,
+    backgroundColor: "#111",
+  },
+  historyRow: {
+    gap: 4,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  compareRow: {
+    gap: 4,
+    paddingVertical: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+});

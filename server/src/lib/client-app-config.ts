@@ -27,7 +27,8 @@ export type ClientAppModuleKey =
   | "resources"
   | "body_measurements"
   | "weigh_ins"
-  | "challenges";
+  | "challenges"
+  | "ped_tracker";
 
 export interface ClientAppModule {
   key: ClientAppModuleKey;
@@ -148,6 +149,7 @@ const MODULE_KEYS = new Set<ClientAppModuleKey>([
   "body_measurements",
   "weigh_ins",
   "challenges",
+  "ped_tracker",
 ]);
 
 const LOGO_MAX_CHARS = 280_000;
@@ -356,6 +358,17 @@ const MODULE_DEFAULTS: Record<
     subtitle: "Join coach challenges.",
     icon: "trophy-outline",
     iconColor: "orange",
+    sectionId: "weekly",
+    rowGroup: null,
+    tabBarOrder: null,
+  },
+  ped_tracker: {
+    enabled: false,
+    kind: "nav",
+    label: "PED Tracker",
+    subtitle: "Log bloodwork and plan compound cycles.",
+    icon: "flask-outline",
+    iconColor: "violet",
     sectionId: "weekly",
     rowGroup: null,
     tabBarOrder: null,

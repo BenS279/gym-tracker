@@ -65,6 +65,7 @@ function ThemedApp() {
         <Stack.Screen name="body-measurements" />
         <Stack.Screen name="weigh-ins" />
         <Stack.Screen name="challenges" />
+        <Stack.Screen name="ped-tracker" />
       </Stack>
     </>
   );

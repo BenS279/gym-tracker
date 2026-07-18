@@ -1,0 +1,142 @@
+export type PedCompoundId =
+  | "testosterone"
+  | "anavar"
+  | "masteron"
+  | "primo"
+  | "hgh";
+
+export interface PedCompoundDefinition {
+  id: PedCompoundId;
+  name: string;
+  doseUnit: "mg_week" | "mg_day" | "iu_day";
+  route: "injectable" | "oral" | "subcutaneous";
+  recommended: {
+    min: number;
+    max: number;
+    typical: number;
+    note: string;
+  };
+  halfLifeDays: number;
+}
+
+export interface PedCompoundDose {
+  compoundId: PedCompoundId;
+  dose: number;
+}
+
+export interface PedBloodworkHormones {
+  totalTestosterone: number | null;
+  freeTestosterone: number | null;
+  estradiol: number | null;
+  prolactin: number | null;
+  shbg: number | null;
+  lh: number | null;
+  fsh: number | null;
+  igf1: number | null;
+}
+
+export interface PedBloodworkEntry {
+  date: string;
+  labName: string | null;
+  bloodworkPhoto: string | null;
+  hormones: PedBloodworkHormones;
+  bodyFatPercent: number | null;
+  compounds: PedCompoundDose[];
+  pinsPerWeek: number | null;
+  notes: string | null;
+}
+
+export interface HormoneEstimate {
+  value: number | null;
+  delta: number | null;
+  unit: string;
+  confidence: "low" | "medium" | "high";
+  note: string;
+}
+
+export interface PedPlanEstimate {
+  baselineDate: string | null;
+  baseline: PedBloodworkHormones;
+  plannedCompounds: PedCompoundDose[];
+  estimates: Record<keyof PedBloodworkHormones, HormoneEstimate>;
+  recommendations: Array<{
+    compoundId: PedCompoundId;
+    name: string;
+    recommended: PedCompoundDefinition["recommended"];
+    withinRange: boolean;
+    plannedDose: number;
+  }>;
+  warnings: string[];
+  disclaimer: string;
+}
+
+export interface PedCompareResult {
+  dateA: string;
+  dateB: string;
+  hormoneDiffs: Array<{
+    key: keyof PedBloodworkHormones;
+    label: string;
+    unit: string;
+    valueA: number | null;
+    valueB: number | null;
+    delta: number | null;
+  }>;
+  compoundChanges: string[];
+  bodyFatDelta: number | null;
+}
+
+export const EMPTY_HORMONES: PedBloodworkHormones = {
+  totalTestosterone: null,
+  freeTestosterone: null,
+  estradiol: null,
+  prolactin: null,
+  shbg: null,
+  lh: null,
+  fsh: null,
+  igf1: null,
+};
+
+export const HORMONE_FIELDS: Array<{
+  key: keyof PedBloodworkHormones;
+  label: string;
+  unit: string;
+}> = [
+  { key: "totalTestosterone", label: "Total testosterone", unit: "ng/dL" },
+  { key: "freeTestosterone", label: "Free testosterone", unit: "pg/mL" },
+  { key: "estradiol", label: "Estradiol (E2)", unit: "pg/mL" },
+  { key: "prolactin", label: "Prolactin", unit: "ng/mL" },
+  { key: "shbg", label: "SHBG", unit: "nmol/L" },
+  { key: "lh", label: "LH", unit: "mIU/mL" },
+  { key: "fsh", label: "FSH", unit: "mIU/mL" },
+  { key: "igf1", label: "IGF-1", unit: "ng/mL" },
+];
+
+export function doseUnitLabel(unit: PedCompoundDefinition["doseUnit"]): string {
+  if (unit === "mg_day") return "mg/day";
+  if (unit === "iu_day") return "IU/day";
+  return "mg/week";
+}
+
+export function emptyPedEntry(date: string): PedBloodworkEntry {
+  return {
+    date,
+    labName: null,
+    bloodworkPhoto: null,
+    hormones: { ...EMPTY_HORMONES },
+    bodyFatPercent: null,
+    compounds: [],
+    pinsPerWeek: null,
+    notes: null,
+  };
+}
+
+export function formatDelta(delta: number | null): string {
+  if (delta == null) return "—";
+  const prefix = delta > 0 ? "+" : "";
+  return `${prefix}${delta}`;
+}
+
+export function formatValue(value: number | null, unit: string): string {
+  if (value == null) return "—";
+  return `${value} ${unit}`;
+}

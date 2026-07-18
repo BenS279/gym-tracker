@@ -30,6 +30,7 @@ import { messagesRoutes } from "./routes/messages.js";
 import { notificationsRoutes } from "./routes/notifications.js";
 import { pushRoutes } from "./routes/push.js";
 import { bodyMeasurementsRoutes } from "./routes/body-measurements.js";
+import { pedTrackerRoutes } from "./routes/ped-tracker.js";
 import { coachResourcesRoutes } from "./routes/coach-resources.js";
 import { challengesRoutes } from "./routes/challenges.js";
 import { authMiddleware } from "./middleware/auth.js";
@@ -123,6 +124,7 @@ const phpRoutes: Array<[string, Hono]> = [
   ["/notifications.php", notificationsRoutes],
   ["/push.php", pushRoutes],
   ["/body-measurements.php", bodyMeasurementsRoutes],
+  ["/ped-tracker.php", pedTrackerRoutes],
   ["/coach-resources.php", coachResourcesRoutes],
   ["/challenges.php", challengesRoutes],
 ];

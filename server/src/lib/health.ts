@@ -11,6 +11,7 @@ const REQUIRED_TABLES = [
   "daily_log",
   "daily_nutrition_log",
   "body_measurements_log",
+  "ped_bloodwork_log",
   "coach_resources",
   "coach_challenges",
   "coach_challenge_enrollments",

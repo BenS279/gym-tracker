@@ -45,7 +45,8 @@ export type ClientAppModuleKey =
   | "resources"
   | "body_measurements"
   | "weigh_ins"
-  | "challenges";
+  | "challenges"
+  | "ped_tracker";
 
 export interface ClientAppModule {
   key: ClientAppModuleKey;
@@ -117,6 +118,7 @@ export const MODULE_ROUTES: Partial<
   body_measurements: { href: "/body-measurements", iconColor: "teal" },
   weigh_ins: { href: "/weigh-ins", iconColor: "pink" },
   challenges: { href: "/challenges", iconColor: "orange" },
+  ped_tracker: { href: "/ped-tracker", iconColor: "violet" },
 };
 
 export function moduleHref(key: ClientAppModuleKey): string {

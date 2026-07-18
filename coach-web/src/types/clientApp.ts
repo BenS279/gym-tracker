@@ -32,7 +32,8 @@ export type ClientAppModuleKey =
   | "resources"
   | "body_measurements"
   | "weigh_ins"
-  | "challenges";
+  | "challenges"
+  | "ped_tracker";
 
 export interface ClientAppModule {
   key: ClientAppModuleKey;
@@ -130,6 +131,7 @@ export const MODULE_ICON_OPTIONS = [
   "checkbox-outline",
   "water-outline",
   "restaurant-outline",
+  "flask-outline",
 ] as const;
 
 export const MODULE_COLOR_OPTIONS = [
