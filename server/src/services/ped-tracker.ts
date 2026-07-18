@@ -5,6 +5,7 @@ import { validatePhotoDataUrl } from "../lib/photo-validation.js";
 import {
   convertHormonesToCanonical,
   normalizeHormoneUnits,
+  roundHormoneValue,
   type PedHormoneUnits,
 } from "../lib/ped-hormone-units.js";
 import {
@@ -35,7 +36,7 @@ const HORMONE_LIMITS: Record<
   totalTestosterone: { min: 0, max: 10000, label: "totalTestosterone" },
   freeTestosterone: { min: 0, max: 500, label: "freeTestosterone" },
   estradiol: { min: 0, max: 500, label: "estradiol" },
-  prolactin: { min: 0, max: 200, label: "prolactin" },
+  prolactin: { min: 0, max: 500, label: "prolactin" },
   shbg: { min: 0, max: 300, label: "shbg" },
   lh: { min: 0, max: 100, label: "lh" },
   fsh: { min: 0, max: 100, label: "fsh" },
@@ -80,7 +81,7 @@ function sanitizeHormones(raw: unknown, units: PedHormoneUnits): PedBloodworkHor
     if (!Number.isFinite(n) || n < 0) {
       jsonError(400, `Invalid ${HORMONE_LIMITS[key].label}.`);
     }
-    display[key] = Math.round(n * 100) / 100;
+    display[key] = roundHormoneValue(n);
   }
   return convertHormonesToCanonical(display, units);
 }
@@ -101,7 +102,7 @@ function normalizeHormones(json: unknown): PedBloodworkHormones {
     const limits = HORMONE_LIMITS[key];
     out[key] =
       Number.isFinite(n) && n >= limits.min && n <= limits.max
-        ? Math.round(n * 10) / 10
+        ? roundHormoneValue(n)
         : null;
   }
   return out;

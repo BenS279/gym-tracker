@@ -157,7 +157,7 @@ export function parseDecimalInput(text: string): number | null {
   }
   const n = Number(normalized);
   if (!Number.isFinite(n) || n < 0) return null;
-  return Math.round(n * 100) / 100;
+  return Math.round(n * 1000) / 1000;
 }
 
 export function formatDelta(delta: number | null): string {

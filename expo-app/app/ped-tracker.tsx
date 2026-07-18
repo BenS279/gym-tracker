@@ -131,6 +131,7 @@ function HormoneField({
   useEffect(() => {
     const parsed = parseDecimalInput(draft);
     if (isPartialDecimalInput(draft) && parsed === value) return;
+    if (parsed != null && value != null && parsed === value) return;
     const next = value == null ? "" : String(value);
     if (draft !== next) setDraft(next);
   }, [draft, value]);
@@ -358,9 +359,9 @@ export default function PedTrackerScreen() {
   const [hint, setHint] = useState("");
   const [hintError, setHintError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const dirtyRef = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
   const hydratingRef = useRef(false);
-  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [compareA, setCompareA] = useState("");
   const [compareB, setCompareB] = useState("");
@@ -396,13 +397,28 @@ export default function PedTrackerScreen() {
 
   const loadDate = useCallback(async (dateStr: string) => {
     hydratingRef.current = true;
-    dirtyRef.current = false;
+    setIsDirty(false);
     const data = await apiFetch<{ entry: PedBloodworkEntry | null }>(
       `/ped-tracker.php?date=${encodeURIComponent(dateStr)}`
     );
     setEntry(normalizeEntryForDisplay(data.entry, dateStr));
     hydratingRef.current = false;
   }, []);
+
+  const switchToDate = useCallback(
+    async (next: string) => {
+      setDate(next);
+      setHint("");
+      setHintError(false);
+      try {
+        await loadDate(next);
+      } catch (err) {
+        setHint(err instanceof Error ? err.message : "Could not load day.");
+        setHintError(true);
+      }
+    },
+    [loadDate]
+  );
 
   const bootstrap = useCallback(async () => {
     const today = await DevDate.todayISO();
@@ -434,7 +450,8 @@ export default function PedTrackerScreen() {
   }, [historyDates]);
 
   const save = useCallback(async () => {
-    if (!date || !dirtyRef.current) return;
+    if (!date || saving) return;
+    setSaving(true);
     try {
       await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, {
         method: "POST",
@@ -450,15 +467,17 @@ export default function PedTrackerScreen() {
           notes: entry.notes?.trim() || null,
         },
       });
-      dirtyRef.current = false;
+      setIsDirty(false);
       setHint("Saved.");
       setHintError(false);
       await Promise.all([loadHistory(), loadDate(date)]);
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not save.");
       setHintError(true);
+    } finally {
+      setSaving(false);
     }
-  }, [date, entry, loadHistory, loadDate]);
+  }, [date, entry, loadDate, loadHistory, saving]);
 
   const handleDelete = useCallback(() => {
     if (!date || !hasSavedEntry || deleting) return;
@@ -467,11 +486,10 @@ export default function PedTrackerScreen() {
       "Delete bloodwork?",
       `Remove "${label}"? This cannot be undone.`,
       async () => {
-        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
         setDeleting(true);
         try {
           await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, { method: "DELETE" });
-          dirtyRef.current = false;
+          setIsDirty(false);
           setHint("Bloodwork deleted.");
           setHintError(false);
           setCompareResult(null);
@@ -491,30 +509,26 @@ export default function PedTrackerScreen() {
     );
   }, [date, deleting, entry.entryName, hasSavedEntry, loadHistory]);
 
-  useEffect(() => {
-    if (hydratingRef.current || !dirtyRef.current || tab !== "log") return;
-    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveTimerRef.current = setTimeout(() => {
-      void save();
-    }, 700);
-    return () => {
-      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    };
-  }, [entry, date, save, tab]);
-
-  const handleDateChange = async (next: string) => {
-    setDate(next);
-    try {
-      await loadDate(next);
-      setHint("");
-    } catch (err) {
-      setHint(err instanceof Error ? err.message : "Could not load day.");
-      setHintError(true);
+  const handleDateChange = (next: string) => {
+    if (!next || next === date) return;
+    if (isDirty) {
+      confirmAction(
+        "Unsaved changes",
+        `Discard unsaved changes and switch to ${next}? Save first if you need to keep this entry.`,
+        () => {
+          void switchToDate(next);
+        },
+        { confirmLabel: "Switch date" }
+      );
+      return;
     }
+    void switchToDate(next);
   };
 
+  const markDirty = () => setIsDirty(true);
+
   const updateHormone = (key: PedHormoneKey, value: number | null) => {
-    dirtyRef.current = true;
+    markDirty();
     setEntry((prev) => ({
       ...prev,
       hormones: { ...prev.hormones, [key]: value },
@@ -522,7 +536,7 @@ export default function PedTrackerScreen() {
   };
 
   const updateHormoneUnit = (key: PedHormoneKey, unit: string) => {
-    dirtyRef.current = true;
+    markDirty();
     setEntry((prev) => ({
       ...prev,
       hormoneUnits: { ...prev.hormoneUnits, [key]: unit },
@@ -530,7 +544,7 @@ export default function PedTrackerScreen() {
   };
 
   const updateEntryField = <K extends keyof PedBloodworkEntry>(key: K, value: PedBloodworkEntry[K]) => {
-    dirtyRef.current = true;
+    markDirty();
     setEntry((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -623,7 +637,10 @@ export default function PedTrackerScreen() {
         <>
           <Card>
             <SectionTitle style={{ marginBottom: 8 }}>Bloodwork entry</SectionTitle>
-            <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
+            <MutedText style={{ marginBottom: 8 }}>
+              Each date stores one bloodwork entry. Pick the lab date, fill in your results, then save.
+            </MutedText>
+            <CheckInDateField value={date} maxDate={maxDate} onChange={handleDateChange} />
 
             <View style={styles.field}>
               <MutedText>Blood test name</MutedText>
@@ -756,6 +773,17 @@ export default function PedTrackerScreen() {
               />
             </View>
 
+            <PrimaryButton
+              title={saving ? "Saving…" : "Save bloodwork"}
+              onPress={() => void save()}
+              loading={saving}
+              disabled={!date}
+              style={{ marginTop: 12 }}
+            />
+            {isDirty ? (
+              <MutedText style={{ marginTop: 8 }}>Unsaved changes — tap Save before changing the date.</MutedText>
+            ) : null}
+
             {hasSavedEntry ? (
               <GhostButton
                 title={deleting ? "Deleting…" : "Delete bloodwork"}
@@ -779,7 +807,7 @@ export default function PedTrackerScreen() {
               history.map((row) => (
                 <Pressable
                   key={row.date}
-                  onPress={() => void handleDateChange(row.date)}
+                  onPress={() => handleDateChange(row.date)}
                   style={({ pressed }) => [
                     styles.historyRow,
                     { opacity: pressed ? 0.8 : 1, borderBottomColor: colors.border },

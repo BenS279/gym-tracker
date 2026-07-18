@@ -75,8 +75,18 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
     canonicalUnit: "ng/mL",
     options: [
       { id: "ng/mL", label: "ng/mL", toCanonical: (v) => v, fromCanonical: (v) => v },
-      { id: "mIU/L", label: "mIU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
-      { id: "IU/L", label: "IU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
+      {
+        id: "mIU/L",
+        label: "mIU/L",
+        toCanonical: (v) => v / 21.2,
+        fromCanonical: (v) => v * 21.2,
+      },
+      {
+        id: "IU/L",
+        label: "IU/L",
+        toCanonical: (v) => v / 21.2,
+        fromCanonical: (v) => v * 21.2,
+      },
     ],
   },
   shbg: {
@@ -127,8 +137,11 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
 
 export const PED_HORMONE_KEYS = Object.keys(HORMONE_UNIT_CONFIG) as PedHormoneKey[];
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+export const HORMONE_VALUE_DECIMALS = 3;
+
+export function roundHormoneValue(value: number): number {
+  const factor = 10 ** HORMONE_VALUE_DECIMALS;
+  return Math.round(value * factor) / factor;
 }
 
 export function defaultHormoneUnit(key: PedHormoneKey): string {
@@ -165,7 +178,7 @@ export function toCanonicalHormoneValue(
 ): number {
   const resolved = resolveHormoneUnit(key, unit);
   const option = HORMONE_UNIT_CONFIG[key].options.find((row) => row.id === resolved);
-  return round1(option ? option.toCanonical(value) : value);
+  return roundHormoneValue(option ? option.toCanonical(value) : value);
 }
 
 export function fromCanonicalHormoneValue(
@@ -175,7 +188,7 @@ export function fromCanonicalHormoneValue(
 ): number {
   const resolved = resolveHormoneUnit(key, unit);
   const option = HORMONE_UNIT_CONFIG[key].options.find((row) => row.id === resolved);
-  return round1(option ? option.fromCanonical(value) : value);
+  return roundHormoneValue(option ? option.fromCanonical(value) : value);
 }
 
 export function convertHormonesToCanonical(
