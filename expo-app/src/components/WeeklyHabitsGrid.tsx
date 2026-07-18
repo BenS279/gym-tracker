@@ -10,7 +10,6 @@ import {
   View,
 } from "react-native";
 import {
-  formatAvg,
   formatCell,
   type DailyLogEntry,
   type FormField,
@@ -149,9 +148,6 @@ export function WeeklyHabitsGrid({
           </Text>
         </View>
       ))}
-      <View style={styles.avgCol}>
-        <Text style={[styles.headText, styles.avgHead, { color: colors.muted }]}>Avg</Text>
-      </View>
     </View>
   );
 
@@ -206,20 +202,6 @@ export function WeeklyHabitsGrid({
                   </View>
                 );
               })}
-              <View style={styles.avgCol}>
-                <Text
-                  style={[
-                    styles.avgCell,
-                    compact && styles.avgCellCompact,
-                    { color: colors.accent },
-                  ]}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.7}
-                >
-                  {row.average || "—"}
-                </Text>
-              </View>
             </View>
           );
         })}
@@ -299,20 +281,6 @@ export function WeeklyHabitsGrid({
               );
             })}
 
-            <View style={styles.avgCol}>
-              <Text
-                style={[
-                  styles.avgCell,
-                  compact && styles.avgCellCompact,
-                  { color: colors.accent },
-                ]}
-                numberOfLines={2}
-                adjustsFontSizeToFit
-                minimumFontScale={0.7}
-              >
-                {formatAvg(field, entries, bodyweightUnit) || "—"}
-              </Text>
-            </View>
           </View>
         );
       });
@@ -359,20 +327,6 @@ export function WeeklyHabitsGrid({
             </View>
           );
         })}
-        <View style={styles.avgCol}>
-          <Text
-            style={[
-              styles.avgCell,
-              compact && styles.avgCellCompact,
-              { color: colors.accent },
-            ]}
-            numberOfLines={2}
-            adjustsFontSizeToFit
-            minimumFontScale={0.7}
-          >
-            {row.average || "—"}
-          </Text>
-        </View>
       </View>
     );
   });
@@ -394,8 +348,7 @@ export function WeeklyHabitsGrid({
 
 const COL = {
   label: 1.55,
-  day: 0.72,
-  avg: 0.78,
+  day: 0.82,
 } as const;
 
 const styles = StyleSheet.create({
@@ -431,13 +384,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avgCol: {
-    flex: COL.avg,
-    minWidth: 0,
-    paddingLeft: 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   headText: {
     fontSize: 12,
     fontWeight: "700",
@@ -446,9 +392,6 @@ const styles = StyleSheet.create({
   },
   headTextCompact: {
     fontSize: 11,
-  },
-  avgHead: {
-    textAlign: "center",
   },
   rowLabel: {
     fontSize: 13,
@@ -468,15 +411,6 @@ const styles = StyleSheet.create({
   cellCompact: {
     fontSize: 11,
     lineHeight: 14,
-  },
-  avgCell: {
-    fontSize: 12,
-    fontWeight: "800",
-    textAlign: "center",
-    width: "100%",
-  },
-  avgCellCompact: {
-    fontSize: 11,
   },
   noteBtn: {
     alignItems: "center",

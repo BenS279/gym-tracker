@@ -12,6 +12,7 @@ import { useFocusEffect } from "expo-router";
 import { apiFetch } from "../src/api/client";
 import {
   enabledFields,
+  formatAvg,
   loadConfig,
   applyBodyweightFieldLabels,
   type DailyLogEntry,
@@ -128,6 +129,37 @@ export default function WeeklyHabitsScreen() {
     [dates, entriesByDate]
   );
   const activeFields = useMemo(() => enabledFields(fields), [fields]);
+  const averageRows = useMemo(() => {
+    if (useSourcedHabits) {
+      return sourcedRows.map((row) => ({
+        key: row.key,
+        label: row.label,
+        value: row.average,
+      }));
+    }
+    const rows: { key: string; label: string; value: string }[] = [];
+    for (const field of activeFields) {
+      const avg = formatAvg(field, entries, bodyweightUnit);
+      if (avg) {
+        rows.push({ key: field.key, label: field.label, value: avg });
+      }
+    }
+    if (dailyCaloriesRow?.average) {
+      rows.push({
+        key: dailyCaloriesRow.key,
+        label: dailyCaloriesRow.label,
+        value: dailyCaloriesRow.average,
+      });
+    }
+    return rows;
+  }, [
+    activeFields,
+    bodyweightUnit,
+    dailyCaloriesRow,
+    entries,
+    sourcedRows,
+    useSourcedHabits,
+  ]);
   const { width } = useWindowDimensions();
   const compact = width < 720;
 
@@ -208,36 +240,22 @@ export default function WeeklyHabitsScreen() {
         ) : null}
       </Card>
 
-      {!useSourcedHabits && !loading && dailyCaloriesRow ? (
+      {!loading && averageRows.length > 0 ? (
         <Card style={compact ? styles.compactCard : undefined}>
           <SectionTitle style={{ marginBottom: 10 }}>Weekly averages</SectionTitle>
           <View style={styles.summaryList}>
-            <View
-              style={[styles.summaryRow, { borderBottomColor: colors.border }]}
-            >
-              <Text style={[styles.summaryLabel, { color: colors.muted }]}>
-                {dailyCaloriesRow.label}
-              </Text>
-              <Text style={[styles.summaryValue, { color: colors.text }]}>
-                {dailyCaloriesRow.average || "—"}
-              </Text>
-            </View>
-          </View>
-        </Card>
-      ) : null}
-
-      {useSourcedHabits && !loading && sourcedRows.length > 0 ? (
-        <Card style={compact ? styles.compactCard : undefined}>
-          <SectionTitle style={{ marginBottom: 10 }}>Weekly averages</SectionTitle>
-          <View style={styles.summaryList}>
-            {sourcedRows.map((row) => (
+            {averageRows.map((row, index) => (
               <View
                 key={row.key}
-                style={[styles.summaryRow, { borderBottomColor: colors.border }]}
+                style={[
+                  styles.summaryRow,
+                  index < averageRows.length - 1 && { borderBottomColor: colors.border },
+                  index < averageRows.length - 1 && styles.summaryRowBorder,
+                ]}
               >
                 <Text style={[styles.summaryLabel, { color: colors.muted }]}>{row.label}</Text>
                 <Text style={[styles.summaryValue, { color: colors.text }]}>
-                  {row.average || "—"}
+                  {row.value || "—"}
                 </Text>
               </View>
             ))}
@@ -302,6 +320,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 12,
     paddingVertical: 10,
+  },
+  summaryRowBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   summaryLabel: {
