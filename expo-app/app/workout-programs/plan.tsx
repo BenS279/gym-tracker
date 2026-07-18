@@ -30,6 +30,7 @@ import {
   type ProgramSummary,
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
+import { displayProgramRepRange } from "../../src/lib/workoutProgramEditor";
 import { resolveWorkoutEditorProgramId } from "../../src/lib/workoutNavigation";
 import {
   consumeAdvanceAfterCompletedWorkout,
@@ -330,11 +331,10 @@ export default function WorkoutPlanScreen() {
                             Sets: {ex.sets.length}
                           </Text>
                         </View>
-                        {ex.sets[0] ? (
+                        {ex.sets.length > 0 ? (
                           <View style={[styles.badge, { backgroundColor: colors.pillBg }]}>
                             <Text style={[styles.badgeText, { color: colors.text }]}>
-                              Reps: {ex.sets[0].repMin}–
-                              {ex.sets[ex.sets.length - 1]?.repMax ?? ex.sets[0].repMax}
+                              Reps: {displayProgramRepRange(ex)}
                             </Text>
                           </View>
                         ) : null}

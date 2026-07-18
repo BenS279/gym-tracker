@@ -42,3 +42,28 @@ export async function ensurePreferencesRow(userId: string) {
     [userId]
   );
 }
+
+/** Build display text from per-set rep values, e.g. "8-12 / 10-15". */
+export function repRangeTextFromSets(
+  sets: Array<{ repMin: number; repMax: number }>
+): string {
+  if (!sets.length) return "";
+  const groups: string[] = [];
+  let i = 0;
+  while (i < sets.length) {
+    const { repMin, repMax } = sets[i]!;
+    let j = i + 1;
+    while (j < sets.length && sets[j]!.repMin === repMin && sets[j]!.repMax === repMax) {
+      j++;
+    }
+    groups.push(repMin === repMax ? `${repMin}` : `${repMin}-${repMax}`);
+    i = j;
+  }
+  return groups.join(" / ");
+}
+
+export function displayProgramRepRange(ex: {
+  sets: Array<{ repMin: number; repMax: number }>;
+}): string {
+  return repRangeTextFromSets(ex.sets) || "8-12";
+}

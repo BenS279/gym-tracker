@@ -8,6 +8,7 @@ import {
   displayToKg,
   getWeightUnit,
   kgToDisplay,
+  repRangeTextFromSets,
   type WeightUnit,
 } from "../lib/workout.js";
 
@@ -188,8 +189,18 @@ async function loadSessionPayload(sessionId: number, userId: string, unit: Weigh
        FROM set_logs WHERE session_exercise_id = $1 ORDER BY set_number`,
       [ex.id]
     );
+    const prescribedRes = await query<{ repMin: number; repMax: number }>(
+      `SELECT rep_min AS "repMin", rep_max AS "repMax"
+       FROM prescribed_sets ps
+       JOIN session_exercises se ON se.program_day_exercise_id = ps.program_day_exercise_id
+       WHERE se.id = $1
+       ORDER BY ps.set_number`,
+      [ex.id]
+    );
+    const repRangeText = repRangeTextFromSets(prescribedRes.rows) || null;
     exercises.push({
       ...ex,
+      repRangeText,
       lastTime: previous[ex.exerciseId] ?? [],
       sets: setsRes.rows.map((s) => ({
         id: s.id,

@@ -44,6 +44,7 @@ export interface ProgramDayExercise {
   restSeconds: number;
   sortOrder: number;
   notesTemplate: string | null;
+  repRangeText?: string | null;
   sets: PrescribedSet[];
 }
 
@@ -84,6 +85,7 @@ export interface SessionExercise {
   sortOrder: number;
   notes: string | null;
   restSeconds: number;
+  repRangeText: string | null;
   repMin: number | null;
   repMax: number | null;
   lastTime: LastSetSnapshot[];

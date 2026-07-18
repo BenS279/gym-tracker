@@ -30,6 +30,7 @@ export type ProgramDayExercise = {
   restSeconds: number;
   sortOrder: number;
   notesTemplate: string | null;
+  repRangeText?: string | null;
   sets: PrescribedSet[];
 };
 

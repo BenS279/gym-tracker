@@ -63,6 +63,12 @@ export function displayRepRangeText(ex: EditorExercise): string {
   return ex.repRangeText?.trim() || repRangeTextFromSets(ex.sets);
 }
 
+export function displayProgramRepRange(ex: {
+  sets: Array<{ repMin: number; repMax: number }>;
+}): string {
+  return repRangeTextFromSets(ex.sets) || "8-12";
+}
+
 /** Parse "8-12", "8-12 / 10-15", etc. into one range per set. */
 export function parseRepRangeText(
   raw: string,

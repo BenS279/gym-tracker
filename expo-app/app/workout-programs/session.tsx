@@ -583,7 +583,7 @@ export default function WorkoutSessionScreen() {
                     <Text style={[styles.exerciseName, { color: colors.text }]}>{ex.exerciseName}</Text>
                     <MutedText>
                       {ex.sets.length} set{ex.sets.length === 1 ? "" : "s"} · {titleCase(ex.muscleGroup)}
-                      {ex.repMin != null ? ` · ${ex.repMin}–${ex.repMax} reps` : ""}
+                      {ex.repRangeText ? ` · ${ex.repRangeText} reps` : ""}
                     </MutedText>
                   </View>
                   {plansEditable ? (

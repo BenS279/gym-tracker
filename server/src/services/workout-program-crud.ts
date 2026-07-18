@@ -3,7 +3,7 @@ import { effectiveTodayIso } from "../lib/dates.js";
 import { exerciseIdsAllowedForUser } from "../lib/exercise-catalog-access.js";
 import { ensureExerciseApprovalColumns } from "../lib/ensure-exercise-approval-schema.js";
 import { jsonError } from "../lib/http.js";
-import { ensurePreferencesRow } from "../lib/workout.js";
+import { ensurePreferencesRow, repRangeTextFromSets } from "../lib/workout.js";
 import {
   appendRoadmapChangeNotes,
   buildWorkoutSnapFromSaveBody,
@@ -135,7 +135,11 @@ export async function fetchDayDetail(userId: string, programId: number, dayId: n
        FROM prescribed_sets WHERE program_day_exercise_id = $1 ORDER BY set_number`,
       [ex.id]
     );
-    exercises.push({ ...ex, sets: setsRes.rows });
+    exercises.push({
+      ...ex,
+      repRangeText: repRangeTextFromSets(setsRes.rows),
+      sets: setsRes.rows,
+    });
   }
 
   return { ...day, exercises };
