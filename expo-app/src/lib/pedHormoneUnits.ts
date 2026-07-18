@@ -27,6 +27,12 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
         toCanonical: (v) => v * 28.845,
         fromCanonical: (v) => v / 28.845,
       },
+      {
+        id: "pmol/L",
+        label: "pmol/L",
+        toCanonical: (v) => v * 0.028845,
+        fromCanonical: (v) => v / 0.028845,
+      },
     ],
   },
   freeTestosterone: {
@@ -38,6 +44,12 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
         label: "nmol/L",
         toCanonical: (v) => v * 288.4,
         fromCanonical: (v) => v / 288.4,
+      },
+      {
+        id: "pmol/L",
+        label: "pmol/L",
+        toCanonical: (v) => v * 0.2884,
+        fromCanonical: (v) => v / 0.2884,
       },
     ],
   },
@@ -58,6 +70,7 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
     options: [
       { id: "ng/mL", label: "ng/mL", toCanonical: (v) => v, fromCanonical: (v) => v },
       { id: "mIU/L", label: "mIU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
+      { id: "IU/L", label: "IU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
     ],
   },
   shbg: {
@@ -74,11 +87,17 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
   },
   lh: {
     canonicalUnit: "mIU/mL",
-    options: [{ id: "mIU/mL", label: "mIU/mL", toCanonical: (v) => v, fromCanonical: (v) => v }],
+    options: [
+      { id: "mIU/mL", label: "mIU/mL", toCanonical: (v) => v, fromCanonical: (v) => v },
+      { id: "IU/L", label: "IU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
+    ],
   },
   fsh: {
     canonicalUnit: "mIU/mL",
-    options: [{ id: "mIU/mL", label: "mIU/mL", toCanonical: (v) => v, fromCanonical: (v) => v }],
+    options: [
+      { id: "mIU/mL", label: "mIU/mL", toCanonical: (v) => v, fromCanonical: (v) => v },
+      { id: "IU/L", label: "IU/L", toCanonical: (v) => v, fromCanonical: (v) => v },
+    ],
   },
   igf1: {
     canonicalUnit: "ng/mL",
@@ -89,6 +108,12 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
         label: "nmol/L",
         toCanonical: (v) => v * 7.65,
         fromCanonical: (v) => v / 7.65,
+      },
+      {
+        id: "pmol/L",
+        label: "pmol/L",
+        toCanonical: (v) => v * 0.00765,
+        fromCanonical: (v) => v / 0.00765,
       },
     ],
   },
