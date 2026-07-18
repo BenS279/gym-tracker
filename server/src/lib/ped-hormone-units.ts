@@ -51,6 +51,12 @@ export const HORMONE_UNIT_CONFIG: Record<PedHormoneKey, HormoneUnitConfig> = {
         toCanonical: (v) => v * 0.2884,
         fromCanonical: (v) => v / 0.2884,
       },
+      {
+        id: "IU/L",
+        label: "IU/L",
+        toCanonical: (v) => v * 10.01,
+        fromCanonical: (v) => v / 10.01,
+      },
     ],
   },
   estradiol: {
