@@ -27,6 +27,8 @@ import {
   entryDisplayTitle,
   formatDelta,
   formatValue,
+  isPartialDecimalInput,
+  parseDecimalInput,
   type PedBloodworkEntry,
   type PedCompareResult,
   type PedCompoundDefinition,
@@ -123,6 +125,19 @@ function HormoneField({
   onChangeUnit: (unit: string) => void;
 }) {
   const colors = useColors();
+  const [draft, setDraft] = useState(value != null ? String(value) : "");
+
+  useEffect(() => {
+    const parsed = parseDecimalInput(draft);
+    if (isPartialDecimalInput(draft) && parsed === value) return;
+    const next = value == null ? "" : String(value);
+    if (draft !== next) setDraft(next);
+  }, [draft, value]);
+
+  useEffect(() => {
+    setDraft(value == null ? "" : String(value));
+  }, [unit, hormoneKey]);
+
   return (
     <View style={styles.field}>
       <MutedText>{label}</MutedText>
@@ -131,15 +146,17 @@ function HormoneField({
           styles.input,
           { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
         ]}
-        value={value != null ? String(value) : ""}
+        value={draft}
         onChangeText={(text) => {
-          const trimmed = text.trim();
-          if (!trimmed) {
-            onChangeValue(null);
-            return;
+          if (text !== "" && !/^\d*[.,]?\d*$/.test(text)) return;
+          setDraft(text);
+          onChangeValue(parseDecimalInput(text));
+        }}
+        onBlur={() => {
+          if (isPartialDecimalInput(draft)) {
+            const parsed = parseDecimalInput(draft);
+            setDraft(parsed == null ? "" : String(parsed));
           }
-          const n = Number(trimmed.replace(",", "."));
-          onChangeValue(Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null);
         }}
         keyboardType="decimal-pad"
         placeholder={`Optional (${unit})`}

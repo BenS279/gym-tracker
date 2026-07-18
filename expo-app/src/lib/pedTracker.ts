@@ -139,6 +139,27 @@ export function entryDisplayTitle(entry: Pick<PedBloodworkEntry, "date" | "entry
   return name ? `${name} · ${entry.date}` : entry.date;
 }
 
+export function isPartialDecimalInput(text: string): boolean {
+  const normalized = text.trim().replace(",", ".");
+  return normalized === "." || /^\d+\.$/.test(normalized);
+}
+
+export function parseDecimalInput(text: string): number | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.replace(",", ".");
+  if (normalized === ".") return null;
+  if (normalized.endsWith(".")) {
+    const prefix = normalized.slice(0, -1);
+    if (!prefix) return null;
+    const n = Number(prefix);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+  const n = Number(normalized);
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.round(n * 100) / 100;
+}
+
 export function formatDelta(delta: number | null): string {
   if (delta == null) return "—";
   const prefix = delta > 0 ? "+" : "";
