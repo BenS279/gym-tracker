@@ -57,11 +57,63 @@ export interface HormoneEstimate {
   note: string;
 }
 
+export interface PedCompoundResponseInsight {
+  compoundId: PedCompoundId;
+  compoundName: string;
+  hormoneKey: keyof PedBloodworkHormones;
+  hormoneLabel: string;
+  unit: string;
+  doseUnit: string;
+  perUnitEffect: number | null;
+  samples: number;
+  confidence: HormoneEstimate["confidence"];
+  source: "personal" | "typical";
+}
+
+export interface PedCompareEntrySummary {
+  id: string;
+  title: string;
+  date: string;
+  bodyFatPercent: number | null;
+  compoundsLabel: string;
+}
+
+export interface PedSoftAlert {
+  level: "info" | "caution";
+  message: string;
+  hormoneKey?: keyof PedBloodworkHormones;
+}
+
+export type PedRangeStatus = "low" | "normal" | "high" | "unknown";
+
+export interface PedCompareResult {
+  entryA: PedCompareEntrySummary;
+  entryB: PedCompareEntrySummary;
+  hormoneDiffs: Array<{
+    key: keyof PedBloodworkHormones;
+    label: string;
+    unit: string;
+    valueA: number | null;
+    valueB: number | null;
+    delta: number | null;
+    percentDelta: number | null;
+    referenceLabel: string;
+    rangeA: PedRangeStatus;
+    rangeB: PedRangeStatus;
+  }>;
+  bodyFatDelta: number | null;
+  alerts: PedSoftAlert[];
+}
+
 export interface PedPlanEstimate {
   baselineDate: string | null;
+  baselineEntryTitle: string | null;
+  entriesAnalyzed: number;
+  compoundEntriesUsed: number;
   baseline: PedBloodworkHormones;
   plannedCompounds: PedCompoundDose[];
   estimates: Record<keyof PedBloodworkHormones, HormoneEstimate>;
+  responseInsights: PedCompoundResponseInsight[];
   recommendations: Array<{
     compoundId: PedCompoundId;
     name: string;
@@ -71,21 +123,6 @@ export interface PedPlanEstimate {
   }>;
   warnings: string[];
   disclaimer: string;
-}
-
-export interface PedCompareResult {
-  dateA: string;
-  dateB: string;
-  hormoneDiffs: Array<{
-    key: keyof PedBloodworkHormones;
-    label: string;
-    unit: string;
-    valueA: number | null;
-    valueB: number | null;
-    delta: number | null;
-  }>;
-  compoundChanges: string[];
-  bodyFatDelta: number | null;
 }
 
 export const EMPTY_HORMONES: PedBloodworkHormones = {

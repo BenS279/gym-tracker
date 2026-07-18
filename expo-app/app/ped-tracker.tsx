@@ -36,8 +36,11 @@ import {
   type PedCompoundDose,
   type PedCompoundId,
   type PedPlanEstimate,
+  type PedRangeStatus,
+  type PedSoftAlert,
 } from "../src/lib/pedTracker";
 import {
+  convertHormonesToCanonical,
   HORMONE_UNIT_CONFIG,
   convertHormonesFromCanonical,
   fromCanonicalHormoneValue,
@@ -45,6 +48,12 @@ import {
   toCanonicalHormoneValue,
   type PedHormoneKey,
 } from "../src/lib/pedHormoneUnits";
+import {
+  formatPercentDelta,
+  formatReferenceRange,
+  rangeStatusLabel,
+  softAlertsForEntry,
+} from "../src/lib/pedReferenceRanges";
 import { useColors } from "../src/theme/ThemeContext";
 
 type TabKey = "log" | "compare" | "plan";
@@ -216,6 +225,156 @@ function HormoneField({
       ) : (
         <MutedText style={{ fontSize: 12 }}>Unit: {unit}</MutedText>
       )}
+      <MutedText style={{ fontSize: 11 }}>Typical ref: {formatReferenceRange(hormoneKey)}</MutedText>
+    </View>
+  );
+}
+
+function rangeStatusColor(status: PedRangeStatus, colors: ReturnType<typeof useColors>): string {
+  if (status === "high" || status === "low") return colors.error;
+  if (status === "normal") return colors.accent;
+  return colors.muted;
+}
+
+function RangeBadge({ status }: { status: PedRangeStatus }) {
+  const colors = useColors();
+  if (status === "unknown") return null;
+  const label = rangeStatusLabel(status);
+  return (
+    <Text
+      style={{
+        fontSize: 10,
+        fontWeight: "600",
+        color: rangeStatusColor(status, colors),
+        marginTop: 2,
+      }}
+    >
+      {label}
+    </Text>
+  );
+}
+
+function SoftAlertsPanel({ alerts, title }: { alerts: PedSoftAlert[]; title?: string }) {
+  const colors = useColors();
+  if (!alerts.length) return null;
+  return (
+    <View style={[styles.alertsPanel, { borderColor: colors.border, backgroundColor: colors.inputBg }]}>
+      {title ? (
+        <Text style={{ color: colors.text, fontWeight: "600", marginBottom: 6 }}>{title}</Text>
+      ) : null}
+      {alerts.map((alert) => (
+        <View key={alert.message} style={styles.alertRow}>
+          <Text
+            style={{
+              color: alert.level === "caution" ? colors.error : colors.muted,
+              fontSize: 13,
+              flex: 1,
+            }}
+          >
+            {alert.level === "caution" ? "⚠ " : "ℹ "}
+            {alert.message}
+          </Text>
+        </View>
+      ))}
+      <MutedText style={{ fontSize: 11, marginTop: 6 }}>
+        Reference ranges are typical adult male lab values for context only — not a diagnosis.
+      </MutedText>
+    </View>
+  );
+}
+
+function ComparePickerRow({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: Array<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}) {
+  return <DatePickerRow label={label} value={value} options={options} onChange={onChange} />;
+}
+
+function CompareSideBySideTable({
+  entryALabel,
+  entryBLabel,
+  rows,
+}: {
+  entryALabel: string;
+  entryBLabel: string;
+  rows: Array<{
+    key: string;
+    label: string;
+    unit: string;
+    valueA: number | null;
+    valueB: number | null;
+    delta: number | null;
+    percentDelta: number | null;
+    referenceLabel: string;
+    rangeA: PedRangeStatus;
+    rangeB: PedRangeStatus;
+  }>;
+}) {
+  const colors = useColors();
+  return (
+    <View style={[styles.compareTable, { borderColor: colors.border }]}>
+      <View style={[styles.compareTableRow, styles.compareTableHeader, { borderBottomColor: colors.border }]}>
+        <Text style={[styles.compareCellMarker, { color: colors.muted }]}>Marker</Text>
+        <Text style={[styles.compareCell, { color: colors.muted }]} numberOfLines={2}>
+          {entryALabel}
+        </Text>
+        <Text style={[styles.compareCell, { color: colors.muted }]} numberOfLines={2}>
+          {entryBLabel}
+        </Text>
+        <Text style={[styles.compareCellDelta, { color: colors.muted }]}>Change</Text>
+      </View>
+      {rows.map((row) => {
+        if (row.valueA == null && row.valueB == null) return null;
+        const changeText =
+          row.delta == null
+            ? "—"
+            : row.percentDelta != null
+              ? `${formatDelta(row.delta)} (${formatPercentDelta(row.percentDelta)})`
+              : formatDelta(row.delta);
+        return (
+          <View key={row.key}>
+            <View style={[styles.compareTableRow, { borderBottomColor: colors.border }]}>
+              <View style={styles.compareCellMarker}>
+                <Text style={{ color: colors.text, fontWeight: "600", fontSize: 13 }}>{row.label}</Text>
+                <MutedText style={{ fontSize: 10, marginTop: 2 }}>Ref: {row.referenceLabel}</MutedText>
+              </View>
+              <View style={styles.compareCell}>
+                <Text style={{ color: colors.text, fontSize: 12 }}>{formatValue(row.valueA, row.unit)}</Text>
+                <RangeBadge status={row.rangeA} />
+              </View>
+              <View style={styles.compareCell}>
+                <Text style={{ color: colors.text, fontSize: 12 }}>{formatValue(row.valueB, row.unit)}</Text>
+                <RangeBadge status={row.rangeB} />
+              </View>
+              <Text
+                style={[
+                  styles.compareCellDelta,
+                  {
+                    color:
+                      row.delta == null
+                        ? colors.muted
+                        : row.delta > 0
+                          ? colors.accent
+                          : row.delta < 0
+                            ? colors.error
+                            : colors.muted,
+                    fontWeight: "600",
+                  },
+                ]}
+              >
+                {changeText}
+              </Text>
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -386,19 +545,16 @@ export default function PedTrackerScreen() {
   const [deleting, setDeleting] = useState(false);
 
   const isEditing = entry.id != null;
+  const entryAlerts = useMemo(() => {
+    const canonical = convertHormonesToCanonical(entry.hormones, entry.hormoneUnits ?? {});
+    return softAlertsForEntry({ hormones: canonical, compounds: entry.compounds });
+  }, [entry.compounds, entry.hormoneUnits, entry.hormones]);
   const compareOptions = useMemo(
     () =>
       history
         .filter((row) => row.id)
         .map((row) => ({ value: row.id as string, label: entryDisplayTitle(row) })),
     [history]
-  );
-  const compareEntries = useMemo(
-    () => ({
-      a: history.find((row) => row.id === compareA) ?? null,
-      b: history.find((row) => row.id === compareB) ?? null,
-    }),
-    [compareA, compareB, history]
   );
 
   const loadCatalog = useCallback(async () => {
@@ -442,8 +598,14 @@ export default function PedTrackerScreen() {
   useEffect(() => {
     const ids = compareOptions.map((row) => row.value);
     if (ids.length >= 2) {
-      setCompareA((prev) => (prev && ids.includes(prev) ? prev : ids[1]));
-      setCompareB((prev) => (prev && ids.includes(prev) ? prev : ids[0]));
+      setCompareA((prevA) => {
+        const nextA = prevA && ids.includes(prevA) ? prevA : ids[0];
+        setCompareB((prevB) => {
+          if (prevB && ids.includes(prevB) && prevB !== nextA) return prevB;
+          return ids.find((id) => id !== nextA) ?? ids[1];
+        });
+        return nextA;
+      });
     } else if (ids.length === 1) {
       setCompareA(ids[0]);
       setCompareB(ids[0]);
@@ -452,6 +614,14 @@ export default function PedTrackerScreen() {
       setCompareB("");
     }
   }, [compareOptions]);
+
+  useEffect(() => {
+    if (tab !== "plan" || planned.length > 0) return;
+    const latestWithCompounds = history.find((row) => row.compounds.length > 0);
+    if (latestWithCompounds) {
+      setPlanned(latestWithCompounds.compounds);
+    }
+  }, [history, planned.length, tab]);
 
   const save = useCallback(async () => {
     if (!date || saving) return;
@@ -624,8 +794,10 @@ export default function PedTrackerScreen() {
   };
 
   const runPlan = async () => {
-    if (!planned.length) {
-      setHint("Add at least one planned compound.");
+    const compounds =
+      planned.length > 0 ? planned : history.find((row) => row.compounds.length > 0)?.compounds ?? [];
+    if (!compounds.length) {
+      setHint("Log bloodwork with compounds, or select planned compounds to estimate.");
       setHintError(true);
       return;
     }
@@ -633,10 +805,11 @@ export default function PedTrackerScreen() {
     try {
       const data = await apiFetch<PedPlanEstimate>("/ped-tracker.php/plan", {
         method: "POST",
-        body: { plannedCompounds: planned },
+        body: { plannedCompounds: compounds },
       });
       setPlanResult(data);
       setHint("");
+      setHintError(false);
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not generate plan.");
       setHintError(true);
@@ -840,6 +1013,10 @@ export default function PedTrackerScreen() {
               <MutedText style={{ marginTop: 8 }}>Unsaved changes</MutedText>
             ) : null}
 
+            {entryAlerts.length > 0 ? (
+              <SoftAlertsPanel alerts={entryAlerts} title="Lab notes" />
+            ) : null}
+
             {isEditing ? (
               <GhostButton
                 title={deleting ? "Deleting…" : "Delete bloodwork"}
@@ -861,7 +1038,10 @@ export default function PedTrackerScreen() {
             ) : history.length === 0 ? (
               <MutedText>No bloodwork logged yet.</MutedText>
             ) : (
-              history.map((row) => (
+              history.map((row) => {
+                const rowAlerts = softAlertsForEntry(row);
+                const cautionCount = rowAlerts.filter((alert) => alert.level === "caution").length;
+                return (
                 <Pressable
                   key={row.id ?? row.date}
                   onPress={() => openEntryForEdit(row)}
@@ -883,13 +1063,19 @@ export default function PedTrackerScreen() {
                     {formatStoredHormone(row, "estradiol")}
                     {row.bodyFatPercent != null ? ` · BF ${row.bodyFatPercent}%` : ""}
                   </MutedText>
+                  {cautionCount > 0 ? (
+                    <MutedText error style={{ fontSize: 12 }}>
+                      {cautionCount} marker{cautionCount === 1 ? "" : "s"} outside typical reference
+                    </MutedText>
+                  ) : null}
                   {row.compounds.length ? (
                     <MutedText style={{ fontSize: 12 }}>
                       {row.compounds.length} compound{row.compounds.length === 1 ? "" : "s"} logged
                     </MutedText>
                   ) : null}
                 </Pressable>
-              ))
+              );
+              })
             )}
           </Card>
         </>
@@ -898,55 +1084,78 @@ export default function PedTrackerScreen() {
       {tab === "compare" ? (
         <Card>
           <SectionTitle style={{ marginBottom: 8 }}>Compare bloodwork</SectionTitle>
+          <MutedText style={{ marginBottom: 8 }}>
+            Pick any two entries to see both results side by side and the difference between them.
+          </MutedText>
           {history.length < 2 ? (
-            <MutedText>Log at least two bloodwork entries to compare changes.</MutedText>
+            <MutedText>Log at least two bloodwork entries to compare.</MutedText>
           ) : (
             <>
-              <DatePickerRow label="Earlier" value={compareA} options={compareOptions} onChange={setCompareA} />
-              <DatePickerRow label="Later" value={compareB} options={compareOptions} onChange={setCompareB} />
+              <ComparePickerRow
+                label="Bloodwork 1"
+                value={compareA}
+                options={compareOptions}
+                onChange={setCompareA}
+              />
+              <ComparePickerRow
+                label="Bloodwork 2"
+                value={compareB}
+                options={compareOptions}
+                onChange={setCompareB}
+              />
               <PrimaryButton title="Compare" onPress={() => void runCompare()} loading={compareLoading} style={{ marginTop: 12 }} />
 
               {compareResult ? (
-                <View style={{ marginTop: 16, gap: 10 }}>
-                  <MutedText>
-                    Comparing{" "}
-                    {compareEntries.a ? entryDisplayTitle(compareEntries.a) : compareResult.dateA} →{" "}
-                    {compareEntries.b ? entryDisplayTitle(compareEntries.b) : compareResult.dateB}
-                  </MutedText>
-                  {compareResult.bodyFatDelta != null ? (
-                    <MutedText>Body fat change: {formatDelta(compareResult.bodyFatDelta)}%</MutedText>
-                  ) : null}
-                  {compareResult.compoundChanges.map((line) => (
-                    <MutedText key={line} style={{ fontSize: 12 }}>
-                      {line}
-                    </MutedText>
-                  ))}
-                  {compareResult.hormoneDiffs.map((row) => {
-                    if (row.valueA == null && row.valueB == null) return null;
-                    return (
-                      <View key={row.key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-                        <Text style={{ color: colors.text, fontWeight: "600" }}>{row.label}</Text>
-                        <MutedText>
-                          {formatValue(row.valueA, row.unit)} → {formatValue(row.valueB, row.unit)}
+                <View style={{ marginTop: 16, gap: 12 }}>
+                  <View style={[styles.compareSummaryRow, { borderColor: colors.border }]}>
+                    <View style={styles.compareSummaryCol}>
+                      <MutedText style={{ fontSize: 12 }}>Bloodwork 1</MutedText>
+                      <Text style={{ color: colors.text, fontWeight: "600" }}>{compareResult.entryA.title}</Text>
+                      <MutedText style={{ fontSize: 12 }}>{compareResult.entryA.compoundsLabel}</MutedText>
+                      {compareResult.entryA.bodyFatPercent != null ? (
+                        <MutedText style={{ fontSize: 12 }}>
+                          Body fat: {compareResult.entryA.bodyFatPercent}%
                         </MutedText>
-                        <Text
-                          style={{
-                            color:
-                              row.delta == null
-                                ? colors.muted
-                                : row.delta > 0
-                                  ? colors.accent
-                                  : row.delta < 0
-                                    ? colors.error
-                                    : colors.muted,
-                            fontWeight: "600",
-                          }}
-                        >
-                          {formatDelta(row.delta)} {row.unit}
-                        </Text>
-                      </View>
-                    );
-                  })}
+                      ) : null}
+                    </View>
+                    <View style={styles.compareSummaryCol}>
+                      <MutedText style={{ fontSize: 12 }}>Bloodwork 2</MutedText>
+                      <Text style={{ color: colors.text, fontWeight: "600" }}>{compareResult.entryB.title}</Text>
+                      <MutedText style={{ fontSize: 12 }}>{compareResult.entryB.compoundsLabel}</MutedText>
+                      {compareResult.entryB.bodyFatPercent != null ? (
+                        <MutedText style={{ fontSize: 12 }}>
+                          Body fat: {compareResult.entryB.bodyFatPercent}%
+                        </MutedText>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  {compareResult.bodyFatDelta != null ? (
+                    <MutedText>
+                      Body fat difference (2 − 1): {formatDelta(compareResult.bodyFatDelta)}%
+                    </MutedText>
+                  ) : null}
+
+                  <CompareSideBySideTable
+                    entryALabel={compareResult.entryA.title}
+                    entryBLabel={compareResult.entryB.title}
+                    rows={compareResult.hormoneDiffs.map((row) => ({
+                      key: row.key,
+                      label: row.label,
+                      unit: row.unit,
+                      valueA: row.valueA,
+                      valueB: row.valueB,
+                      delta: row.delta,
+                      percentDelta: row.percentDelta,
+                      referenceLabel: row.referenceLabel,
+                      rangeA: row.rangeA,
+                      rangeB: row.rangeB,
+                    }))}
+                  />
+
+                  {compareResult.alerts?.length ? (
+                    <SoftAlertsPanel alerts={compareResult.alerts} title="Insights" />
+                  ) : null}
                 </View>
               ) : null}
             </>
@@ -964,7 +1173,8 @@ export default function PedTrackerScreen() {
           <Card>
             <SectionTitle style={{ marginBottom: 8 }}>Cycle planner</SectionTitle>
             <MutedText style={{ marginBottom: 10 }}>
-              Uses your most recent bloodwork as a baseline and estimates likely lab shifts from planned doses.
+              Analyzes all logged bloodwork with compounds to learn how your body responds, then predicts
+              labs for the stack below. Adjust doses or tap Estimate to refresh.
             </MutedText>
             <CompoundEditor
               compounds={[]}
@@ -981,50 +1191,89 @@ export default function PedTrackerScreen() {
           </Card>
 
           {planResult ? (
-            <Card>
-              <SectionTitle style={{ marginBottom: 8 }}>Estimated outcomes</SectionTitle>
-              {planResult.baselineDate ? (
-                <MutedText>Baseline: {planResult.baselineDate}</MutedText>
-              ) : (
-                <MutedText>No baseline bloodwork — using typical starting values.</MutedText>
-              )}
-
-              {planResult.recommendations.map((rec) => (
-                <View key={rec.compoundId} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-                  <Text style={{ color: colors.text, fontWeight: "600" }}>{rec.name}</Text>
-                  <MutedText>
-                    Planned {rec.plannedDose} · typical {rec.recommended.min}–{rec.recommended.max}
-                  </MutedText>
-                  <MutedText style={{ fontSize: 12 }}>{rec.recommended.note}</MutedText>
-                  {!rec.withinRange ? (
-                    <Text style={{ color: colors.error, fontWeight: "600" }}>Outside typical range</Text>
-                  ) : null}
-                </View>
-              ))}
-
-              {HORMONE_FIELDS.map(({ key, label }) => {
-                const estimate = planResult.estimates[key];
-                if (estimate.value == null) return null;
-                return (
-                  <View key={key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-                    <Text style={{ color: colors.text, fontWeight: "600" }}>{label}</Text>
-                    <MutedText>
-                      Est. {formatValue(estimate.value, estimate.unit)}
-                      {estimate.delta != null ? ` (${formatDelta(estimate.delta)})` : ""}
-                    </MutedText>
-                    <MutedText style={{ fontSize: 12 }}>{estimate.note}</MutedText>
-                  </View>
-                );
-              })}
-
-              {planResult.warnings.map((warning) => (
-                <MutedText key={warning} error style={{ marginTop: 6 }}>
-                  {warning}
+            <>
+              <Card>
+                <SectionTitle style={{ marginBottom: 8 }}>Your response profile</SectionTitle>
+                <MutedText>
+                  Analyzed {planResult.entriesAnalyzed} bloodwork entries
+                  {planResult.compoundEntriesUsed > 0
+                    ? ` (${planResult.compoundEntriesUsed} with compounds logged)`
+                    : ""}
+                  .
                 </MutedText>
-              ))}
+                {planResult.baselineEntryTitle ? (
+                  <MutedText style={{ marginTop: 6 }}>
+                    Baseline: {planResult.baselineEntryTitle}
+                  </MutedText>
+                ) : (
+                  <MutedText style={{ marginTop: 6 }}>
+                    No baseline bloodwork — using typical starting values.
+                  </MutedText>
+                )}
+                {planResult.responseInsights.length === 0 ? (
+                  <MutedText style={{ marginTop: 8 }}>
+                    Log more bloodwork where only one compound changes to unlock personalized response rates.
+                  </MutedText>
+                ) : (
+                  planResult.responseInsights.map((insight) => (
+                    <View
+                      key={`${insight.compoundId}-${insight.hormoneKey}`}
+                      style={[styles.compareRow, { borderBottomColor: colors.border }]}
+                    >
+                      <Text style={{ color: colors.text, fontWeight: "600" }}>
+                        {insight.compoundName} → {insight.hormoneLabel}
+                      </Text>
+                      <MutedText style={{ fontSize: 12 }}>
+                        {insight.perUnitEffect != null
+                          ? `${formatDelta(insight.perUnitEffect)} ${insight.unit} per ${insight.doseUnit}`
+                          : "No clear trend yet"}
+                        {insight.samples > 0 ? ` · ${insight.samples} sample${insight.samples === 1 ? "" : "s"}` : ""}
+                        {insight.source === "personal" ? " · from your logs" : " · typical response"}
+                      </MutedText>
+                    </View>
+                  ))
+                )}
+              </Card>
 
-              <MutedText style={{ marginTop: 12, fontSize: 12 }}>{planResult.disclaimer}</MutedText>
-            </Card>
+              <Card>
+                <SectionTitle style={{ marginBottom: 8 }}>Predicted bloodwork</SectionTitle>
+                {planResult.recommendations.map((rec) => (
+                  <View key={rec.compoundId} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
+                    <Text style={{ color: colors.text, fontWeight: "600" }}>{rec.name}</Text>
+                    <MutedText>
+                      Planned {rec.plannedDose} · typical {rec.recommended.min}–{rec.recommended.max}
+                    </MutedText>
+                    {!rec.withinRange ? (
+                      <Text style={{ color: colors.error, fontWeight: "600" }}>Outside typical range</Text>
+                    ) : null}
+                  </View>
+                ))}
+
+                {HORMONE_FIELDS.map(({ key, label }) => {
+                  const estimate = planResult.estimates[key];
+                  const baselineValue = planResult.baseline[key];
+                  if (estimate.value == null && baselineValue == null) return null;
+                  return (
+                    <View key={key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
+                      <Text style={{ color: colors.text, fontWeight: "600" }}>{label}</Text>
+                      <MutedText>
+                        {formatValue(baselineValue, estimate.unit)} → {formatValue(estimate.value, estimate.unit)}
+                        {estimate.delta != null ? ` (${formatDelta(estimate.delta)})` : ""}
+                      </MutedText>
+                      <MutedText style={{ fontSize: 12 }}>{estimate.note}</MutedText>
+                    </View>
+                  );
+                })}
+
+                {planResult.warnings.map((warning) => (
+                  <MutedText key={warning} style={{ marginTop: 6 }}>
+                    {warning}
+                  </MutedText>
+                ))}
+
+                <MutedText style={{ marginTop: 12, fontSize: 12 }}>{planResult.disclaimer}</MutedText>
+              </Card>
+            </>
           ) : null}
 
           {hint && tab === "plan" ? (
@@ -1093,5 +1342,56 @@ const styles = StyleSheet.create({
     gap: 4,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  compareSummaryRow: {
+    flexDirection: "row",
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+  },
+  compareSummaryCol: {
+    flex: 1,
+    gap: 4,
+  },
+  compareTable: {
+    borderWidth: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+  },
+  compareTableHeader: {
+    backgroundColor: "rgba(127,127,127,0.08)",
+  },
+  compareTableRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    gap: 6,
+  },
+  compareCellMarker: {
+    flex: 1.2,
+    fontSize: 13,
+  },
+  compareCell: {
+    flex: 1,
+    fontSize: 12,
+  },
+  compareCellDelta: {
+    flex: 0.9,
+    fontSize: 12,
+    textAlign: "right",
+  },
+  alertsPanel: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    gap: 6,
+  },
+  alertRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
   },
 });
