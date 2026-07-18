@@ -191,6 +191,21 @@ export function fromCanonicalHormoneValue(
   return roundHormoneValue(option ? option.fromCanonical(value) : value);
 }
 
+export function convertHormonesToCanonical(
+  hormones: Partial<PedBloodworkHormones>,
+  units: PedHormoneUnits
+): PedBloodworkHormones {
+  const out = {} as PedBloodworkHormones;
+  for (const key of PED_HORMONE_KEYS) {
+    const value = hormones[key];
+    out[key] =
+      value == null
+        ? null
+        : toCanonicalHormoneValue(key, value, units[key] ?? defaultHormoneUnit(key));
+  }
+  return out;
+}
+
 export function convertHormonesFromCanonical(
   hormones: PedBloodworkHormones,
   units: PedHormoneUnits
@@ -208,4 +223,8 @@ export function convertHormonesFromCanonical(
 
 export function emptyHormoneUnits(): PedHormoneUnits {
   return {};
+}
+
+export function canonicalUnitLabel(key: PedHormoneKey): string {
+  return HORMONE_UNIT_CONFIG[key].canonicalUnit;
 }
