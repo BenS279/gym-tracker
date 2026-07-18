@@ -19,6 +19,7 @@ import { PrimaryButton } from "../src/components/PrimaryButton";
 import { Screen } from "../src/components/Screen";
 import { SectionTitle } from "../src/components/SectionTitle";
 import * as DevDate from "../src/lib/devDate";
+import { confirmAction } from "../src/lib/confirm";
 import { pickImageDataUrl } from "../src/lib/pickImage";
 import {
   HORMONE_FIELDS,
@@ -369,8 +370,13 @@ export default function PedTrackerScreen() {
   const [planned, setPlanned] = useState<PedCompoundDose[]>([]);
   const [planResult, setPlanResult] = useState<PedPlanEstimate | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const historyDates = useMemo(() => history.map((row) => row.date), [history]);
+  const hasSavedEntry = useMemo(
+    () => history.some((row) => row.date === date),
+    [history, date]
+  );
   const compareOptions = useMemo(
     () => history.map((row) => ({ value: row.date, label: entryDisplayTitle(row) })),
     [history]
@@ -452,7 +458,38 @@ export default function PedTrackerScreen() {
       setHint(err instanceof Error ? err.message : "Could not save.");
       setHintError(true);
     }
-  }, [date, entry, loadHistory]);
+  }, [date, entry, loadHistory, loadDate]);
+
+  const handleDelete = useCallback(() => {
+    if (!date || !hasSavedEntry || deleting) return;
+    const label = entry.entryName?.trim() || date;
+    confirmAction(
+      "Delete bloodwork?",
+      `Remove "${label}"? This cannot be undone.`,
+      async () => {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        setDeleting(true);
+        try {
+          await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, { method: "DELETE" });
+          dirtyRef.current = false;
+          setHint("Bloodwork deleted.");
+          setHintError(false);
+          setCompareResult(null);
+          const entries = await loadHistory();
+          setEntry(emptyPedEntry(date));
+          const dates = entries.map((row) => row.date);
+          setCompareA((prev) => (prev === date || !dates.includes(prev) ? dates[1] ?? dates[0] ?? "" : prev));
+          setCompareB((prev) => (prev === date || !dates.includes(prev) ? dates[0] ?? "" : prev));
+        } catch (err) {
+          setHint(err instanceof Error ? err.message : "Could not delete bloodwork.");
+          setHintError(true);
+        } finally {
+          setDeleting(false);
+        }
+      },
+      { confirmLabel: "Delete" }
+    );
+  }, [date, deleting, entry.entryName, hasSavedEntry, loadHistory]);
 
   useEffect(() => {
     if (hydratingRef.current || !dirtyRef.current || tab !== "log") return;
@@ -718,6 +755,16 @@ export default function PedTrackerScreen() {
                 multiline
               />
             </View>
+
+            {hasSavedEntry ? (
+              <GhostButton
+                title={deleting ? "Deleting…" : "Delete bloodwork"}
+                onPress={() => handleDelete()}
+                disabled={deleting}
+                style={{ marginTop: 12, borderColor: colors.error }}
+                textStyle={{ color: colors.error }}
+              />
+            ) : null}
 
             {hint ? <MutedText error={hintError} style={{ marginTop: 8 }}>{hint}</MutedText> : null}
           </Card>
