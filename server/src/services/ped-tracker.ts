@@ -3,6 +3,11 @@ import { jsonError } from "../lib/http.js";
 import { assertSafePlainText } from "../lib/input-security.js";
 import { validatePhotoDataUrl } from "../lib/photo-validation.js";
 import {
+  convertHormonesToCanonical,
+  normalizeHormoneUnits,
+  type PedHormoneUnits,
+} from "../lib/ped-hormone-units.js";
+import {
   PED_COMPOUND_BY_ID,
   buildPedPlanEstimate,
   compareBloodworkEntries,
@@ -37,14 +42,17 @@ const HORMONE_LIMITS: Record<
   igf1: { min: 0, max: 1000, label: "igf1" },
 };
 
-function nullableNumber(raw: unknown, key: keyof PedBloodworkHormones): number | null {
-  if (raw == null || raw === "") return null;
-  const n = Number(raw);
-  const limits = HORMONE_LIMITS[key];
-  if (!Number.isFinite(n) || n < limits.min || n > limits.max) {
-    jsonError(400, `Invalid ${limits.label}.`);
-  }
-  return Math.round(n * 10) / 10;
+function emptyHormones(): PedBloodworkHormones {
+  return {
+    totalTestosterone: null,
+    freeTestosterone: null,
+    estradiol: null,
+    prolactin: null,
+    shbg: null,
+    lh: null,
+    fsh: null,
+    igf1: null,
+  };
 }
 
 function sanitizeCompoundDose(raw: unknown): PedCompoundDose | null {
@@ -57,21 +65,29 @@ function sanitizeCompoundDose(raw: unknown): PedCompoundDose | null {
   return { compoundId, dose: Math.round(dose * 10) / 10 };
 }
 
-function sanitizeHormones(raw: unknown): PedBloodworkHormones {
+function sanitizeHormones(raw: unknown, units: PedHormoneUnits): PedBloodworkHormones {
   const row =
     raw && typeof raw === "object" && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
-  const out = {} as PedBloodworkHormones;
+  const display = {} as PedBloodworkHormones;
   for (const key of HORMONE_KEYS) {
-    out[key] = nullableNumber(row[key], key);
+    if (row[key] == null || row[key] === "") {
+      display[key] = null;
+      continue;
+    }
+    const n = Number(row[key]);
+    if (!Number.isFinite(n) || n < 0) {
+      jsonError(400, `Invalid ${HORMONE_LIMITS[key].label}.`);
+    }
+    display[key] = Math.round(n * 100) / 100;
   }
-  return out;
+  return convertHormonesToCanonical(display, units);
 }
 
 function normalizeHormones(json: unknown): PedBloodworkHormones {
   if (!json || typeof json !== "object" || Array.isArray(json)) {
-    return sanitizeHormones(null);
+    return emptyHormones();
   }
   const row = json as Record<string, unknown>;
   const out = {} as PedBloodworkHormones;
@@ -104,6 +120,18 @@ function normalizeEntry(date: string, json: unknown): PedBloodworkEntry {
     json && typeof json === "object" && !Array.isArray(json)
       ? (json as Record<string, unknown>)
       : {};
+  let entryName: string | null = null;
+  if (row.entryName != null && String(row.entryName).trim()) {
+    try {
+      entryName = assertSafePlainText(String(row.entryName), {
+        maxLength: 80,
+        allowEmpty: false,
+        fieldName: "Blood test name",
+      });
+    } catch {
+      entryName = String(row.entryName).trim().slice(0, 80);
+    }
+  }
   let labName: string | null = null;
   if (row.labName != null && String(row.labName).trim()) {
     try {
@@ -151,11 +179,15 @@ function normalizeEntry(date: string, json: unknown): PedBloodworkEntry {
     }
   }
 
+  const hormoneUnits = normalizeHormoneUnits(row.hormoneUnits);
+
   return {
     date,
+    entryName,
     labName,
     bloodworkPhoto,
     hormones: normalizeHormones(row.hormones),
+    hormoneUnits,
     bodyFatPercent,
     compounds: normalizeCompounds(row.compounds),
     pinsPerWeek,
@@ -167,7 +199,13 @@ export function sanitizePedBloodworkPayload(
   date: string,
   body: Record<string, unknown>
 ): PedBloodworkEntry {
-  const entry = normalizeEntry(date, body);
+  const hormoneUnits = normalizeHormoneUnits(body.hormoneUnits);
+  const hormones = sanitizeHormones(body.hormones, hormoneUnits);
+  const entry = normalizeEntry(date, {
+    ...body,
+    hormones,
+    hormoneUnits,
+  });
   const hasHormone = HORMONE_KEYS.some((key) => entry.hormones[key] != null);
   const hasOther =
     entry.compounds.length > 0 ||
@@ -175,7 +213,8 @@ export function sanitizePedBloodworkPayload(
     entry.pinsPerWeek != null ||
     entry.bloodworkPhoto != null ||
     Boolean(entry.notes?.trim()) ||
-    Boolean(entry.labName?.trim());
+    Boolean(entry.labName?.trim()) ||
+    Boolean(entry.entryName?.trim());
   if (!hasHormone && !hasOther) {
     jsonError(400, "Enter at least one hormone value, compound, photo, or note.");
   }

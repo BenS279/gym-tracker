@@ -37,9 +37,11 @@ export interface PedBloodworkHormones {
 
 export interface PedBloodworkEntry {
   date: string;
+  entryName: string | null;
   labName: string | null;
   bloodworkPhoto: string | null;
   hormones: PedBloodworkHormones;
+  hormoneUnits: Partial<Record<keyof PedBloodworkHormones, string>>;
   bodyFatPercent: number | null;
   compounds: PedCompoundDose[];
   pinsPerWeek: number | null;
@@ -120,14 +122,21 @@ export function doseUnitLabel(unit: PedCompoundDefinition["doseUnit"]): string {
 export function emptyPedEntry(date: string): PedBloodworkEntry {
   return {
     date,
+    entryName: null,
     labName: null,
     bloodworkPhoto: null,
     hormones: { ...EMPTY_HORMONES },
+    hormoneUnits: {},
     bodyFatPercent: null,
     compounds: [],
     pinsPerWeek: null,
     notes: null,
   };
+}
+
+export function entryDisplayTitle(entry: Pick<PedBloodworkEntry, "date" | "entryName">): string {
+  const name = entry.entryName?.trim();
+  return name ? `${name} · ${entry.date}` : entry.date;
 }
 
 export function formatDelta(delta: number | null): string {

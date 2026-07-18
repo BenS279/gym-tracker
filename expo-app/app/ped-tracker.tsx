@@ -21,20 +21,27 @@ import { SectionTitle } from "../src/components/SectionTitle";
 import * as DevDate from "../src/lib/devDate";
 import { pickImageDataUrl } from "../src/lib/pickImage";
 import {
-  EMPTY_HORMONES,
   HORMONE_FIELDS,
   doseUnitLabel,
   emptyPedEntry,
+  entryDisplayTitle,
   formatDelta,
   formatValue,
   type PedBloodworkEntry,
-  type PedBloodworkHormones,
   type PedCompareResult,
   type PedCompoundDefinition,
   type PedCompoundDose,
   type PedCompoundId,
   type PedPlanEstimate,
 } from "../src/lib/pedTracker";
+import {
+  HORMONE_UNIT_CONFIG,
+  convertHormonesFromCanonical,
+  fromCanonicalHormoneValue,
+  resolveHormoneUnit,
+  toCanonicalHormoneValue,
+  type PedHormoneKey,
+} from "../src/lib/pedHormoneUnits";
 import { useColors } from "../src/theme/ThemeContext";
 
 type TabKey = "log" | "compare" | "plan";
@@ -79,23 +86,46 @@ function TabSegment({
   );
 }
 
+function formatStoredHormone(entry: PedBloodworkEntry, key: PedHormoneKey): string {
+  const canonical = entry.hormones[key];
+  if (canonical == null) return "—";
+  const unit = resolveHormoneUnit(key, entry.hormoneUnits?.[key]);
+  const display = fromCanonicalHormoneValue(key, canonical, unit);
+  return formatValue(display, unit);
+}
+
+function normalizeEntryForDisplay(raw: PedBloodworkEntry | null, dateStr: string): PedBloodworkEntry {
+  const base = raw ?? emptyPedEntry(dateStr);
+  const units = base.hormoneUnits ?? {};
+  return {
+    ...base,
+    date: dateStr,
+    hormoneUnits: units,
+    hormones: convertHormonesFromCanonical(base.hormones, units),
+  };
+}
+
 function HormoneField({
+  hormoneKey,
   label,
   unit,
+  unitOptions,
   value,
-  onChange,
+  onChangeValue,
+  onChangeUnit,
 }: {
+  hormoneKey: PedHormoneKey;
   label: string;
   unit: string;
+  unitOptions: Array<{ id: string; label: string }>;
   value: number | null;
-  onChange: (value: number | null) => void;
+  onChangeValue: (value: number | null) => void;
+  onChangeUnit: (unit: string) => void;
 }) {
   const colors = useColors();
   return (
     <View style={styles.field}>
-      <MutedText>
-        {label} ({unit})
-      </MutedText>
+      <MutedText>{label}</MutedText>
       <TextInput
         style={[
           styles.input,
@@ -105,16 +135,55 @@ function HormoneField({
         onChangeText={(text) => {
           const trimmed = text.trim();
           if (!trimmed) {
-            onChange(null);
+            onChangeValue(null);
             return;
           }
           const n = Number(trimmed.replace(",", "."));
-          onChange(Number.isFinite(n) && n >= 0 ? Math.round(n * 10) / 10 : null);
+          onChangeValue(Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null);
         }}
         keyboardType="decimal-pad"
-        placeholder="Optional"
+        placeholder={`Optional (${unit})`}
         placeholderTextColor={colors.muted}
       />
+      {unitOptions.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {unitOptions.map((option) => {
+            const selected = option.id === unit;
+            return (
+              <Pressable
+                key={option.id}
+                onPress={() => {
+                  if (option.id === unit) return;
+                  if (value != null) {
+                    const canonical = toCanonicalHormoneValue(hormoneKey, value, unit);
+                    onChangeValue(fromCanonicalHormoneValue(hormoneKey, canonical, option.id));
+                  }
+                  onChangeUnit(option.id);
+                }}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: selected ? colors.pillBg : colors.inputBg,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={{
+                    color: selected ? colors.text : colors.muted,
+                    fontWeight: selected ? "700" : "500",
+                    fontSize: 12,
+                  }}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : (
+        <MutedText style={{ fontSize: 12 }}>Unit: {unit}</MutedText>
+      )}
     </View>
   );
 }
@@ -127,7 +196,7 @@ function DatePickerRow({
 }: {
   label: string;
   value: string;
-  options: string[];
+  options: Array<{ value: string; label: string }>;
   onChange: (date: string) => void;
 }) {
   const colors = useColors();
@@ -135,12 +204,12 @@ function DatePickerRow({
     <View style={styles.field}>
       <MutedText>{label}</MutedText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {options.map((date) => {
-          const selected = date === value;
+        {options.map((option) => {
+          const selected = option.value === value;
           return (
             <Pressable
-              key={date}
-              onPress={() => onChange(date)}
+              key={option.value}
+              onPress={() => onChange(option.value)}
               style={[
                 styles.chip,
                 {
@@ -150,7 +219,7 @@ function DatePickerRow({
               ]}
             >
               <Text style={{ color: selected ? colors.text : colors.muted, fontWeight: selected ? "700" : "500" }}>
-                {date}
+                {option.label}
               </Text>
             </Pressable>
           );
@@ -285,6 +354,10 @@ export default function PedTrackerScreen() {
   const [planLoading, setPlanLoading] = useState(false);
 
   const historyDates = useMemo(() => history.map((row) => row.date), [history]);
+  const compareOptions = useMemo(
+    () => history.map((row) => ({ value: row.date, label: entryDisplayTitle(row) })),
+    [history]
+  );
 
   const loadCatalog = useCallback(async () => {
     const data = await apiFetch<{ compounds: PedCompoundDefinition[] }>("/ped-tracker.php/compounds");
@@ -304,7 +377,7 @@ export default function PedTrackerScreen() {
     const data = await apiFetch<{ entry: PedBloodworkEntry | null }>(
       `/ped-tracker.php?date=${encodeURIComponent(dateStr)}`
     );
-    setEntry(data.entry ?? emptyPedEntry(dateStr));
+    setEntry(normalizeEntryForDisplay(data.entry, dateStr));
     hydratingRef.current = false;
   }, []);
 
@@ -343,19 +416,21 @@ export default function PedTrackerScreen() {
       await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, {
         method: "POST",
         body: {
-          labName: entry.labName,
+          entryName: entry.entryName?.trim() || null,
+          labName: entry.labName?.trim() || null,
           bloodworkPhoto: entry.bloodworkPhoto,
           hormones: entry.hormones,
+          hormoneUnits: entry.hormoneUnits,
           bodyFatPercent: entry.bodyFatPercent,
           compounds: entry.compounds,
           pinsPerWeek: entry.pinsPerWeek,
-          notes: entry.notes,
+          notes: entry.notes?.trim() || null,
         },
       });
       dirtyRef.current = false;
       setHint("Saved.");
       setHintError(false);
-      await loadHistory();
+      await Promise.all([loadHistory(), loadDate(date)]);
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not save.");
       setHintError(true);
@@ -384,11 +459,19 @@ export default function PedTrackerScreen() {
     }
   };
 
-  const updateHormone = (key: keyof PedBloodworkHormones, value: number | null) => {
+  const updateHormone = (key: PedHormoneKey, value: number | null) => {
     dirtyRef.current = true;
     setEntry((prev) => ({
       ...prev,
       hormones: { ...prev.hormones, [key]: value },
+    }));
+  };
+
+  const updateHormoneUnit = (key: PedHormoneKey, unit: string) => {
+    dirtyRef.current = true;
+    setEntry((prev) => ({
+      ...prev,
+      hormoneUnits: { ...prev.hormoneUnits, [key]: unit },
     }));
   };
 
@@ -489,6 +572,20 @@ export default function PedTrackerScreen() {
             <CheckInDateField value={date} maxDate={maxDate} onChange={(v) => void handleDateChange(v)} />
 
             <View style={styles.field}>
+              <MutedText>Blood test name</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={entry.entryName ?? ""}
+                onChangeText={(text) => updateEntryField("entryName", text || null)}
+                placeholder="e.g. Natural, 150mg Test"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
+            <View style={styles.field}>
               <MutedText>Lab name</MutedText>
               <TextInput
                 style={[
@@ -496,21 +593,30 @@ export default function PedTrackerScreen() {
                   { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
                 ]}
                 value={entry.labName ?? ""}
-                onChangeText={(text) => updateEntryField("labName", text.trim() || null)}
+                onChangeText={(text) => updateEntryField("labName", text || null)}
                 placeholder="Optional"
                 placeholderTextColor={colors.muted}
               />
             </View>
 
-            {HORMONE_FIELDS.map(({ key, label, unit }) => (
-              <HormoneField
-                key={key}
-                label={label}
-                unit={unit}
-                value={entry.hormones[key]}
-                onChange={(value) => updateHormone(key, value)}
-              />
-            ))}
+            {HORMONE_FIELDS.map(({ key, label }) => {
+              const unit = resolveHormoneUnit(key, entry.hormoneUnits?.[key]);
+              return (
+                <HormoneField
+                  key={key}
+                  hormoneKey={key}
+                  label={label}
+                  unit={unit}
+                  unitOptions={HORMONE_UNIT_CONFIG[key].options.map((option) => ({
+                    id: option.id,
+                    label: option.label,
+                  }))}
+                  value={entry.hormones[key]}
+                  onChangeValue={(value) => updateHormone(key, value)}
+                  onChangeUnit={(nextUnit) => updateHormoneUnit(key, nextUnit)}
+                />
+              );
+            })}
 
             <View style={styles.field}>
               <MutedText>Estimated body fat (%)</MutedText>
@@ -589,7 +695,7 @@ export default function PedTrackerScreen() {
                   { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
                 ]}
                 value={entry.notes ?? ""}
-                onChangeText={(text) => updateEntryField("notes", text.trim() || null)}
+                onChangeText={(text) => updateEntryField("notes", text || null)}
                 placeholder="Symptoms, AI use, training phase, etc."
                 placeholderTextColor={colors.muted}
                 multiline
@@ -615,10 +721,12 @@ export default function PedTrackerScreen() {
                     { opacity: pressed ? 0.8 : 1, borderBottomColor: colors.border },
                   ]}
                 >
-                  <Text style={{ color: colors.text, fontWeight: "600" }}>{row.date}</Text>
+                  <Text style={{ color: colors.text, fontWeight: "600" }}>
+                    {entryDisplayTitle(row)}
+                  </Text>
                   <MutedText>
-                    T: {formatValue(row.hormones.totalTestosterone, "ng/dL")} · E2:{" "}
-                    {formatValue(row.hormones.estradiol, "pg/mL")}
+                    T: {formatStoredHormone(row, "totalTestosterone")} · E2:{" "}
+                    {formatStoredHormone(row, "estradiol")}
                     {row.bodyFatPercent != null ? ` · BF ${row.bodyFatPercent}%` : ""}
                   </MutedText>
                   {row.compounds.length ? (
@@ -640,14 +748,19 @@ export default function PedTrackerScreen() {
             <MutedText>Log at least two bloodwork entries to compare changes.</MutedText>
           ) : (
             <>
-              <DatePickerRow label="Earlier date" value={compareA} options={historyDates} onChange={setCompareA} />
-              <DatePickerRow label="Later date" value={compareB} options={historyDates} onChange={setCompareB} />
+              <DatePickerRow label="Earlier" value={compareA} options={compareOptions} onChange={setCompareA} />
+              <DatePickerRow label="Later" value={compareB} options={compareOptions} onChange={setCompareB} />
               <PrimaryButton title="Compare" onPress={() => void runCompare()} loading={compareLoading} style={{ marginTop: 12 }} />
 
               {compareResult ? (
                 <View style={{ marginTop: 16, gap: 10 }}>
                   <MutedText>
-                    Comparing {compareResult.dateA} → {compareResult.dateB}
+                    Comparing{" "}
+                    {history.find((row) => row.date === compareResult.dateA)?.entryName ??
+                      compareResult.dateA}{" "}
+                    →{" "}
+                    {history.find((row) => row.date === compareResult.dateB)?.entryName ??
+                      compareResult.dateB}
                   </MutedText>
                   {compareResult.bodyFatDelta != null ? (
                     <MutedText>Body fat change: {formatDelta(compareResult.bodyFatDelta)}%</MutedText>

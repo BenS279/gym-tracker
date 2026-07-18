@@ -113,9 +113,11 @@ export interface PedBloodworkHormones {
 
 export interface PedBloodworkEntry {
   date: string;
+  entryName: string | null;
   labName: string | null;
   bloodworkPhoto: string | null;
   hormones: PedBloodworkHormones;
+  hormoneUnits: Partial<Record<keyof PedBloodworkHormones, string>>;
   bodyFatPercent: number | null;
   compounds: PedCompoundDose[];
   pinsPerWeek: number | null;
@@ -413,8 +415,8 @@ export function compareBloodworkEntries(
       .join(", ") || "None logged";
 
   const compoundChanges = [
-    `Earlier (${entryA.date}): ${formatStack(entryA.compounds)}`,
-    `Later (${entryB.date}): ${formatStack(entryB.compounds)}`,
+    `Earlier (${entryA.entryName ?? entryA.date}): ${formatStack(entryA.compounds)}`,
+    `Later (${entryB.entryName ?? entryB.date}): ${formatStack(entryB.compounds)}`,
   ];
 
   const bodyFatDelta =
