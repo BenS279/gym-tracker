@@ -124,17 +124,30 @@ pedTrackerRoutes.get("/", async (c) => {
   }
 });
 
+function parseOptionalPinsPerWeek(body: Record<string, unknown>): number | null {
+  if (body.pinsPerWeek == null || body.pinsPerWeek === "") return null;
+  const n = Math.trunc(Number(body.pinsPerWeek));
+  return Number.isFinite(n) && n >= 0 && n <= 21 ? n : null;
+}
+
+function parseOptionalBodyFatPercent(body: Record<string, unknown>): number | null {
+  if (body.bodyFatPercent == null || body.bodyFatPercent === "") return null;
+  const n = Number(body.bodyFatPercent);
+  return Number.isFinite(n) && n >= 3 && n <= 60 ? Math.round(n * 10) / 10 : null;
+}
+
 pedTrackerRoutes.post("/plan", async (c) => {
   const userId = getAuthUserId(c);
   try {
     await assertPedTrackerReady();
     const body = await parseJsonBody(c);
     const plannedCompounds = parsePlannedCompounds(body);
-    const baselineId =
-      body.baselineId != null && String(body.baselineId).trim()
-        ? parseEntryId(String(body.baselineId))
-        : null;
-    return c.json(await planPedBloodwork(userId, plannedCompounds, baselineId));
+    const scenario = {
+      plannedCompounds,
+      pinsPerWeek: parseOptionalPinsPerWeek(body),
+      bodyFatPercent: parseOptionalBodyFatPercent(body),
+    };
+    return c.json(await planPedBloodwork(userId, scenario));
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

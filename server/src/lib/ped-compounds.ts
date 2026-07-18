@@ -185,13 +185,17 @@ export interface PedCompareResult {
   alerts: PedSoftAlert[];
 }
 
+export interface PedPlanScenario {
+  plannedCompounds: PedCompoundDose[];
+  pinsPerWeek: number | null;
+  bodyFatPercent: number | null;
+}
+
 export interface PedPlanEstimate {
-  baselineDate: string | null;
-  baselineEntryTitle: string | null;
   entriesAnalyzed: number;
   compoundEntriesUsed: number;
-  baseline: PedBloodworkHormones;
-  plannedCompounds: PedCompoundDose[];
+  patternMatchesUsed: number;
+  scenario: PedPlanScenario;
   estimates: Record<keyof PedBloodworkHormones, HormoneEstimate>;
   responseInsights: PedCompoundResponseInsight[];
   recommendations: Array<{
@@ -601,44 +605,391 @@ function estimateFromCompounds(
   };
 }
 
+function getScenarioCompoundDose(
+  scenario: PedPlanScenario,
+  compoundId: PedCompoundId
+): number {
+  return scenario.plannedCompounds.find((item) => item.compoundId === compoundId)?.dose ?? 0;
+}
+
+function compoundsMatchStable(
+  entryA: PedBloodworkEntry,
+  entryB: PedBloodworkEntry
+): boolean {
+  for (const def of PED_COMPOUND_DEFINITIONS) {
+    if (
+      !dosesStable(
+        getCompoundDose(entryA, def.id),
+        getCompoundDose(entryB, def.id),
+        doseTolerance(def.id)
+      )
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function planSimilarity(entry: PedBloodworkEntry, scenario: PedPlanScenario): number {
+  let score = 0;
+  let weightSum = 0;
+
+  for (const def of PED_COMPOUND_DEFINITIONS) {
+    const plannedDose = getScenarioCompoundDose(scenario, def.id);
+    const entryDose = getCompoundDose(entry, def.id);
+    const tolerance = Math.max(doseTolerance(def.id), 1);
+    const active = plannedDose > 0 || entryDose > 0;
+    const weight = active ? 1.2 : 0.35;
+    const diff = Math.abs(plannedDose - entryDose);
+    score += weight * (1 / (1 + diff / tolerance));
+    weightSum += weight;
+  }
+
+  if (scenario.pinsPerWeek != null) {
+    if (entry.pinsPerWeek != null) {
+      const diff = Math.abs(scenario.pinsPerWeek - entry.pinsPerWeek);
+      score += 0.6 * (1 / (1 + diff));
+      weightSum += 0.6;
+    } else {
+      weightSum += 0.15;
+      score += 0.08;
+    }
+  }
+
+  if (scenario.bodyFatPercent != null) {
+    if (entry.bodyFatPercent != null) {
+      const diff = Math.abs(scenario.bodyFatPercent - entry.bodyFatPercent);
+      score += 0.5 * (1 / (1 + diff / 2));
+      weightSum += 0.5;
+    } else {
+      weightSum += 0.15;
+      score += 0.08;
+    }
+  }
+
+  return weightSum > 0 ? score / weightSum : 0;
+}
+
+interface ContextSensitivity {
+  hormoneKey: PedHormoneKey;
+  perPinDelta: number | null;
+  pinSamples: number;
+  perBodyFatDelta: number | null;
+  bodyFatSamples: number;
+}
+
+function inferContextSensitivities(entries: PedBloodworkEntry[]): ContextSensitivity[] {
+  const sorted = sortEntriesChronologically(entries);
+  const pinBuckets = new Map<PedHormoneKey, number[]>();
+  const bfBuckets = new Map<PedHormoneKey, number[]>();
+
+  for (let i = 0; i < sorted.length; i += 1) {
+    for (let j = i + 1; j < sorted.length; j += 1) {
+      const earlier = sorted[i];
+      const later = sorted[j];
+      if (!compoundsMatchStable(earlier, later)) continue;
+
+      const pinDelta =
+        earlier.pinsPerWeek != null && later.pinsPerWeek != null
+          ? later.pinsPerWeek - earlier.pinsPerWeek
+          : null;
+      const bfDelta =
+        earlier.bodyFatPercent != null && later.bodyFatPercent != null
+          ? later.bodyFatPercent - earlier.bodyFatPercent
+          : null;
+
+      for (const hormoneKey of LINEAR_HORMONE_KEYS) {
+        const valueEarlier = earlier.hormones[hormoneKey];
+        const valueLater = later.hormones[hormoneKey];
+        if (valueEarlier == null || valueLater == null) continue;
+        const hormoneDelta = valueLater - valueEarlier;
+
+        if (pinDelta != null && Math.abs(pinDelta) >= 1) {
+          const rate = hormoneDelta / pinDelta;
+          if (Number.isFinite(rate) && Math.abs(rate) <= 200) {
+            const list = pinBuckets.get(hormoneKey) ?? [];
+            list.push(rate);
+            pinBuckets.set(hormoneKey, list);
+          }
+        }
+
+        if (bfDelta != null && Math.abs(bfDelta) >= 0.5) {
+          const rate = hormoneDelta / bfDelta;
+          if (Number.isFinite(rate) && Math.abs(rate) <= 50) {
+            const list = bfBuckets.get(hormoneKey) ?? [];
+            list.push(rate);
+            bfBuckets.set(hormoneKey, list);
+          }
+        }
+      }
+    }
+  }
+
+  return LINEAR_HORMONE_KEYS.map((hormoneKey) => ({
+    hormoneKey,
+    perPinDelta: median(pinBuckets.get(hormoneKey) ?? []),
+    pinSamples: pinBuckets.get(hormoneKey)?.length ?? 0,
+    perBodyFatDelta: median(bfBuckets.get(hormoneKey) ?? []),
+    bodyFatSamples: bfBuckets.get(hormoneKey)?.length ?? 0,
+  }));
+}
+
+function adjustValueForScenario(
+  entry: PedBloodworkEntry,
+  hormoneKey: PedHormoneKey,
+  value: number,
+  scenario: PedPlanScenario,
+  compoundSensitivities: PersonalSensitivity[],
+  contextSensitivities: ContextSensitivity[]
+): number {
+  let adjusted = value;
+
+  for (const def of PED_COMPOUND_DEFINITIONS) {
+    const doseDelta = getScenarioCompoundDose(scenario, def.id) - getCompoundDose(entry, def.id);
+    if (Math.abs(doseDelta) < 0.5) continue;
+    const personal = compoundSensitivities.find(
+      (row) => row.compoundId === def.id && row.hormoneKey === hormoneKey
+    );
+    const generic = GENERIC_LINEAR_RATES[def.id]?.[hormoneKey];
+    const { rate } = blendRate(personal, generic);
+    if (rate != null) adjusted += doseDelta * rate;
+  }
+
+  const context = contextSensitivities.find((row) => row.hormoneKey === hormoneKey);
+  if (context && entry.pinsPerWeek != null && scenario.pinsPerWeek != null) {
+    const pinDelta = scenario.pinsPerWeek - entry.pinsPerWeek;
+    if (Math.abs(pinDelta) >= 1 && context.perPinDelta != null) {
+      adjusted += pinDelta * context.perPinDelta;
+    }
+  }
+  if (context && entry.bodyFatPercent != null && scenario.bodyFatPercent != null) {
+    const bfDelta = scenario.bodyFatPercent - entry.bodyFatPercent;
+    if (Math.abs(bfDelta) >= 0.5 && context.perBodyFatDelta != null) {
+      adjusted += bfDelta * context.perBodyFatDelta;
+    }
+  }
+
+  return roundHormoneValue(adjusted);
+}
+
+function medianHormoneValues(entries: PedBloodworkEntry[]): PedBloodworkHormones {
+  const out = { ...EMPTY_HORMONES };
+  for (const hormoneKey of Object.keys(HORMONE_LABELS) as PedHormoneKey[]) {
+    const values = entries
+      .map((entry) => entry.hormones[hormoneKey])
+      .filter((value): value is number => value != null);
+    out[hormoneKey] = median(values);
+  }
+  return out;
+}
+
+function predictLinearHormone(
+  hormoneKey: PedHormoneKey,
+  compoundEntries: PedBloodworkEntry[],
+  scenario: PedPlanScenario,
+  compoundSensitivities: PersonalSensitivity[],
+  contextSensitivities: ContextSensitivity[]
+): {
+  value: number | null;
+  confidence: HormoneEstimate["confidence"];
+  note: string;
+  matches: number;
+} {
+  const matches = compoundEntries
+    .filter((entry) => entry.hormones[hormoneKey] != null)
+    .map((entry) => ({
+      entry,
+      sim: planSimilarity(entry, scenario),
+      value: entry.hormones[hormoneKey] as number,
+    }))
+    .filter((row) => row.sim > 0.08)
+    .sort((a, b) => b.sim - a.sim);
+
+  if (matches.length > 0) {
+    const top = matches.slice(0, Math.min(8, matches.length));
+    let totalWeight = 0;
+    let weighted = 0;
+    for (const row of top) {
+      const adjusted = adjustValueForScenario(
+        row.entry,
+        hormoneKey,
+        row.value,
+        scenario,
+        compoundSensitivities,
+        contextSensitivities
+      );
+      const weight = row.sim * row.sim;
+      weighted += weight * adjusted;
+      totalWeight += weight;
+    }
+    const confidence =
+      top.length >= 4 && top[0].sim >= 0.45
+        ? "high"
+        : top.length >= 2 && top[0].sim >= 0.3
+          ? "medium"
+          : "low";
+    return {
+      value: round1(weighted / totalWeight),
+      confidence,
+      note: `Estimated from ${top.length} similar logged bloodwork pattern${top.length === 1 ? "" : "s"} (compounds, doses, pins, body fat).`,
+      matches: top.length,
+    };
+  }
+
+  const anchor = medianHormoneValues(compoundEntries)[hormoneKey];
+  if (anchor == null) {
+    return {
+      value: null,
+      confidence: "low",
+      note: "Not enough on-cycle bloodwork logged for this marker.",
+      matches: 0,
+    };
+  }
+
+  let extrapolated = anchor;
+  for (const def of PED_COMPOUND_DEFINITIONS) {
+    const plannedDose = getScenarioCompoundDose(scenario, def.id);
+    if (plannedDose <= 0) continue;
+    const personal = compoundSensitivities.find(
+      (row) => row.compoundId === def.id && row.hormoneKey === hormoneKey
+    );
+    const generic = GENERIC_LINEAR_RATES[def.id]?.[hormoneKey];
+    const { rate } = blendRate(personal, generic);
+    if (rate != null) extrapolated += plannedDose * rate;
+  }
+
+  return {
+    value: round1(extrapolated),
+    confidence: "low",
+    note: "Limited matching history — extrapolated from your on-cycle medians and typical response rates.",
+    matches: 0,
+  };
+}
+
+function predictSuppressionHormone(
+  hormoneKey: "lh" | "fsh",
+  compoundEntries: PedBloodworkEntry[],
+  scenario: PedPlanScenario
+): HormoneEstimate {
+  const matches = compoundEntries
+    .filter((entry) => entry.hormones[hormoneKey] != null)
+    .map((entry) => ({
+      sim: planSimilarity(entry, scenario),
+      value: entry.hormones[hormoneKey] as number,
+    }))
+    .filter((row) => row.sim > 0.08)
+    .sort((a, b) => b.sim - a.sim);
+
+  if (matches.length > 0) {
+    const top = matches.slice(0, Math.min(6, matches.length));
+    let totalWeight = 0;
+    let weighted = 0;
+    for (const row of top) {
+      const weight = row.sim * row.sim;
+      weighted += weight * row.value;
+      totalWeight += weight;
+    }
+    return {
+      value: round1(weighted / totalWeight),
+      delta: null,
+      unit: canonicalUnitLabel(hormoneKey),
+      confidence: top.length >= 3 ? "medium" : "low",
+      note: "Estimated from similar on-cycle bloodwork patterns.",
+    };
+  }
+
+  let value = medianHormoneValues(compoundEntries)[hormoneKey] ?? (hormoneKey === "lh" ? 5 : 5);
+  for (const item of scenario.plannedCompounds) {
+    if (item.compoundId === "testosterone") {
+      value = Math.max(0.1, value * 0.15);
+    } else if (item.compoundId === "anavar") {
+      value = Math.max(0.1, value * 0.4);
+    }
+  }
+  return {
+    value: round1(value),
+    delta: null,
+    unit: canonicalUnitLabel(hormoneKey),
+    confidence: "low",
+    note: "Estimated suppression from planned androgens and your logged on-cycle range.",
+  };
+}
+
 export function buildPersonalizedPedPlan(
   allEntries: PedBloodworkEntry[],
-  baseline: PedBloodworkEntry | null,
-  plannedCompounds: PedCompoundDose[]
+  scenario: PedPlanScenario
 ): PedPlanEstimate {
   const sorted = sortEntriesChronologically(allEntries);
   const compoundEntries = sorted.filter((entry) => entry.compounds.length > 0);
-  const sensitivities = inferPersonalSensitivities(
-    compoundEntries.length >= 2 ? compoundEntries : sorted
-  );
-  const baselineHormones = baseline?.hormones ?? EMPTY_HORMONES;
-  const generic = estimateFromCompounds(baselineHormones, plannedCompounds);
-  const warnings = [...generic.warnings];
 
-  if (compoundEntries.length < 2) {
+  if (!scenario.plannedCompounds.length) {
+    return {
+      entriesAnalyzed: sorted.length,
+      compoundEntriesUsed: compoundEntries.length,
+      patternMatchesUsed: 0,
+      scenario,
+      estimates: {} as PedPlanEstimate["estimates"],
+      responseInsights: [],
+      recommendations: [],
+      warnings: ["Add at least one planned compound to estimate bloodwork."],
+      disclaimer:
+        "These projections are educational estimates from your logged patterns. Individual response varies widely. Always use physician-supervised labs.",
+    };
+  }
+
+  const compoundSensitivities = inferPersonalSensitivities(compoundEntries);
+  const contextSensitivities = inferContextSensitivities(compoundEntries);
+  const warnings: string[] = [];
+
+  if (compoundEntries.length === 0) {
     warnings.push(
-      "Limited compound history — predictions lean on typical response rates until more paired bloodwork is logged."
+      "Log bloodwork while on cycle (with compounds, doses, and context) to unlock pattern-based estimates."
+    );
+  } else if (compoundEntries.length < 2) {
+    warnings.push(
+      "Only one on-cycle blood draw logged — estimates will improve as you add more entries."
     );
   } else {
-    warnings.unshift(
-      `Personalized using ${compoundEntries.length} bloodwork entries with compounds logged.`
+    warnings.push(
+      `Using ${compoundEntries.length} on-cycle bloodwork entries to match compounds, doses, pin frequency, and body fat.`
     );
   }
 
-  let predicted = { ...baselineHormones };
-  for (const planned of plannedCompounds) {
-    const currentDose = baseline ? getCompoundDose(baseline, planned.compoundId) : 0;
-    const doseDelta = planned.dose - currentDose;
-    if (Math.abs(doseDelta) < 0.01) continue;
-    predicted = applyLinearCompoundShift(predicted, planned.compoundId, doseDelta, sensitivities);
+  let maxMatches = 0;
+  const estimates = {} as PedPlanEstimate["estimates"];
+  for (const hormoneKey of Object.keys(HORMONE_LABELS) as PedHormoneKey[]) {
+    if (hormoneKey === "lh" || hormoneKey === "fsh") {
+      estimates[hormoneKey] = predictSuppressionHormone(
+        hormoneKey,
+        compoundEntries,
+        scenario
+      );
+      continue;
+    }
+
+    const prediction = predictLinearHormone(
+      hormoneKey,
+      compoundEntries,
+      scenario,
+      compoundSensitivities,
+      contextSensitivities
+    );
+    maxMatches = Math.max(maxMatches, prediction.matches);
+    estimates[hormoneKey] = {
+      value: prediction.value,
+      delta: null,
+      unit: canonicalUnitLabel(hormoneKey),
+      confidence: prediction.confidence,
+      note: prediction.note,
+    };
   }
 
   const responseInsights: PedCompoundResponseInsight[] = [];
-  for (const planned of plannedCompounds) {
+  for (const planned of scenario.plannedCompounds) {
     const def = PED_COMPOUND_BY_ID.get(planned.compoundId);
     if (!def) continue;
     for (const hormoneKey of LINEAR_HORMONE_KEYS) {
-      const personal = sensitivities.find(
+      const personal = compoundSensitivities.find(
         (row) => row.compoundId === planned.compoundId && row.hormoneKey === hormoneKey
       );
       const genericRate = GENERIC_LINEAR_RATES[planned.compoundId]?.[hormoneKey];
@@ -664,31 +1015,7 @@ export function buildPersonalizedPedPlan(
     }
   }
 
-  const estimates = {} as PedPlanEstimate["estimates"];
-  for (const hormoneKey of Object.keys(HORMONE_LABELS) as PedHormoneKey[]) {
-    const genericEstimate = generic.estimates[hormoneKey];
-    const baselineValue = baselineHormones[hormoneKey];
-    const linearPredicted = predicted[hormoneKey];
-    const value =
-      LINEAR_HORMONE_KEYS.includes(hormoneKey) && linearPredicted != null
-        ? linearPredicted
-        : genericEstimate.value;
-    const unit = canonicalUnitLabel(hormoneKey);
-    const usedPersonal = responseInsights.some(
-      (row) => row.hormoneKey === hormoneKey && row.source === "personal" && row.samples > 0
-    );
-    estimates[hormoneKey] = {
-      value: value != null ? round1(value) : null,
-      delta: baselineValue != null && value != null ? round1(value - baselineValue) : genericEstimate.delta,
-      unit,
-      confidence: usedPersonal ? "medium" : genericEstimate.confidence,
-      note: usedPersonal
-        ? `Blended from your logged compound changes and typical pharmacology. ${genericEstimate.note}`
-        : genericEstimate.note,
-    };
-  }
-
-  const recommendations = plannedCompounds
+  const recommendations = scenario.plannedCompounds
     .map((item) => {
       const def = PED_COMPOUND_BY_ID.get(item.compoundId);
       if (!def) return null;
@@ -713,27 +1040,29 @@ export function buildPersonalizedPedPlan(
   }
 
   return {
-    baselineDate: baseline?.date ?? null,
-    baselineEntryTitle: baseline ? entryTitle(baseline) : null,
     entriesAnalyzed: sorted.length,
     compoundEntriesUsed: compoundEntries.length,
-    baseline: baselineHormones,
-    plannedCompounds,
+    patternMatchesUsed: maxMatches,
+    scenario,
     estimates,
     responseInsights,
     recommendations,
     warnings,
     disclaimer:
-      "These projections combine your logged bloodwork trends with typical pharmacology patterns. Individual response varies widely. Always use physician-supervised labs and do not treat this as dosing or medical advice.",
+      "These projections estimate absolute lab values from your logged on-cycle patterns (compounds, doses, pin frequency, body fat). They are not medical advice.",
   };
 }
 
-/** @deprecated Use buildPersonalizedPedPlan */
+/** @deprecated Use buildPersonalizedPedPlan with a full scenario */
 export function buildPedPlanEstimate(
   baseline: PedBloodworkEntry | null,
   plannedCompounds: PedCompoundDose[]
 ): PedPlanEstimate {
-  return buildPersonalizedPedPlan(baseline ? [baseline] : [], baseline, plannedCompounds);
+  return buildPersonalizedPedPlan(baseline ? [baseline] : [], {
+    plannedCompounds,
+    pinsPerWeek: baseline?.pinsPerWeek ?? null,
+    bodyFatPercent: baseline?.bodyFatPercent ?? null,
+  });
 }
 
 export function compareBloodworkEntries(

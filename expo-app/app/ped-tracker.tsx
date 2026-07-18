@@ -22,6 +22,7 @@ import * as DevDate from "../src/lib/devDate";
 import { confirmAction } from "../src/lib/confirm";
 import { pickImageDataUrl } from "../src/lib/pickImage";
 import {
+  EMPTY_HORMONES,
   HORMONE_FIELDS,
   doseUnitLabel,
   emptyPedEntry,
@@ -49,6 +50,7 @@ import {
   type PedHormoneKey,
 } from "../src/lib/pedHormoneUnits";
 import {
+  classifyHormoneValue,
   formatPercentDelta,
   formatReferenceRange,
   rangeStatusLabel,
@@ -279,6 +281,67 @@ function SoftAlertsPanel({ alerts, title }: { alerts: PedSoftAlert[]; title?: st
       <MutedText style={{ fontSize: 11, marginTop: 6 }}>
         Reference ranges are typical adult male lab values for context only — not a diagnosis.
       </MutedText>
+    </View>
+  );
+}
+
+function formatPlannedStack(
+  compounds: PedCompoundDose[],
+  catalog: PedCompoundDefinition[]
+): string {
+  if (!compounds.length) return "None logged";
+  return (
+    compounds
+      .map((item) => {
+        const def = catalog.find((row) => row.id === item.compoundId);
+        return def ? `${def.name} ${item.dose} ${doseUnitLabel(def.doseUnit)}` : null;
+      })
+      .filter(Boolean)
+      .join(" · ") || "None logged"
+  );
+}
+
+function EstimatedLabsTable({
+  rows,
+}: {
+  rows: Array<{
+    key: string;
+    label: string;
+    unit: string;
+    value: number | null;
+    referenceLabel: string;
+    rangeStatus: PedRangeStatus;
+    confidence: string;
+  }>;
+}) {
+  const colors = useColors();
+  return (
+    <View style={[styles.compareTable, { borderColor: colors.border }]}>
+      <View style={[styles.compareTableRow, styles.compareTableHeader, { borderBottomColor: colors.border }]}>
+        <Text style={[styles.compareCellMarker, { color: colors.muted }]}>Marker</Text>
+        <Text style={[styles.compareCellWide, { color: colors.muted }]}>Estimated</Text>
+        <Text style={[styles.compareCellStatus, { color: colors.muted }]}>Ref</Text>
+      </View>
+      {rows.map((row) => {
+        if (row.value == null) return null;
+        return (
+          <View key={row.key} style={[styles.compareTableRow, { borderBottomColor: colors.border }]}>
+            <View style={styles.compareCellMarker}>
+              <Text style={{ color: colors.text, fontWeight: "600", fontSize: 13 }}>{row.label}</Text>
+              <MutedText style={{ fontSize: 10, marginTop: 2 }}>{row.referenceLabel}</MutedText>
+            </View>
+            <View style={styles.compareCellWide}>
+              <Text style={{ color: colors.text, fontSize: 12, fontWeight: "600" }}>
+                {formatValue(row.value, row.unit)}
+              </Text>
+              <MutedText style={{ fontSize: 10, marginTop: 2 }}>{row.confidence} confidence</MutedText>
+            </View>
+            <View style={styles.compareCellStatus}>
+              <RangeBadge status={row.rangeStatus} />
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -540,6 +603,8 @@ export default function PedTrackerScreen() {
   const [compareLoading, setCompareLoading] = useState(false);
 
   const [planned, setPlanned] = useState<PedCompoundDose[]>([]);
+  const [planPinsPerWeek, setPlanPinsPerWeek] = useState<number | null>(null);
+  const [planBodyFatPercent, setPlanBodyFatPercent] = useState<number | null>(null);
   const [planResult, setPlanResult] = useState<PedPlanEstimate | null>(null);
   const [planLoading, setPlanLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -549,6 +614,37 @@ export default function PedTrackerScreen() {
     const canonical = convertHormonesToCanonical(entry.hormones, entry.hormoneUnits ?? {});
     return softAlertsForEntry({ hormones: canonical, compounds: entry.compounds });
   }, [entry.compounds, entry.hormoneUnits, entry.hormones]);
+
+  const planEstimateRows = useMemo(() => {
+    if (!planResult) return [];
+    return HORMONE_FIELDS.map(({ key, label }) => {
+      const estimate = planResult.estimates[key];
+      if (estimate.value == null) return null;
+      return {
+        key,
+        label,
+        unit: estimate.unit,
+        value: estimate.value,
+        referenceLabel: formatReferenceRange(key),
+        rangeStatus: classifyHormoneValue(
+          key,
+          estimate.value,
+          planResult.scenario.plannedCompounds
+        ),
+        confidence: estimate.confidence,
+      };
+    }).filter((row): row is NonNullable<typeof row> => row != null);
+  }, [planResult]);
+
+  const planAlerts = useMemo(() => {
+    if (!planResult) return [];
+    const hormones = { ...EMPTY_HORMONES };
+    for (const { key } of HORMONE_FIELDS) {
+      hormones[key] = planResult.estimates[key].value;
+    }
+    return softAlertsForEntry({ hormones, compounds: planResult.scenario.plannedCompounds });
+  }, [planResult]);
+
   const compareOptions = useMemo(
     () =>
       history
@@ -620,6 +716,8 @@ export default function PedTrackerScreen() {
     const latestWithCompounds = history.find((row) => row.compounds.length > 0);
     if (latestWithCompounds) {
       setPlanned(latestWithCompounds.compounds);
+      setPlanPinsPerWeek(latestWithCompounds.pinsPerWeek);
+      setPlanBodyFatPercent(latestWithCompounds.bodyFatPercent);
     }
   }, [history, planned.length, tab]);
 
@@ -794,10 +892,8 @@ export default function PedTrackerScreen() {
   };
 
   const runPlan = async () => {
-    const compounds =
-      planned.length > 0 ? planned : history.find((row) => row.compounds.length > 0)?.compounds ?? [];
-    if (!compounds.length) {
-      setHint("Log bloodwork with compounds, or select planned compounds to estimate.");
+    if (!planned.length) {
+      setHint("Select at least one compound to estimate bloodwork.");
       setHintError(true);
       return;
     }
@@ -805,7 +901,11 @@ export default function PedTrackerScreen() {
     try {
       const data = await apiFetch<PedPlanEstimate>("/ped-tracker.php/plan", {
         method: "POST",
-        body: { plannedCompounds: compounds },
+        body: {
+          plannedCompounds: planned,
+          pinsPerWeek: planPinsPerWeek,
+          bodyFatPercent: planBodyFatPercent,
+        },
       });
       setPlanResult(data);
       setHint("");
@@ -1173,8 +1273,8 @@ export default function PedTrackerScreen() {
           <Card>
             <SectionTitle style={{ marginBottom: 8 }}>Cycle planner</SectionTitle>
             <MutedText style={{ marginBottom: 10 }}>
-              Analyzes all logged bloodwork with compounds to learn how your body responds, then predicts
-              labs for the stack below. Adjust doses or tap Estimate to refresh.
+              Enter your planned stack and context. Estimates use patterns from your on-cycle bloodwork
+              (compounds, doses, pin frequency, body fat) — not a comparison to natural labs.
             </MutedText>
             <CompoundEditor
               compounds={[]}
@@ -1182,6 +1282,55 @@ export default function PedTrackerScreen() {
               selected={planned}
               onChangeSelected={setPlanned}
             />
+
+            <View style={styles.field}>
+              <MutedText>Pinning frequency (pins per week)</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={planPinsPerWeek != null ? String(planPinsPerWeek) : ""}
+                onChangeText={(text) => {
+                  const trimmed = text.trim();
+                  if (!trimmed) {
+                    setPlanPinsPerWeek(null);
+                    return;
+                  }
+                  const n = Math.trunc(Number(trimmed));
+                  setPlanPinsPerWeek(Number.isFinite(n) && n >= 0 && n <= 21 ? n : null);
+                }}
+                keyboardType="number-pad"
+                placeholder="Optional — used for pattern matching"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
+            <View style={styles.field}>
+              <MutedText>Estimated body fat (%)</MutedText>
+              <TextInput
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.inputBg, borderColor: colors.border },
+                ]}
+                value={planBodyFatPercent != null ? String(planBodyFatPercent) : ""}
+                onChangeText={(text) => {
+                  const trimmed = text.trim();
+                  if (!trimmed) {
+                    setPlanBodyFatPercent(null);
+                    return;
+                  }
+                  const n = Number(trimmed.replace(",", "."));
+                  setPlanBodyFatPercent(
+                    Number.isFinite(n) && n >= 3 && n <= 60 ? Math.round(n * 10) / 10 : null
+                  );
+                }}
+                keyboardType="decimal-pad"
+                placeholder="Optional — used for pattern matching"
+                placeholderTextColor={colors.muted}
+              />
+            </View>
+
             <PrimaryButton
               title="Estimate bloodwork"
               onPress={() => void runPlan()}
@@ -1195,24 +1344,23 @@ export default function PedTrackerScreen() {
               <Card>
                 <SectionTitle style={{ marginBottom: 8 }}>Your response profile</SectionTitle>
                 <MutedText>
-                  Analyzed {planResult.entriesAnalyzed} bloodwork entries
-                  {planResult.compoundEntriesUsed > 0
-                    ? ` (${planResult.compoundEntriesUsed} with compounds logged)`
+                  Analyzed {planResult.entriesAnalyzed} entries · {planResult.compoundEntriesUsed} on-cycle
+                  {planResult.patternMatchesUsed > 0
+                    ? ` · up to ${planResult.patternMatchesUsed} similar patterns per marker`
                     : ""}
-                  .
                 </MutedText>
-                {planResult.baselineEntryTitle ? (
-                  <MutedText style={{ marginTop: 6 }}>
-                    Baseline: {planResult.baselineEntryTitle}
-                  </MutedText>
-                ) : (
-                  <MutedText style={{ marginTop: 6 }}>
-                    No baseline bloodwork — using typical starting values.
-                  </MutedText>
-                )}
+                <MutedText style={{ marginTop: 6, fontSize: 12 }}>
+                  Planned: {formatPlannedStack(planResult.scenario.plannedCompounds, catalog)}
+                  {planResult.scenario.pinsPerWeek != null
+                    ? ` · ${planResult.scenario.pinsPerWeek} pins/week`
+                    : ""}
+                  {planResult.scenario.bodyFatPercent != null
+                    ? ` · ${planResult.scenario.bodyFatPercent}% body fat`
+                    : ""}
+                </MutedText>
                 {planResult.responseInsights.length === 0 ? (
                   <MutedText style={{ marginTop: 8 }}>
-                    Log more bloodwork where only one compound changes to unlock personalized response rates.
+                    Log more on-cycle bloodwork (with compounds and context) to sharpen personal response rates.
                   </MutedText>
                 ) : (
                   planResult.responseInsights.map((insight) => (
@@ -1236,37 +1384,41 @@ export default function PedTrackerScreen() {
               </Card>
 
               <Card>
-                <SectionTitle style={{ marginBottom: 8 }}>Predicted bloodwork</SectionTitle>
-                {planResult.recommendations.map((rec) => (
-                  <View key={rec.compoundId} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-                    <Text style={{ color: colors.text, fontWeight: "600" }}>{rec.name}</Text>
-                    <MutedText>
-                      Planned {rec.plannedDose} · typical {rec.recommended.min}–{rec.recommended.max}
-                    </MutedText>
-                    {!rec.withinRange ? (
-                      <Text style={{ color: colors.error, fontWeight: "600" }}>Outside typical range</Text>
-                    ) : null}
-                  </View>
-                ))}
+                <SectionTitle style={{ marginBottom: 8 }}>Estimated bloodwork</SectionTitle>
+                <MutedText style={{ marginBottom: 8 }}>
+                  Absolute lab estimates from your logged on-cycle patterns. Reference ranges shown for context.
+                </MutedText>
 
-                {HORMONE_FIELDS.map(({ key, label }) => {
-                  const estimate = planResult.estimates[key];
-                  const baselineValue = planResult.baseline[key];
-                  if (estimate.value == null && baselineValue == null) return null;
-                  return (
-                    <View key={key} style={[styles.compareRow, { borderBottomColor: colors.border }]}>
-                      <Text style={{ color: colors.text, fontWeight: "600" }}>{label}</Text>
-                      <MutedText>
-                        {formatValue(baselineValue, estimate.unit)} → {formatValue(estimate.value, estimate.unit)}
-                        {estimate.delta != null ? ` (${formatDelta(estimate.delta)})` : ""}
-                      </MutedText>
-                      <MutedText style={{ fontSize: 12 }}>{estimate.note}</MutedText>
-                    </View>
-                  );
-                })}
+                {planResult.recommendations.length > 0 ? (
+                  <View style={{ gap: 6, marginBottom: 12 }}>
+                    {planResult.recommendations.map((rec) => (
+                      <View key={rec.compoundId}>
+                        <MutedText style={{ fontSize: 12 }}>
+                          {rec.name}: {rec.plannedDose}
+                          {rec.withinRange
+                            ? ` (typical ${rec.recommended.min}–${rec.recommended.max})`
+                            : ""}
+                        </MutedText>
+                        {!rec.withinRange ? (
+                          <Text style={{ color: colors.error, fontWeight: "600", fontSize: 12 }}>
+                            Outside typical {rec.recommended.min}–{rec.recommended.max}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                <EstimatedLabsTable rows={planEstimateRows} />
+
+                {planAlerts.length > 0 ? (
+                  <View style={{ marginTop: 12 }}>
+                    <SoftAlertsPanel alerts={planAlerts} title="Estimated lab notes" />
+                  </View>
+                ) : null}
 
                 {planResult.warnings.map((warning) => (
-                  <MutedText key={warning} style={{ marginTop: 6 }}>
+                  <MutedText key={warning} style={{ marginTop: 8 }}>
                     {warning}
                   </MutedText>
                 ))}
@@ -1377,6 +1529,13 @@ const styles = StyleSheet.create({
   compareCell: {
     flex: 1,
     fontSize: 12,
+  },
+  compareCellWide: {
+    flex: 1.3,
+  },
+  compareCellStatus: {
+    flex: 0.7,
+    alignItems: "flex-end",
   },
   compareCellDelta: {
     flex: 0.9,

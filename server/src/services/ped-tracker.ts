@@ -16,6 +16,7 @@ import {
   type PedBloodworkHormones,
   type PedCompoundDose,
   type PedCompoundId,
+  type PedPlanScenario,
 } from "../lib/ped-compounds.js";
 
 const HORMONE_KEYS: (keyof PedBloodworkHormones)[] = [
@@ -337,35 +338,15 @@ export async function comparePedBloodwork(userId: string, idA: string, idB: stri
   return compareBloodworkEntries(a.entry, b.entry);
 }
 
-export async function planPedBloodwork(
-  userId: string,
-  plannedCompounds: PedCompoundDose[],
-  baselineId?: string | null
-) {
-  const list = await listPedBloodwork(userId, 100);
-  let baseline: PedBloodworkEntry | null = null;
-  if (baselineId) {
-    const data = await getPedBloodworkById(userId, baselineId);
-    baseline = data.entry;
-  } else {
-    baseline =
-      list.entries.find((entry) =>
-        Object.values(entry.hormones).some((value) => value != null)
-      ) ??
-      list.entries[0] ??
-      null;
-  }
-
-  const compounds =
-    plannedCompounds.length > 0 ? plannedCompounds : baseline?.compounds ?? [];
-  if (!compounds.length) {
+export async function planPedBloodwork(userId: string, scenario: PedPlanScenario) {
+  if (!scenario.plannedCompounds.length) {
     jsonError(
       400,
-      "Log bloodwork with compounds, or select planned compounds to estimate."
+      "Add at least one planned compound to estimate bloodwork."
     );
   }
-
-  return buildPersonalizedPedPlan(list.entries, baseline, compounds);
+  const list = await listPedBloodwork(userId, 100);
+  return buildPersonalizedPedPlan(list.entries, scenario);
 }
 
 export function getPedCompoundCatalog() {

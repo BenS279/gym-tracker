@@ -105,13 +105,17 @@ export interface PedCompareResult {
   alerts: PedSoftAlert[];
 }
 
+export interface PedPlanScenario {
+  plannedCompounds: PedCompoundDose[];
+  pinsPerWeek: number | null;
+  bodyFatPercent: number | null;
+}
+
 export interface PedPlanEstimate {
-  baselineDate: string | null;
-  baselineEntryTitle: string | null;
   entriesAnalyzed: number;
   compoundEntriesUsed: number;
-  baseline: PedBloodworkHormones;
-  plannedCompounds: PedCompoundDose[];
+  patternMatchesUsed: number;
+  scenario: PedPlanScenario;
   estimates: Record<keyof PedBloodworkHormones, HormoneEstimate>;
   responseInsights: PedCompoundResponseInsight[];
   recommendations: Array<{
