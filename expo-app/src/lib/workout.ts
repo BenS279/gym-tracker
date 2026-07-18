@@ -324,6 +324,27 @@ export async function patchExerciseNotes(payload: {
   });
 }
 
+export type ReplaceExerciseScope = "session" | "plan";
+
+export async function replaceSessionExercise(payload: {
+  sessionId: number;
+  sessionExerciseId: number;
+  newExerciseId: number;
+  scope: ReplaceExerciseScope;
+}) {
+  return apiFetch<WorkoutSessionPayload>("/workout-sessions.php", {
+    method: "PATCH",
+    body: {
+      sessionId: payload.sessionId,
+      replaceExercise: {
+        sessionExerciseId: payload.sessionExerciseId,
+        newExerciseId: payload.newExerciseId,
+        scope: payload.scope,
+      },
+    },
+  });
+}
+
 export async function fetchPreviousSessionSummary(programDayId: number) {
   const data = await apiFetch<{
     previous: { volume: number; elapsedSeconds: number } | null;

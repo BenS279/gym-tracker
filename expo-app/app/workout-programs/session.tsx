@@ -16,6 +16,7 @@ import { Card } from "../../src/components/Card";
 import { MutedText } from "../../src/components/MutedText";
 import { Screen } from "../../src/components/Screen";
 import { ExitWorkoutModal } from "../../src/components/workout/ExitWorkoutModal";
+import { ReplaceExerciseModal } from "../../src/components/workout/ReplaceExerciseModal";
 import {
   abandonWorkout,
   completeWorkout,
@@ -25,11 +26,15 @@ import {
   patchExerciseNotes,
   patchSetLog,
   patchSetNotes,
+  replaceSessionExercise,
   saveSessionElapsed,
   weightLabel,
+  type Exercise,
   type SessionExercise,
   type WorkoutSessionPayload,
 } from "../../src/lib/workout";
+import { canManageWorkoutPlans } from "../../src/lib/coachingAccess";
+import { useAuth } from "../../src/theme/AuthContext";
 import { markAdvanceAfterCompletedWorkout } from "../../src/lib/workoutPlanDaySelection";
 import {
   buildWorkoutFinishSummary,
@@ -118,6 +123,8 @@ function computeStats(payload: WorkoutSessionPayload) {
 
 export default function WorkoutSessionScreen() {
   const colors = useColors();
+  const { user } = useAuth();
+  const plansEditable = canManageWorkoutPlans(user);
   const { weightUnit: preferredWeightUnit } = useUnits();
   const { sessionId: sessionIdParam } = useLocalSearchParams<{ sessionId: string }>();
   const sessionId = Number(sessionIdParam);
@@ -137,6 +144,9 @@ export default function WorkoutSessionScreen() {
   const [draftSetNotes, setDraftSetNotes] = useState<Record<number, string>>({});
   const [draftSessionNotes, setDraftSessionNotes] = useState("");
   const [savingSetId, setSavingSetId] = useState<number | null>(null);
+  const [replaceTarget, setReplaceTarget] = useState<SessionExercise | null>(null);
+  const [replaceBusy, setReplaceBusy] = useState(false);
+  const [replaceError, setReplaceError] = useState("");
   const elapsedRef = useRef(0);
   const elapsedBaseRef = useRef(0);
   const elapsedAnchorRef = useRef(Date.now());
@@ -356,6 +366,32 @@ export default function WorkoutSessionScreen() {
     }
   };
 
+  const closeReplaceModal = () => {
+    if (replaceBusy) return;
+    setReplaceTarget(null);
+    setReplaceError("");
+  };
+
+  const handleReplaceConfirm = async (exercise: Exercise, scope: "session" | "plan") => {
+    if (!payload || !replaceTarget) return;
+    setReplaceBusy(true);
+    setReplaceError("");
+    try {
+      const updated = await replaceSessionExercise({
+        sessionId: payload.session.id,
+        sessionExerciseId: replaceTarget.id,
+        newExerciseId: exercise.id,
+        scope,
+      });
+      hydrateFromSession(updated);
+      setReplaceTarget(null);
+    } catch (err) {
+      setReplaceError(err instanceof Error ? err.message : "Could not replace exercise.");
+    } finally {
+      setReplaceBusy(false);
+    }
+  };
+
   const closeExitModal = () => {
     if (exitAction) return;
     setExitModalOpen(false);
@@ -550,6 +586,27 @@ export default function WorkoutSessionScreen() {
                       {ex.repMin != null ? ` · ${ex.repMin}–${ex.repMax} reps` : ""}
                     </MutedText>
                   </View>
+                  {plansEditable ? (
+                    <Pressable
+                      onPress={() => {
+                        setReplaceError("");
+                        setReplaceTarget(ex);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Replace exercise, ${ex.exerciseName}`}
+                      style={({ pressed }) => [
+                        styles.replacePill,
+                        {
+                          backgroundColor: pressed ? colors.ghostBg : colors.pillBg,
+                          borderColor: colors.border,
+                        },
+                      ]}
+                    >
+                      <Text style={[styles.replacePillText, { color: colors.muted }]} numberOfLines={2}>
+                        Replace exercise
+                      </Text>
+                    </Pressable>
+                  ) : null}
                 </View>
 
                 <TextInput
@@ -724,6 +781,14 @@ export default function WorkoutSessionScreen() {
         onDelete={handleExitDelete}
         onCancel={closeExitModal}
       />
+      <ReplaceExerciseModal
+        visible={replaceTarget != null}
+        currentExerciseName={replaceTarget?.exerciseName ?? ""}
+        busy={replaceBusy}
+        error={replaceError}
+        onConfirm={handleReplaceConfirm}
+        onCancel={closeReplaceModal}
+      />
     </Screen>
   );
 }
@@ -819,6 +884,16 @@ const styles = StyleSheet.create({
   exerciseIndexText: { fontSize: 14, fontWeight: "800" },
   exerciseHeaderText: { flex: 1, gap: 2 },
   exerciseName: { fontSize: 16, fontWeight: "700" },
+  replacePill: {
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    flexShrink: 0,
+    alignSelf: "flex-start",
+    maxWidth: 88,
+  },
+  replacePillText: { fontSize: 10, fontWeight: "700", textAlign: "center", lineHeight: 13 },
   exerciseNotesInput: {
     borderWidth: 1,
     borderRadius: 10,

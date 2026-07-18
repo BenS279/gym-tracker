@@ -3,6 +3,7 @@ import { dbErrorMessage } from "../config.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import { query, getPool } from "../db.js";
 import { jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
+import { assertMemberCanEditPlans } from "../services/coaching-access.js";
 import {
   displayToKg,
   getWeightUnit,
@@ -204,6 +205,72 @@ async function loadSessionPayload(sessionId: number, userId: string, unit: Weigh
   }
 
   return { session, exercises, weightUnit: unit };
+}
+
+async function replaceSessionExercise(
+  userId: string,
+  sessionId: number,
+  sessionExerciseId: number,
+  newExerciseId: number,
+  scope: "session" | "plan",
+  unit: WeightUnit
+) {
+  await assertMemberCanEditPlans(userId);
+
+  if (newExerciseId <= 0) jsonError(400, "newExerciseId is required.");
+
+  const exerciseExists = await query<{ id: number }>(
+    `SELECT id FROM exercise_catalog WHERE id = $1`,
+    [newExerciseId]
+  );
+  if (!exerciseExists.rows[0]) jsonError(404, "Exercise not found.");
+
+  const seRes = await query<{
+    id: number;
+    exerciseId: number;
+    programDayExerciseId: number | null;
+  }>(
+    `SELECT se.id, se.exercise_id AS "exerciseId", se.program_day_exercise_id AS "programDayExerciseId"
+     FROM session_exercises se
+     JOIN workout_sessions ws ON ws.id = se.session_id
+     WHERE se.id = $1 AND ws.id = $2 AND ws.user_id = $3 AND ws.status = 'in_progress'`,
+    [sessionExerciseId, sessionId, userId]
+  );
+  const se = seRes.rows[0];
+  if (!se) jsonError(404, "Exercise not found in this session.");
+  if (se.exerciseId === newExerciseId) {
+    jsonError(400, "That exercise is already in this slot.");
+  }
+
+  if (scope === "plan") {
+    if (!se.programDayExerciseId) {
+      jsonError(400, "This exercise is not linked to your workout plan.");
+    }
+    const planUpd = await query<{ id: number }>(
+      `UPDATE program_day_exercises pde SET exercise_id = $3
+       FROM program_days pd
+       JOIN workout_programs wp ON wp.id = pd.program_id
+       WHERE pde.id = $1 AND pde.program_day_id = pd.id AND wp.user_id = $2
+       RETURNING pde.id`,
+      [se.programDayExerciseId, userId, newExerciseId]
+    );
+    if (!planUpd.rows[0]) jsonError(404, "Workout plan exercise not found.");
+  }
+
+  await query(
+    `UPDATE session_exercises SET exercise_id = $2 WHERE id = $1`,
+    [sessionExerciseId, newExerciseId]
+  );
+
+  await query(
+    `UPDATE set_logs SET weight_kg = NULL, reps = NULL, completed = FALSE, completed_at = NULL, notes = NULL
+     WHERE session_exercise_id = $1`,
+    [sessionExerciseId]
+  );
+
+  const payload = await loadSessionPayload(sessionId, userId, unit);
+  if (!payload) jsonError(404, "Active session not found.");
+  return payload;
 }
 
 async function startSession(userId: string, programDayId: number) {
@@ -437,6 +504,27 @@ workoutSessionsRoutes.patch("/", async (c) => {
     );
     if (!owns.rows[0]) jsonError(404, "Active session not found.");
 
+    const replace = body.replaceExercise as
+      | { sessionExerciseId?: unknown; newExerciseId?: unknown; scope?: unknown }
+      | undefined;
+    if (replace != null && typeof replace === "object") {
+      const sessionExerciseId = Math.trunc(Number(replace.sessionExerciseId));
+      const newExerciseId = Math.trunc(Number(replace.newExerciseId));
+      const scope = replace.scope === "plan" ? "plan" : "session";
+      if (!Number.isFinite(sessionExerciseId) || sessionExerciseId <= 0) {
+        jsonError(400, "sessionExerciseId is required.");
+      }
+      const payload = await replaceSessionExercise(
+        userId,
+        sessionId,
+        sessionExerciseId,
+        newExerciseId,
+        scope,
+        unit
+      );
+      return c.json(payload);
+    }
+
     if (body.setLogId != null) {
       const setLogId = Math.trunc(Number(body.setLogId));
       const notesOnly =
@@ -576,6 +664,7 @@ workoutSessionsRoutes.patch("/", async (c) => {
 
     return c.json({ ok: true, elapsedSeconds });
   } catch (err) {
+    rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
   }
 });
