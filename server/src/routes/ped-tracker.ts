@@ -1,17 +1,19 @@
 import { Hono } from "hono";
 import { dbErrorMessage } from "../config.js";
-import { pedBloodworkTableExists } from "../lib/db-schema.js";
+import { pedBloodworkHasEntryIds, pedBloodworkTableExists } from "../lib/db-schema.js";
 import { effectiveTodayIso } from "../lib/dates.js";
 import { getDevDateHeader, jsonError, parseJsonBody, rethrowHttpException } from "../lib/http.js";
 import { getAuthUserId } from "../middleware/auth.js";
 import {
   comparePedBloodwork,
+  createPedBloodwork,
   deletePedBloodwork,
-  getPedBloodworkForDate,
+  getPedBloodworkById,
   getPedCompoundCatalog,
   listPedBloodwork,
+  parseEntryId,
   planPedBloodwork,
-  savePedBloodwork,
+  updatePedBloodwork,
 } from "../services/ped-tracker.js";
 import { PED_COMPOUND_BY_ID, type PedCompoundDose } from "../lib/ped-compounds.js";
 
@@ -29,7 +31,7 @@ function parsePlannedCompounds(body: Record<string, unknown>): PedCompoundDose[]
   if (!Array.isArray(raw)) {
     jsonError(400, "plannedCompounds must be an array.");
   }
-  const compounds = raw
+  return raw
     .map((item) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) return null;
       const row = item as Record<string, unknown>;
@@ -40,7 +42,31 @@ function parsePlannedCompounds(body: Record<string, unknown>): PedCompoundDose[]
       return { compoundId: compoundId as PedCompoundDose["compoundId"], dose: Math.round(dose * 10) / 10 };
     })
     .filter((item): item is PedCompoundDose => Boolean(item));
-  return compounds;
+}
+
+function parseBloodworkBody(body: Record<string, unknown>, fallbackDate?: string | null) {
+  const date =
+    body.date != null && String(body.date).trim()
+      ? parseDateParam(String(body.date))
+      : fallbackDate
+        ? parseDateParam(fallbackDate)
+        : null;
+  if (!date) jsonError(400, "Missing or invalid date.");
+  return { date, body };
+}
+
+function entryPayload(body: Record<string, unknown>) {
+  return {
+    entryName: body.entryName,
+    labName: body.labName,
+    bloodworkPhoto: body.bloodworkPhoto,
+    hormones: body.hormones,
+    hormoneUnits: body.hormoneUnits,
+    bodyFatPercent: body.bodyFatPercent,
+    compounds: body.compounds,
+    pinsPerWeek: body.pinsPerWeek,
+    notes: body.notes,
+  };
 }
 
 export const pedTrackerRoutes = new Hono();
@@ -49,7 +75,13 @@ async function assertPedTrackerReady(): Promise<void> {
   if (!(await pedBloodworkTableExists())) {
     jsonError(
       503,
-      "PED tracker is not set up yet. Run: cd server && npm run db:migrate (043_ped_tracker.sql)"
+      "PED tracker needs setup. Run: cd server && npm run db:migrate (043_ped_tracker.sql)"
+    );
+  }
+  if (!(await pedBloodworkHasEntryIds())) {
+    jsonError(
+      503,
+      "PED tracker needs an upgrade. Run: cd server && npm run db:migrate (044_ped_bloodwork_entry_ids.sql)"
     );
   }
 }
@@ -60,17 +92,17 @@ pedTrackerRoutes.get("/compounds", async (c) => {
 
 pedTrackerRoutes.get("/compare", async (c) => {
   const userId = getAuthUserId(c);
-  const dateA = parseDateParam(c.req.query("dateA"));
-  const dateB = parseDateParam(c.req.query("dateB"));
-  if (!dateA || !dateB) {
-    return c.json({ error: "dateA and dateB query parameters are required." }, 400);
+  const idA = parseEntryId(c.req.query("idA"));
+  const idB = parseEntryId(c.req.query("idB"));
+  if (!idA || !idB) {
+    return c.json({ error: "idA and idB query parameters are required." }, 400);
   }
-  if (dateA === dateB) {
-    return c.json({ error: "Choose two different dates to compare." }, 400);
+  if (idA === idB) {
+    return c.json({ error: "Choose two different bloodwork entries to compare." }, 400);
   }
   try {
     await assertPedTrackerReady();
-    return c.json(await comparePedBloodwork(userId, dateA, dateB));
+    return c.json(await comparePedBloodwork(userId, idA, idB));
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
@@ -79,11 +111,11 @@ pedTrackerRoutes.get("/compare", async (c) => {
 
 pedTrackerRoutes.get("/", async (c) => {
   const userId = getAuthUserId(c);
-  const date = parseDateParam(c.req.query("date"));
+  const id = parseEntryId(c.req.query("id"));
   try {
     await assertPedTrackerReady();
-    if (date) {
-      return c.json(await getPedBloodworkForDate(userId, date));
+    if (id) {
+      return c.json(await getPedBloodworkById(userId, id));
     }
     return c.json(await listPedBloodwork(userId));
   } catch (err) {
@@ -98,11 +130,11 @@ pedTrackerRoutes.post("/plan", async (c) => {
     await assertPedTrackerReady();
     const body = await parseJsonBody(c);
     const plannedCompounds = parsePlannedCompounds(body);
-    const baselineDate =
-      body.baselineDate != null && String(body.baselineDate).trim()
-        ? parseDateParam(String(body.baselineDate))
+    const baselineId =
+      body.baselineId != null && String(body.baselineId).trim()
+        ? parseEntryId(String(body.baselineId))
         : null;
-    return c.json(await planPedBloodwork(userId, plannedCompounds, baselineDate));
+    return c.json(await planPedBloodwork(userId, plannedCompounds, baselineId));
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
@@ -111,19 +143,34 @@ pedTrackerRoutes.post("/plan", async (c) => {
 
 pedTrackerRoutes.post("/", async (c) => {
   const userId = getAuthUserId(c);
-  const date = parseDateParam(c.req.query("date"));
-  if (!date) return c.json({ error: "Missing date query parameter." }, 400);
-
-  const today = effectiveTodayIso(getDevDateHeader(c));
-  if (date > today) {
-    return c.json({ error: "You cannot log bloodwork for a future date." }, 400);
-  }
-
   try {
     await assertPedTrackerReady();
     const body = await parseJsonBody(c);
-    const data = await savePedBloodwork(userId, date, body);
-    return c.json(data);
+    const { date } = parseBloodworkBody(body);
+    const today = effectiveTodayIso(getDevDateHeader(c));
+    if (date > today) {
+      return c.json({ error: "You cannot log bloodwork for a future date." }, 400);
+    }
+    return c.json(await createPedBloodwork(userId, date, entryPayload(body)));
+  } catch (err) {
+    rethrowHttpException(err);
+    return c.json({ error: dbErrorMessage(err) }, 500);
+  }
+});
+
+pedTrackerRoutes.put("/", async (c) => {
+  const userId = getAuthUserId(c);
+  const id = parseEntryId(c.req.query("id"));
+  if (!id) return c.json({ error: "Missing id query parameter." }, 400);
+  try {
+    await assertPedTrackerReady();
+    const body = await parseJsonBody(c);
+    const { date } = parseBloodworkBody(body);
+    const today = effectiveTodayIso(getDevDateHeader(c));
+    if (date > today) {
+      return c.json({ error: "You cannot log bloodwork for a future date." }, 400);
+    }
+    return c.json(await updatePedBloodwork(userId, id, date, entryPayload(body)));
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);
@@ -132,11 +179,11 @@ pedTrackerRoutes.post("/", async (c) => {
 
 pedTrackerRoutes.delete("/", async (c) => {
   const userId = getAuthUserId(c);
-  const date = parseDateParam(c.req.query("date"));
-  if (!date) return c.json({ error: "Missing date query parameter." }, 400);
+  const id = parseEntryId(c.req.query("id"));
+  if (!id) return c.json({ error: "Missing id query parameter." }, 400);
   try {
     await assertPedTrackerReady();
-    return c.json(await deletePedBloodwork(userId, date));
+    return c.json(await deletePedBloodwork(userId, id));
   } catch (err) {
     rethrowHttpException(err);
     return c.json({ error: dbErrorMessage(err) }, 500);

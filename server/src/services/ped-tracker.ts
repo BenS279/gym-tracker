@@ -116,7 +116,7 @@ function normalizeCompounds(json: unknown): PedCompoundDose[] {
     .slice(0, 12);
 }
 
-function normalizeEntry(date: string, json: unknown): PedBloodworkEntry {
+function normalizeEntryPayload(date: string, json: unknown): Omit<PedBloodworkEntry, "id"> {
   const row =
     json && typeof json === "object" && !Array.isArray(json)
       ? (json as Record<string, unknown>)
@@ -196,13 +196,35 @@ function normalizeEntry(date: string, json: unknown): PedBloodworkEntry {
   };
 }
 
+function rowToEntry(row: { id: string | number; date: string; entry_json: unknown }): PedBloodworkEntry {
+  const dateStr = String(row.date).slice(0, 10);
+  return {
+    id: String(row.id),
+    ...normalizeEntryPayload(dateStr, row.entry_json),
+  };
+}
+
+function entryJsonFromPayload(entry: Omit<PedBloodworkEntry, "id">): string {
+  return JSON.stringify({
+    entryName: entry.entryName,
+    labName: entry.labName,
+    bloodworkPhoto: entry.bloodworkPhoto,
+    hormones: entry.hormones,
+    hormoneUnits: entry.hormoneUnits,
+    bodyFatPercent: entry.bodyFatPercent,
+    compounds: entry.compounds,
+    pinsPerWeek: entry.pinsPerWeek,
+    notes: entry.notes,
+  });
+}
+
 export function sanitizePedBloodworkPayload(
   date: string,
   body: Record<string, unknown>
-): PedBloodworkEntry {
+): Omit<PedBloodworkEntry, "id"> {
   const hormoneUnits = normalizeHormoneUnits(body.hormoneUnits);
   const hormones = sanitizeHormones(body.hormones, hormoneUnits);
-  const entry = normalizeEntry(date, {
+  const entry = normalizeEntryPayload(date, {
     ...body,
     hormones,
     hormoneUnits,
@@ -222,85 +244,112 @@ export function sanitizePedBloodworkPayload(
   return entry;
 }
 
-export async function getPedBloodworkForDate(userId: string, date: string) {
-  const res = await query<{ date: string; entry_json: unknown }>(
-    `SELECT date::text AS date, entry_json
+function parseEntryId(raw: string | undefined): string | null {
+  if (raw == null) return null;
+  const id = raw.trim();
+  if (!/^\d+$/.test(id)) {
+    jsonError(400, "Invalid bloodwork id.");
+  }
+  return id;
+}
+
+export async function getPedBloodworkById(userId: string, id: string) {
+  const res = await query<{ id: string; date: string; entry_json: unknown }>(
+    `SELECT id::text AS id, date::text AS date, entry_json
      FROM ped_bloodwork_log
-     WHERE user_id = $1 AND date = $2::date
+     WHERE user_id = $1 AND id = $2::bigint
      LIMIT 1`,
-    [userId, date]
+    [userId, id]
   );
   const row = res.rows[0];
   if (!row) return { entry: null as PedBloodworkEntry | null };
-  const dateStr = String(row.date).slice(0, 10);
-  return { entry: normalizeEntry(dateStr, row.entry_json) };
+  return { entry: rowToEntry(row) };
 }
 
 export async function listPedBloodwork(userId: string, limit = 60) {
-  const res = await query<{ date: string; entry_json: unknown }>(
-    `SELECT date::text AS date, entry_json
+  const res = await query<{ id: string; date: string; entry_json: unknown }>(
+    `SELECT id::text AS id, date::text AS date, entry_json
      FROM ped_bloodwork_log
      WHERE user_id = $1
-     ORDER BY date DESC
+     ORDER BY date DESC, id DESC
      LIMIT $2`,
     [userId, limit]
   );
   return {
-    entries: res.rows.map((row) => {
-      const dateStr = String(row.date).slice(0, 10);
-      return normalizeEntry(dateStr, row.entry_json);
-    }),
+    entries: res.rows.map((row) => rowToEntry(row)),
   };
 }
 
-export async function savePedBloodwork(
+export async function createPedBloodwork(
   userId: string,
   date: string,
   body: Record<string, unknown>
 ) {
   const entry = sanitizePedBloodworkPayload(date, body);
-  await query(
+  const res = await query<{ id: string; date: string; entry_json: unknown }>(
     `INSERT INTO ped_bloodwork_log (user_id, date, entry_json, updated_at)
      VALUES ($1, $2::date, $3::jsonb, NOW())
-     ON CONFLICT (user_id, date) DO UPDATE SET
-       entry_json = EXCLUDED.entry_json,
-       updated_at = NOW()`,
-    [userId, date, JSON.stringify(entry)]
+     RETURNING id::text AS id, date::text AS date, entry_json`,
+    [userId, date, entryJsonFromPayload(entry)]
   );
-  return getPedBloodworkForDate(userId, date);
+  const row = res.rows[0];
+  if (!row) jsonError(500, "Could not save bloodwork.");
+  return { entry: rowToEntry(row) };
 }
 
-export async function deletePedBloodwork(userId: string, date: string) {
-  await query(
-    `DELETE FROM ped_bloodwork_log WHERE user_id = $1 AND date = $2::date`,
-    [userId, date]
+export async function updatePedBloodwork(
+  userId: string,
+  id: string,
+  date: string,
+  body: Record<string, unknown>
+) {
+  const entry = sanitizePedBloodworkPayload(date, body);
+  const res = await query<{ id: string; date: string; entry_json: unknown }>(
+    `UPDATE ped_bloodwork_log
+     SET date = $3::date,
+         entry_json = $4::jsonb,
+         updated_at = NOW()
+     WHERE user_id = $1 AND id = $2::bigint
+     RETURNING id::text AS id, date::text AS date, entry_json`,
+    [userId, id, date, entryJsonFromPayload(entry)]
   );
+  const row = res.rows[0];
+  if (!row) jsonError(404, "Bloodwork entry not found.");
+  return { entry: rowToEntry(row) };
+}
+
+export async function deletePedBloodwork(userId: string, id: string) {
+  const res = await query(
+    `DELETE FROM ped_bloodwork_log WHERE user_id = $1 AND id = $2::bigint RETURNING id`,
+    [userId, id]
+  );
+  if (!res.rows[0]) jsonError(404, "Bloodwork entry not found.");
   return { ok: true };
 }
 
-export async function comparePedBloodwork(userId: string, dateA: string, dateB: string) {
+export async function comparePedBloodwork(userId: string, idA: string, idB: string) {
   const [a, b] = await Promise.all([
-    getPedBloodworkForDate(userId, dateA),
-    getPedBloodworkForDate(userId, dateB),
+    getPedBloodworkById(userId, idA),
+    getPedBloodworkById(userId, idB),
   ]);
-  if (!a.entry) jsonError(404, `No bloodwork found for ${dateA}.`);
-  if (!b.entry) jsonError(404, `No bloodwork found for ${dateB}.`);
+  if (!a.entry) jsonError(404, "Bloodwork entry not found.");
+  if (!b.entry) jsonError(404, "Bloodwork entry not found.");
   const [earlier, later] =
-    dateA <= dateB ? [a.entry, b.entry] : [b.entry, a.entry];
+    a.entry.date <= b.entry.date ? [a.entry, b.entry] : [b.entry, a.entry];
   return compareBloodworkEntries(earlier, later);
 }
 
 export async function planPedBloodwork(
   userId: string,
   plannedCompounds: PedCompoundDose[],
-  baselineDate?: string | null
+  baselineId?: string | null
 ) {
   if (!plannedCompounds.length) {
     jsonError(400, "Add at least one planned compound.");
   }
   let baseline: PedBloodworkEntry | null = null;
-  if (baselineDate) {
-    const data = await getPedBloodworkForDate(userId, baselineDate);
+  if (baselineId) {
+    const data = await getPedBloodworkById(userId, baselineId);
     baseline = data.entry;
   } else {
     const list = await listPedBloodwork(userId, 1);
@@ -312,3 +361,5 @@ export async function planPedBloodwork(
 export function getPedCompoundCatalog() {
   return { compounds: [...PED_COMPOUND_BY_ID.values()] };
 }
+
+export { parseEntryId };

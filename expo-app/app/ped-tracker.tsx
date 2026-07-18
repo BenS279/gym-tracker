@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Image,
   Pressable,
@@ -97,14 +97,27 @@ function formatStoredHormone(entry: PedBloodworkEntry, key: PedHormoneKey): stri
   return formatValue(display, unit);
 }
 
-function normalizeEntryForDisplay(raw: PedBloodworkEntry | null, dateStr: string): PedBloodworkEntry {
-  const base = raw ?? emptyPedEntry(dateStr);
-  const units = base.hormoneUnits ?? {};
+function normalizeEntryForDisplay(raw: PedBloodworkEntry): PedBloodworkEntry {
+  const units = raw.hormoneUnits ?? {};
   return {
-    ...base,
-    date: dateStr,
+    ...raw,
     hormoneUnits: units,
-    hormones: convertHormonesFromCanonical(base.hormones, units),
+    hormones: convertHormonesFromCanonical(raw.hormones, units),
+  };
+}
+
+function buildSaveBody(entry: PedBloodworkEntry, date: string) {
+  return {
+    date,
+    entryName: entry.entryName?.trim() || null,
+    labName: entry.labName?.trim() || null,
+    bloodworkPhoto: entry.bloodworkPhoto,
+    hormones: entry.hormones,
+    hormoneUnits: entry.hormoneUnits,
+    bodyFatPercent: entry.bodyFatPercent,
+    compounds: entry.compounds,
+    pinsPerWeek: entry.pinsPerWeek,
+    notes: entry.notes?.trim() || null,
   };
 }
 
@@ -361,7 +374,6 @@ export default function PedTrackerScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
-  const hydratingRef = useRef(false);
 
   const [compareA, setCompareA] = useState("");
   const [compareB, setCompareB] = useState("");
@@ -373,19 +385,31 @@ export default function PedTrackerScreen() {
   const [planLoading, setPlanLoading] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const historyDates = useMemo(() => history.map((row) => row.date), [history]);
-  const hasSavedEntry = useMemo(
-    () => history.some((row) => row.date === date),
-    [history, date]
-  );
+  const isEditing = entry.id != null;
   const compareOptions = useMemo(
-    () => history.map((row) => ({ value: row.date, label: entryDisplayTitle(row) })),
+    () =>
+      history
+        .filter((row) => row.id)
+        .map((row) => ({ value: row.id as string, label: entryDisplayTitle(row) })),
     [history]
+  );
+  const compareEntries = useMemo(
+    () => ({
+      a: history.find((row) => row.id === compareA) ?? null,
+      b: history.find((row) => row.id === compareB) ?? null,
+    }),
+    [compareA, compareB, history]
   );
 
   const loadCatalog = useCallback(async () => {
     const data = await apiFetch<{ compounds: PedCompoundDefinition[] }>("/ped-tracker.php/compounds");
     setCatalog(data.compounds || []);
+  }, []);
+
+  const resetFormForNew = useCallback((dateStr: string) => {
+    setDate(dateStr);
+    setEntry(emptyPedEntry(dateStr));
+    setIsDirty(false);
   }, []);
 
   const loadHistory = useCallback(async () => {
@@ -395,37 +419,13 @@ export default function PedTrackerScreen() {
     return entries;
   }, []);
 
-  const loadDate = useCallback(async (dateStr: string) => {
-    hydratingRef.current = true;
-    setIsDirty(false);
-    const data = await apiFetch<{ entry: PedBloodworkEntry | null }>(
-      `/ped-tracker.php?date=${encodeURIComponent(dateStr)}`
-    );
-    setEntry(normalizeEntryForDisplay(data.entry, dateStr));
-    hydratingRef.current = false;
-  }, []);
-
-  const switchToDate = useCallback(
-    async (next: string) => {
-      setDate(next);
-      setHint("");
-      setHintError(false);
-      try {
-        await loadDate(next);
-      } catch (err) {
-        setHint(err instanceof Error ? err.message : "Could not load day.");
-        setHintError(true);
-      }
-    },
-    [loadDate]
-  );
-
   const bootstrap = useCallback(async () => {
     const today = await DevDate.todayISO();
     setMaxDate(today);
-    setDate(today);
-    await Promise.all([loadCatalog(), loadHistory(), loadDate(today)]);
-  }, [loadCatalog, loadDate, loadHistory]);
+    await loadCatalog();
+    await loadHistory();
+    resetFormForNew(today);
+  }, [loadCatalog, loadHistory, resetFormForNew]);
 
   useFocusEffect(
     useCallback(() => {
@@ -440,64 +440,72 @@ export default function PedTrackerScreen() {
   );
 
   useEffect(() => {
-    if (historyDates.length >= 2) {
-      setCompareA((prev) => prev || historyDates[1]);
-      setCompareB((prev) => prev || historyDates[0]);
-    } else if (historyDates.length === 1) {
-      setCompareA(historyDates[0]);
-      setCompareB(historyDates[0]);
+    const ids = compareOptions.map((row) => row.value);
+    if (ids.length >= 2) {
+      setCompareA((prev) => (prev && ids.includes(prev) ? prev : ids[1]));
+      setCompareB((prev) => (prev && ids.includes(prev) ? prev : ids[0]));
+    } else if (ids.length === 1) {
+      setCompareA(ids[0]);
+      setCompareB(ids[0]);
+    } else {
+      setCompareA("");
+      setCompareB("");
     }
-  }, [historyDates]);
+  }, [compareOptions]);
 
   const save = useCallback(async () => {
     if (!date || saving) return;
     setSaving(true);
     try {
-      await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, {
-        method: "POST",
-        body: {
-          entryName: entry.entryName?.trim() || null,
-          labName: entry.labName?.trim() || null,
-          bloodworkPhoto: entry.bloodworkPhoto,
-          hormones: entry.hormones,
-          hormoneUnits: entry.hormoneUnits,
-          bodyFatPercent: entry.bodyFatPercent,
-          compounds: entry.compounds,
-          pinsPerWeek: entry.pinsPerWeek,
-          notes: entry.notes?.trim() || null,
-        },
-      });
-      setIsDirty(false);
-      setHint("Saved.");
+      const body = buildSaveBody(entry, date);
+      if (entry.id) {
+        await apiFetch(`/ped-tracker.php?id=${encodeURIComponent(entry.id)}`, {
+          method: "PUT",
+          body,
+        });
+        setHint("Bloodwork updated.");
+      } else {
+        await apiFetch("/ped-tracker.php", {
+          method: "POST",
+          body,
+        });
+        setHint("Bloodwork saved.");
+      }
       setHintError(false);
-      await Promise.all([loadHistory(), loadDate(date)]);
+      setIsDirty(false);
+      const today = await DevDate.todayISO();
+      await loadHistory();
+      resetFormForNew(today);
     } catch (err) {
       setHint(err instanceof Error ? err.message : "Could not save.");
       setHintError(true);
     } finally {
       setSaving(false);
     }
-  }, [date, entry, loadDate, loadHistory, saving]);
+  }, [date, entry, loadHistory, resetFormForNew, saving]);
 
   const handleDelete = useCallback(() => {
-    if (!date || !hasSavedEntry || deleting) return;
-    const label = entry.entryName?.trim() || date;
+    if (!entry.id || deleting) return;
+    const label = entry.entryName?.trim() || entry.date;
     confirmAction(
       "Delete bloodwork?",
       `Remove "${label}"? This cannot be undone.`,
       async () => {
         setDeleting(true);
         try {
-          await apiFetch(`/ped-tracker.php?date=${encodeURIComponent(date)}`, { method: "DELETE" });
+          await apiFetch(`/ped-tracker.php?id=${encodeURIComponent(entry.id as string)}`, {
+            method: "DELETE",
+          });
           setIsDirty(false);
           setHint("Bloodwork deleted.");
           setHintError(false);
           setCompareResult(null);
           const entries = await loadHistory();
-          setEntry(emptyPedEntry(date));
-          const dates = entries.map((row) => row.date);
-          setCompareA((prev) => (prev === date || !dates.includes(prev) ? dates[1] ?? dates[0] ?? "" : prev));
-          setCompareB((prev) => (prev === date || !dates.includes(prev) ? dates[0] ?? "" : prev));
+          const ids = entries.map((row) => row.id).filter(Boolean) as string[];
+          setCompareA((prev) => (prev === entry.id || !ids.includes(prev) ? ids[1] ?? ids[0] ?? "" : prev));
+          setCompareB((prev) => (prev === entry.id || !ids.includes(prev) ? ids[0] ?? "" : prev));
+          const today = await DevDate.todayISO();
+          resetFormForNew(today);
         } catch (err) {
           setHint(err instanceof Error ? err.message : "Could not delete bloodwork.");
           setHintError(true);
@@ -507,22 +515,57 @@ export default function PedTrackerScreen() {
       },
       { confirmLabel: "Delete" }
     );
-  }, [date, deleting, entry.entryName, hasSavedEntry, loadHistory]);
+  }, [deleting, entry.date, entry.entryName, entry.id, loadHistory, resetFormForNew]);
+
+  const openEntryForEdit = useCallback(
+    (row: PedBloodworkEntry) => {
+      const apply = () => {
+        setDate(row.date);
+        setEntry(normalizeEntryForDisplay(row));
+        setIsDirty(false);
+        setHint("");
+        setHintError(false);
+      };
+      if (isDirty) {
+        confirmAction(
+          "Unsaved changes",
+          "Discard unsaved changes and load this bloodwork entry?",
+          apply,
+          { confirmLabel: "Load entry" }
+        );
+        return;
+      }
+      apply();
+    },
+    [isDirty]
+  );
 
   const handleDateChange = (next: string) => {
     if (!next || next === date) return;
+    setDate(next);
+    setEntry((prev) => ({ ...prev, date: next }));
+    markDirty();
+  };
+
+  const handleNewEntry = () => {
+    const startNew = async () => {
+      const today = await DevDate.todayISO();
+      resetFormForNew(today);
+      setHint("");
+      setHintError(false);
+    };
     if (isDirty) {
       confirmAction(
         "Unsaved changes",
-        `Discard unsaved changes and switch to ${next}? Save first if you need to keep this entry.`,
+        "Discard unsaved changes and start a new bloodwork entry?",
         () => {
-          void switchToDate(next);
+          void startNew();
         },
-        { confirmLabel: "Switch date" }
+        { confirmLabel: "Start new" }
       );
       return;
     }
-    void switchToDate(next);
+    void startNew();
   };
 
   const markDirty = () => setIsDirty(true);
@@ -561,14 +604,14 @@ export default function PedTrackerScreen() {
 
   const runCompare = async () => {
     if (!compareA || !compareB || compareA === compareB) {
-      setHint("Choose two different bloodwork dates.");
+      setHint("Choose two different bloodwork entries.");
       setHintError(true);
       return;
     }
     setCompareLoading(true);
     try {
       const data = await apiFetch<PedCompareResult>(
-        `/ped-tracker.php/compare?dateA=${encodeURIComponent(compareA)}&dateB=${encodeURIComponent(compareB)}`
+        `/ped-tracker.php/compare?idA=${encodeURIComponent(compareA)}&idB=${encodeURIComponent(compareB)}`
       );
       setCompareResult(data);
       setHint("");
@@ -636,9 +679,11 @@ export default function PedTrackerScreen() {
       {tab === "log" ? (
         <>
           <Card>
-            <SectionTitle style={{ marginBottom: 8 }}>Bloodwork entry</SectionTitle>
+            <SectionTitle style={{ marginBottom: 8 }}>
+              {isEditing ? "Edit bloodwork" : "New bloodwork"}
+            </SectionTitle>
             <MutedText style={{ marginBottom: 8 }}>
-              Each date stores one bloodwork entry. Pick the lab date, fill in your results, then save.
+              Fill in your results and save. Each save creates a new entry unless you loaded one from History to edit.
             </MutedText>
             <CheckInDateField value={date} maxDate={maxDate} onChange={handleDateChange} />
 
@@ -774,17 +819,28 @@ export default function PedTrackerScreen() {
             </View>
 
             <PrimaryButton
-              title={saving ? "Saving…" : "Save bloodwork"}
+              title={
+                saving
+                  ? "Saving…"
+                  : isEditing
+                    ? "Update bloodwork"
+                    : "Save bloodwork"
+              }
               onPress={() => void save()}
               loading={saving}
               disabled={!date}
               style={{ marginTop: 12 }}
             />
+            <GhostButton
+              title="New bloodwork"
+              onPress={() => void handleNewEntry()}
+              style={{ marginTop: 10 }}
+            />
             {isDirty ? (
-              <MutedText style={{ marginTop: 8 }}>Unsaved changes — tap Save before changing the date.</MutedText>
+              <MutedText style={{ marginTop: 8 }}>Unsaved changes</MutedText>
             ) : null}
 
-            {hasSavedEntry ? (
+            {isEditing ? (
               <GhostButton
                 title={deleting ? "Deleting…" : "Delete bloodwork"}
                 onPress={() => handleDelete()}
@@ -799,6 +855,7 @@ export default function PedTrackerScreen() {
 
           <Card>
             <SectionTitle style={{ marginBottom: 8 }}>History</SectionTitle>
+            <MutedText style={{ marginBottom: 8 }}>Tap an entry below to edit it.</MutedText>
             {loading ? (
               <MutedText>Loading…</MutedText>
             ) : history.length === 0 ? (
@@ -806,11 +863,16 @@ export default function PedTrackerScreen() {
             ) : (
               history.map((row) => (
                 <Pressable
-                  key={row.date}
-                  onPress={() => handleDateChange(row.date)}
+                  key={row.id ?? row.date}
+                  onPress={() => openEntryForEdit(row)}
                   style={({ pressed }) => [
                     styles.historyRow,
-                    { opacity: pressed ? 0.8 : 1, borderBottomColor: colors.border },
+                    {
+                      opacity: pressed ? 0.8 : 1,
+                      borderBottomColor: colors.border,
+                      backgroundColor:
+                        row.id && row.id === entry.id ? colors.pillBg : "transparent",
+                    },
                   ]}
                 >
                   <Text style={{ color: colors.text, fontWeight: "600" }}>
@@ -836,7 +898,7 @@ export default function PedTrackerScreen() {
       {tab === "compare" ? (
         <Card>
           <SectionTitle style={{ marginBottom: 8 }}>Compare bloodwork</SectionTitle>
-          {historyDates.length < 2 ? (
+          {history.length < 2 ? (
             <MutedText>Log at least two bloodwork entries to compare changes.</MutedText>
           ) : (
             <>
@@ -848,11 +910,8 @@ export default function PedTrackerScreen() {
                 <View style={{ marginTop: 16, gap: 10 }}>
                   <MutedText>
                     Comparing{" "}
-                    {history.find((row) => row.date === compareResult.dateA)?.entryName ??
-                      compareResult.dateA}{" "}
-                    →{" "}
-                    {history.find((row) => row.date === compareResult.dateB)?.entryName ??
-                      compareResult.dateB}
+                    {compareEntries.a ? entryDisplayTitle(compareEntries.a) : compareResult.dateA} →{" "}
+                    {compareEntries.b ? entryDisplayTitle(compareEntries.b) : compareResult.dateB}
                   </MutedText>
                   {compareResult.bodyFatDelta != null ? (
                     <MutedText>Body fat change: {formatDelta(compareResult.bodyFatDelta)}%</MutedText>

@@ -36,6 +36,7 @@ export interface PedBloodworkHormones {
 }
 
 export interface PedBloodworkEntry {
+  id: string | null;
   date: string;
   entryName: string | null;
   labName: string | null;
@@ -121,6 +122,7 @@ export function doseUnitLabel(unit: PedCompoundDefinition["doseUnit"]): string {
 
 export function emptyPedEntry(date: string): PedBloodworkEntry {
   return {
+    id: null,
     date,
     entryName: null,
     labName: null,

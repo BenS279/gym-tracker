@@ -269,6 +269,10 @@ export async function pedBloodworkTableExists(): Promise<boolean> {
   return tableExists("ped_bloodwork_log");
 }
 
+export async function pedBloodworkHasEntryIds(): Promise<boolean> {
+  return columnExists("ped_bloodwork_log", "id");
+}
+
 export async function exerciseCatalogHasApprovalColumns(): Promise<boolean> {
   const [approval, submittedBy] = await Promise.all([
     columnExists("exercise_catalog", "approval_status"),

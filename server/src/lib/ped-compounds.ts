@@ -112,6 +112,7 @@ export interface PedBloodworkHormones {
 }
 
 export interface PedBloodworkEntry {
+  id: string | null;
   date: string;
   entryName: string | null;
   labName: string | null;
